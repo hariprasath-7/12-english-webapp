@@ -1,0 +1,39 @@
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel
+
+from app.schemas.common import ORMModel
+
+
+class JobOut(ORMModel):
+    id: UUID
+    job_type: str
+    status: str
+    progress: int
+    attempts: int
+    max_attempts: int
+    processed_items: int
+    total_items: int
+    error_message: str | None = None
+    result_summary: dict | None = None
+    payload: dict | None = None
+    textbook_id: UUID | None = None
+    chapter_id: UUID | None = None
+    created_at: datetime
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    updated_at: datetime
+
+
+class AdminDashboardOut(BaseModel):
+    textbooks_total: int
+    textbooks_processing: int
+    chapters_total: int
+    chapters_published: int
+    questions_total: int
+    questions_pending_review: int
+    questions_published: int
+    jobs_running: int
+    jobs_failed: int
+    recent_jobs: list[JobOut] = []
