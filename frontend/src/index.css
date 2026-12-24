@@ -1,0 +1,120 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans Tamil', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-tamil: 'Noto Sans Tamil', 'Plus Jakarta Sans', sans-serif;
+
+  --color-paper: #fbf8f3;
+  --color-paper-deep: #f4eee4;
+  --color-ink: #1f2430;
+  --color-ink-soft: #4b5163;
+  --color-ink-muted: #7a8093;
+  --color-line: #e9e2d6;
+
+  --color-brand-50: #eef0ff;
+  --color-brand-100: #e0e3ff;
+  --color-brand-200: #c7cbff;
+  --color-brand-300: #a5a8ff;
+  --color-brand-400: #837ffb;
+  --color-brand-500: #6a5df5;
+  --color-brand-600: #5a44e8;
+  --color-brand-700: #4c36cc;
+  --color-brand-800: #3f2fa5;
+  --color-brand-900: #362d82;
+
+  --color-sun-50: #fff8eb;
+  --color-sun-100: #ffefc6;
+  --color-sun-200: #ffdd88;
+  --color-sun-300: #ffc54a;
+  --color-sun-400: #ffac1c;
+  --color-sun-500: #f98b07;
+  --color-sun-600: #dd6702;
+  --color-sun-700: #b74906;
+
+  --color-mint-50: #ecfdf5;
+  --color-mint-100: #d1fae5;
+  --color-mint-200: #a7f3d0;
+  --color-mint-500: #10b981;
+  --color-mint-600: #059669;
+  --color-mint-700: #047857;
+  --color-mint-800: #065f46;
+
+  --color-rose-50: #fff1f2;
+  --color-rose-100: #ffe4e6;
+  --color-rose-200: #fecdd3;
+  --color-rose-500: #f43f5e;
+  --color-rose-600: #e11d48;
+  --color-rose-700: #be123c;
+  --color-rose-800: #9f1239;
+
+  --shadow-soft: 0 1px 2px rgba(31, 36, 48, 0.04), 0 8px 24px rgba(31, 36, 48, 0.06);
+  --shadow-lift: 0 2px 4px rgba(31, 36, 48, 0.05), 0 16px 40px rgba(31, 36, 48, 0.1);
+
+  --animate-fade-up: fade-up 0.35s ease-out both;
+  --animate-pop: pop 0.2s ease-out both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+}
+
+@layer utilities {
+  .font-tamil {
+    font-family: var(--font-tamil);
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .lesson-text {
+    white-space: pre-wrap;
+    line-height: 1.8;
+  }
+  .bg-dots {
+    background-image: radial-gradient(rgba(90, 68, 232, 0.12) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+}
