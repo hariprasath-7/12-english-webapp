@@ -14,4 +14,12 @@ on conflict (id) do update
       allowed_mime_types = array['application/pdf'];
 
 -- Ensure RLS is active on storage objects (enabled by default on Supabase).
-alter table storage.objects enable row level security;
+-- On hosted Supabase projects the postgres role may not own storage.objects,
+-- so tolerate insufficient_privilege when RLS is already managed by Supabase.
+do $$
+begin
+  alter table storage.objects enable row level security;
+exception
+  when insufficient_privilege then
+    null;
+end $$;

@@ -51,14 +51,16 @@ def list_chapters(
     effective_status = status or status_filter
     if effective_status and effective_status not in ("draft", "published"):
         raise ValidationAppError("status must be 'draft' or 'published'")
-    if effective_status == ChapterStatus.PUBLISHED:
+    if textbook_id:
+        chapters = chapter_repo.list_by_textbook(db, textbook_id)
+        if effective_status:
+            chapters = [c for c in chapters if c.status == effective_status]
+    elif effective_status == ChapterStatus.PUBLISHED:
         chapters = chapter_repo.list_all(db, status=ChapterStatus.PUBLISHED)
     elif effective_status == ChapterStatus.DRAFT:
         chapters = [c for c in chapter_repo.list_all(db) if c.status == ChapterStatus.DRAFT]
     else:
         chapters = chapter_repo.list_all(db)
-    if textbook_id:
-        chapters = [c for c in chapters if c.textbook_id == textbook_id]
     textbooks = {t.id: t for t in textbook_repo.list_all(db)}
     return [chapter_service.chapter_to_admin_out(db, c, textbooks.get(c.textbook_id)) for c in chapters]
 

@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -64,6 +65,30 @@ class Settings(BaseSettings):
     ai_timeout_seconds: int = 90
 
     job_max_attempts: int = 3
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _normalize_database_url(cls, value):
+        if not isinstance(value, str):
+            return value
+        cleaned = value.strip().lstrip("=").strip().strip('"').strip("'")
+        if not cleaned or cleaned.startswith("sqlite"):
+            return cleaned
+        parsed = urlparse(cleaned)
+        if parsed.scheme in {"postgres", "postgresql"}:
+            qs = parse_qs(parsed.query, keep_blank_values=True)
+            qs.pop("supa", None)
+            return urlunparse(
+                (
+                    "postgresql+psycopg",
+                    parsed.netloc,
+                    parsed.path,
+                    parsed.params,
+                    urlencode(qs, doseq=True),
+                    parsed.fragment,
+                )
+            )
+        return cleaned
 
     @field_validator("supabase_url", "ai_base_url", "ocr_api_url", mode="before")
     @classmethod
