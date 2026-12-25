@@ -48,4 +48,5 @@ export const practiceService = {
       },
     }),
   checkSpelling: (payload) => apiFetch('/practice/spelling/check', { method: 'POST', body: payload }),
+  recordAttemptsBatch: (attempts) => apiFetch('/practice/attempts/batch', { method: 'POST', body: { attempts } }),
 };

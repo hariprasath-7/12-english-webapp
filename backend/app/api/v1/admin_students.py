@@ -3,7 +3,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -33,36 +33,104 @@ def _percent(part: int | float, whole: int | float) -> float | None:
     return round((float(part) / float(whole)) * 100, 1)
 
 
-def _student_metrics(db: Session, student_id: uuid.UUID) -> dict:
-    submitted_sessions = list(
-        db.scalars(
-            select(TestSession).where(
-                TestSession.student_id == student_id,
-                TestSession.status == TestStatus.SUBMITTED,
-            )
-        )
-    )
-    total_scored = sum(float(s.objective_score or 0) for s in submitted_sessions)
-    total_max = sum(float(s.max_objective_marks or 0) for s in submitted_sessions)
-
-    vocab_total = int(
-        db.scalar(select(func.count(VocabularyAttempt.id)).where(VocabularyAttempt.student_id == student_id)) or 0
-    )
-    vocab_correct = int(
-        db.scalar(
-            select(func.count(VocabularyAttempt.id)).where(
-                VocabularyAttempt.student_id == student_id,
-                VocabularyAttempt.is_correct.is_(True),
-            )
-        )
-        or 0
-    )
+def _empty_vocab_stats() -> dict:
     return {
-        "tests_completed": len(submitted_sessions),
-        "avg_objective_percent": _percent(total_scored, total_max),
-        "vocab_attempts": vocab_total,
-        "vocab_accuracy_percent": _percent(vocab_correct, vocab_total),
+        "vocab_attempts": 0,
+        "vocab_correct": 0,
+        "vocab_wrong": 0,
+        "vocab_accuracy_percent": None,
+        "synonym_test_attempts": 0,
+        "synonym_test_correct": 0,
+        "synonym_test_wrong": 0,
+        "match_attempts": 0,
+        "match_correct": 0,
+        "match_wrong": 0,
+        "spelling_attempts": 0,
+        "spelling_correct": 0,
+        "spelling_wrong": 0,
+        "spelling_accuracy_percent": None,
+        "synonyms_attempts": 0,
+        "synonyms_correct": 0,
+        "synonyms_wrong": 0,
+        "synonyms_accuracy_percent": None,
     }
+
+
+def _bulk_student_metrics(db: Session, student_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict]:
+    if not student_ids:
+        return {}
+    quiz_types = (
+        VocabularyActivityType.SYNONYM_MCQ,
+        VocabularyActivityType.SYNONYM_MATCH,
+        VocabularyActivityType.MEANING_MCQ,
+        VocabularyActivityType.SPELLING,
+    )
+    out: dict[uuid.UUID, dict] = {
+        sid: {"tests_completed": 0, "avg_objective_percent": None, **_empty_vocab_stats()} for sid in student_ids
+    }
+
+    # 1 grouped query for submitted test sessions
+    test_rows = db.execute(
+        select(
+            TestSession.student_id,
+            func.count(TestSession.id),
+            func.coalesce(func.sum(TestSession.objective_score), 0),
+            func.coalesce(func.sum(TestSession.max_objective_marks), 0),
+        )
+        .where(TestSession.student_id.in_(student_ids), TestSession.status == TestStatus.SUBMITTED)
+        .group_by(TestSession.student_id)
+    ).all()
+    for sid, cnt, scored, max_marks in test_rows:
+        out[sid]["tests_completed"] = int(cnt)
+        out[sid]["avg_objective_percent"] = _percent(scored, max_marks)
+
+    # 1 grouped query for all vocabulary practice attempts (excludes flashcards)
+    vocab_rows = db.execute(
+        select(
+            VocabularyAttempt.student_id,
+            VocabularyAttempt.activity_type,
+            func.count(VocabularyAttempt.id),
+            func.coalesce(func.sum(case((VocabularyAttempt.is_correct.is_(True), 1), else_=0)), 0),
+        )
+        .where(VocabularyAttempt.student_id.in_(student_ids), VocabularyAttempt.activity_type.in_(quiz_types))
+        .group_by(VocabularyAttempt.student_id, VocabularyAttempt.activity_type)
+    ).all()
+    for sid, act_type, cnt_raw, cor_raw in vocab_rows:
+        cnt = int(cnt_raw)
+        cor = int(cor_raw)
+        wrong = cnt - cor
+        m = out[sid]
+        m["vocab_attempts"] += cnt
+        m["vocab_correct"] += cor
+        m["vocab_wrong"] += wrong
+        if act_type in (VocabularyActivityType.SYNONYM_MCQ, VocabularyActivityType.MEANING_MCQ):
+            m["synonym_test_attempts"] += cnt
+            m["synonym_test_correct"] += cor
+            m["synonym_test_wrong"] += wrong
+            m["synonyms_attempts"] += cnt
+            m["synonyms_correct"] += cor
+            m["synonyms_wrong"] += wrong
+        elif act_type == VocabularyActivityType.SYNONYM_MATCH:
+            m["match_attempts"] += cnt
+            m["match_correct"] += cor
+            m["match_wrong"] += wrong
+            m["synonyms_attempts"] += cnt
+            m["synonyms_correct"] += cor
+            m["synonyms_wrong"] += wrong
+        elif act_type == VocabularyActivityType.SPELLING:
+            m["spelling_attempts"] += cnt
+            m["spelling_correct"] += cor
+            m["spelling_wrong"] += wrong
+
+    for m in out.values():
+        m["vocab_accuracy_percent"] = _percent(m["vocab_correct"], m["vocab_attempts"])
+        m["synonyms_accuracy_percent"] = _percent(m["synonyms_correct"], m["synonyms_attempts"])
+        m["spelling_accuracy_percent"] = _percent(m["spelling_correct"], m["spelling_attempts"])
+    return out
+
+
+def _student_metrics(db: Session, student_id: uuid.UUID) -> dict:
+    return _bulk_student_metrics(db, [student_id])[student_id]
 
 
 def _get_student_or_404(db: Session, student_id: uuid.UUID) -> Profile:
@@ -102,6 +170,7 @@ def list_students(
         or 0
     )
 
+    metrics_map = _bulk_student_metrics(db, [p.id for p in profiles])
     summaries = [
         StudentSummaryOut(
             id=p.id,
@@ -110,7 +179,12 @@ def list_students(
             avatar_url=p.avatar_url,
             is_active=p.is_active,
             created_at=p.created_at,
-            **_student_metrics(db, p.id),
+            tests_completed=metrics_map[p.id]["tests_completed"],
+            avg_objective_percent=metrics_map[p.id]["avg_objective_percent"],
+            vocab_attempts=metrics_map[p.id]["vocab_attempts"],
+            vocab_correct=metrics_map[p.id]["vocab_correct"],
+            vocab_wrong=metrics_map[p.id]["vocab_wrong"],
+            vocab_accuracy_percent=metrics_map[p.id]["vocab_accuracy_percent"],
         )
         for p in profiles
     ]
@@ -181,49 +255,6 @@ def get_student(
         )
         or 0
     )
-    spelling_total = int(
-        db.scalar(
-            select(func.count(VocabularyAttempt.id)).where(
-                VocabularyAttempt.student_id == profile.id,
-                VocabularyAttempt.activity_type == VocabularyActivityType.SPELLING,
-            )
-        )
-        or 0
-    )
-    spelling_correct = int(
-        db.scalar(
-            select(func.count(VocabularyAttempt.id)).where(
-                VocabularyAttempt.student_id == profile.id,
-                VocabularyAttempt.activity_type == VocabularyActivityType.SPELLING,
-                VocabularyAttempt.is_correct.is_(True),
-            )
-        )
-        or 0
-    )
-    synonym_types = (
-        VocabularyActivityType.SYNONYM_MCQ,
-        VocabularyActivityType.SYNONYM_MATCH,
-        VocabularyActivityType.MEANING_MCQ,
-    )
-    syn_total = int(
-        db.scalar(
-            select(func.count(VocabularyAttempt.id)).where(
-                VocabularyAttempt.student_id == profile.id,
-                VocabularyAttempt.activity_type.in_(synonym_types),
-            )
-        )
-        or 0
-    )
-    syn_correct = int(
-        db.scalar(
-            select(func.count(VocabularyAttempt.id)).where(
-                VocabularyAttempt.student_id == profile.id,
-                VocabularyAttempt.activity_type.in_(synonym_types),
-                VocabularyAttempt.is_correct.is_(True),
-            )
-        )
-        or 0
-    )
     return StudentDetailOut(
         id=profile.id,
         email=profile.email,
@@ -232,10 +263,6 @@ def get_student(
         is_active=profile.is_active,
         created_at=profile.created_at,
         study_questions_learned=learned,
-        spelling_attempts=spelling_total,
-        spelling_accuracy_percent=_percent(spelling_correct, spelling_total),
-        synonyms_attempts=syn_total,
-        synonyms_accuracy_percent=_percent(syn_correct, syn_total),
         **metrics,
     )
 
@@ -257,6 +284,7 @@ def update_student_status(
         pre.is_active = payload.is_active
     db.commit()
     db.refresh(profile)
+    m = _student_metrics(db, profile.id)
     return StudentSummaryOut(
         id=profile.id,
         email=profile.email,
@@ -264,7 +292,12 @@ def update_student_status(
         avatar_url=profile.avatar_url,
         is_active=profile.is_active,
         created_at=profile.created_at,
-        **_student_metrics(db, profile.id),
+        tests_completed=m["tests_completed"],
+        avg_objective_percent=m["avg_objective_percent"],
+        vocab_attempts=m["vocab_attempts"],
+        vocab_correct=m["vocab_correct"],
+        vocab_wrong=m["vocab_wrong"],
+        vocab_accuracy_percent=m["vocab_accuracy_percent"],
     )
 
 

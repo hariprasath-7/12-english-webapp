@@ -174,8 +174,21 @@ export default function StudentsPage() {
                         {student.avg_objective_percent !== null && ` · ${student.avg_objective_percent}%`}
                       </td>
                       <td className="px-4 py-3 text-xs text-ink-soft">
-                        {student.vocab_attempts} tries
-                        {student.vocab_accuracy_percent !== null && ` · ${student.vocab_accuracy_percent}%`}
+                        {student.vocab_attempts > 0 ? (
+                          <div className="space-y-0.5">
+                            <p className="font-bold">
+                              <span className="text-mint-700">✓ {student.vocab_correct ?? 0}</span>
+                              <span className="mx-1.5 text-line">|</span>
+                              <span className="text-rose-600">✗ {student.vocab_wrong ?? 0}</span>
+                            </p>
+                            <p className="text-[11px] text-ink-muted">
+                              {student.vocab_attempts} total
+                              {student.vocab_accuracy_percent !== null && ` · ${student.vocab_accuracy_percent}%`}
+                            </p>
+                          </div>
+                        ) : (
+                          'Not started'
+                        )}
                       </td>
                       <td className="px-4 py-3 text-xs text-ink-muted">{formatDate(student.created_at)}</td>
                       <td className="px-4 py-3">
@@ -313,37 +326,60 @@ export default function StudentsPage() {
               <p className="text-lg font-extrabold text-ink">{detailQuery.data.full_name || 'Student'}</p>
               <p className="text-xs text-ink-muted">{detailQuery.data.email}</p>
             </div>
+            <div className="grid grid-cols-3 gap-2">
+              <Card className="bg-brand-50/70 p-3 text-center">
+                <p className="text-xl font-extrabold text-brand-800">{detailQuery.data.vocab_attempts}</p>
+                <p className="text-[11px] font-bold text-ink-soft">Total Answered</p>
+              </Card>
+              <Card className="bg-mint-50 p-3 text-center">
+                <p className="text-xl font-extrabold text-mint-700">{detailQuery.data.vocab_correct ?? 0}</p>
+                <p className="text-[11px] font-bold text-mint-800">✓ Correct</p>
+              </Card>
+              <Card className="bg-rose-50 p-3 text-center">
+                <p className="text-xl font-extrabold text-rose-600">{detailQuery.data.vocab_wrong ?? 0}</p>
+                <p className="text-[11px] font-bold text-rose-700">✗ Wrong</p>
+              </Card>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <Card className="bg-paper p-3">
-                <p className="text-xs text-ink-muted">Tests completed</p>
-                <p className="mt-1 text-xl font-extrabold text-ink">{detailQuery.data.tests_completed}</p>
-                <p className="text-xs text-ink-soft">
+                <p className="text-xs text-ink-muted">Synonyms Test</p>
+                <p className="mt-1 text-base font-extrabold text-ink">
+                  <span className="text-mint-700">✓ {detailQuery.data.synonym_test_correct ?? 0}</span>
+                  <span className="mx-1.5 text-line">|</span>
+                  <span className="text-rose-600">✗ {detailQuery.data.synonym_test_wrong ?? 0}</span>
+                </p>
+                <p className="text-[11px] text-ink-soft">{detailQuery.data.synonym_test_attempts ?? 0} answered</p>
+              </Card>
+              <Card className="bg-paper p-3">
+                <p className="text-xs text-ink-muted">Match Words</p>
+                <p className="mt-1 text-base font-extrabold text-ink">
+                  <span className="text-mint-700">✓ {detailQuery.data.match_correct ?? 0}</span>
+                  <span className="mx-1.5 text-line">|</span>
+                  <span className="text-rose-600">✗ {detailQuery.data.match_wrong ?? 0}</span>
+                </p>
+                <p className="text-[11px] text-ink-soft">{detailQuery.data.match_attempts ?? 0} matched</p>
+              </Card>
+              <Card className="bg-paper p-3">
+                <p className="text-xs text-ink-muted">Type Synonym</p>
+                <p className="mt-1 text-base font-extrabold text-ink">
+                  <span className="text-mint-700">✓ {detailQuery.data.spelling_correct ?? 0}</span>
+                  <span className="mx-1.5 text-line">|</span>
+                  <span className="text-rose-600">✗ {detailQuery.data.spelling_wrong ?? 0}</span>
+                </p>
+                <p className="text-[11px] text-ink-soft">
+                  {detailQuery.data.spelling_attempts} typed
+                  {detailQuery.data.spelling_accuracy_percent !== null
+                    ? ` · ${detailQuery.data.spelling_accuracy_percent}%`
+                    : ''}
+                </p>
+              </Card>
+              <Card className="bg-paper p-3">
+                <p className="text-xs text-ink-muted">Chapter Tests</p>
+                <p className="mt-1 text-base font-extrabold text-ink">{detailQuery.data.tests_completed} done</p>
+                <p className="text-[11px] text-ink-soft">
                   {detailQuery.data.avg_objective_percent !== null
                     ? `${detailQuery.data.avg_objective_percent}% avg`
-                    : 'No scores yet'}
-                </p>
-              </Card>
-              <Card className="bg-paper p-3">
-                <p className="text-xs text-ink-muted">Study learned</p>
-                <p className="mt-1 text-xl font-extrabold text-ink">{detailQuery.data.study_questions_learned}</p>
-                <p className="text-xs text-ink-soft">questions learned</p>
-              </Card>
-              <Card className="bg-paper p-3">
-                <p className="text-xs text-ink-muted">Synonyms practice</p>
-                <p className="mt-1 text-xl font-extrabold text-ink">{detailQuery.data.synonyms_attempts}</p>
-                <p className="text-xs text-ink-soft">
-                  {detailQuery.data.synonyms_accuracy_percent !== null
-                    ? `${detailQuery.data.synonyms_accuracy_percent}% correct`
-                    : 'Not started'}
-                </p>
-              </Card>
-              <Card className="bg-paper p-3">
-                <p className="text-xs text-ink-muted">Listen &amp; Spell</p>
-                <p className="mt-1 text-xl font-extrabold text-ink">{detailQuery.data.spelling_attempts}</p>
-                <p className="text-xs text-ink-soft">
-                  {detailQuery.data.spelling_accuracy_percent !== null
-                    ? `${detailQuery.data.spelling_accuracy_percent}% correct`
-                    : 'Not started'}
+                    : `${detailQuery.data.study_questions_learned} learned`}
                 </p>
               </Card>
             </div>

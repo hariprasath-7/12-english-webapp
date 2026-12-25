@@ -284,3 +284,55 @@ def test_unit_lessons_flashcards_and_synonyms_test_mode(client, admin_headers, s
     assert sbody["total"] == 3
     assert len(sbody["wrong_word_ids"]) == 2
     assert all(r["lesson_number"] == 1 and r["example_sentence_ta"] for r in sbody["results"])
+
+
+def test_batch_attempts_server_grades_and_updates_summary_lessons_and_admin(client, admin_headers):
+    words = _seed_words(client, admin_headers, count=5)
+    vac, brave, scarce = words[0], words[1], words[2]
+    student_hdrs = login_headers(client, "batchkid@example.com", "Batch Kid")
+
+    r = client.post(
+        "/api/v1/practice/attempts/batch",
+        json={
+            "attempts": [
+                {"word_id": vac["id"], "activity_type": "synonym_mcq", "submitted_answer": "holiday"},
+                {"word_id": brave["id"], "activity_type": "meaning_mcq", "submitted_answer": "wrong"},
+                {"word_id": scarce["id"], "activity_type": "synonym_match", "submitted_answer": "rare"},
+                {"word_id": vac["id"], "activity_type": "spelling", "submitted_answer": "BREAK"},
+                {"word_id": brave["id"], "activity_type": "spelling", "submitted_answer": "coward"},
+                {"word_id": vac["id"], "activity_type": "flashcard_got_it", "submitted_answer": "got_it"},
+            ]
+        },
+        headers=student_hdrs,
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["saved"] == 6
+
+    summary = client.get("/api/v1/practice/summary", headers=student_hdrs).json()
+    assert summary["total_attempts"] == 5
+    assert summary["total_correct"] == 3
+    assert summary["total_wrong"] == 2
+    assert summary["synonym_test_attempts"] == 2
+    assert summary["synonym_test_correct"] == 1
+    assert summary["synonym_test_wrong"] == 1
+    assert summary["match_attempts"] == 1
+    assert summary["match_correct"] == 1
+    assert summary["match_wrong"] == 0
+    assert summary["spelling_attempts"] == 2
+    assert summary["spelling_correct"] == 1
+    assert summary["spelling_wrong"] == 1
+
+    lessons = client.get("/api/v1/practice/lessons", headers=student_hdrs).json()
+    unit1 = next(u for u in lessons if u["lesson_number"] == 1)
+    assert unit1["correct_count"] == 3
+    assert unit1["wrong_count"] == 2
+    assert unit1["learned_count"] == 1
+
+    me = client.get("/api/v1/auth/me", headers=student_hdrs).json()
+    detail = client.get(f"/api/v1/admin/students/{me['id']}", headers=admin_headers).json()
+    assert detail["vocab_attempts"] == 5
+    assert detail["vocab_correct"] == 3
+    assert detail["vocab_wrong"] == 2
+    assert detail["synonym_test_attempts"] == 2
+    assert detail["match_attempts"] == 1
+    assert detail["spelling_attempts"] == 2

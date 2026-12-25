@@ -112,57 +112,106 @@ export default function ProgressPage() {
         description="Your learning is tracked question by question. Objective scores and written self-checks are always shown separately."
       />
 
-      {practice && (practice.synonyms_attempts > 0 || practice.spelling_attempts > 0) && (
-        <Card className="p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-extrabold text-ink">Synonyms &amp; Spelling Practice</h2>
-            <div className="flex gap-2">
-              <Link to="/synonyms">
-                <Button size="sm" variant="secondary">
-                  Practise Synonyms
-                </Button>
-              </Link>
-              <Link to="/spelling">
-                <Button size="sm" variant="secondary">
-                  Practise Spelling
-                </Button>
-              </Link>
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl bg-paper p-3.5">
-              <p className="text-xs font-semibold text-ink-muted">Synonyms Practice</p>
-              <p className="mt-1 text-xl font-extrabold text-ink">
-                {practice.synonyms_accuracy_percent !== null ? `${practice.synonyms_accuracy_percent}%` : '—'}
-              </p>
-              <p className="text-xs text-ink-soft">
-                {practice.synonyms_correct}/{practice.synonyms_attempts} correct
-              </p>
-            </div>
-            <div className="rounded-2xl bg-paper p-3.5">
-              <p className="text-xs font-semibold text-ink-muted">Listen &amp; Spell (case-sensitive)</p>
-              <p className="mt-1 text-xl font-extrabold text-ink">
-                {practice.spelling_accuracy_percent !== null ? `${practice.spelling_accuracy_percent}%` : '—'}
-              </p>
-              <p className="text-xs text-ink-soft">
-                {practice.spelling_correct}/{practice.spelling_attempts} correct
-              </p>
-            </div>
-          </div>
-          {practice.weak_words?.length > 0 && (
-            <div className="mt-3">
-              <p className="text-xs font-bold text-ink-muted">Words to practise again:</p>
-              <div className="mt-1.5 flex flex-wrap gap-2">
-                {practice.weak_words.map((w) => (
-                  <Badge key={w.word_id} tone="rose">
-                    {w.word} ({w.wrong_count}×)
-                  </Badge>
-                ))}
+      {practice &&
+        (practice.total_attempts > 0 || practice.synonyms_attempts > 0 || practice.spelling_attempts > 0) &&
+        (() => {
+          const grandTotal =
+            practice.total_attempts || (practice.synonyms_attempts || 0) + (practice.spelling_attempts || 0);
+          const grandCorrect =
+            practice.total_correct || (practice.synonyms_correct || 0) + (practice.spelling_correct || 0);
+          const grandWrong = practice.total_wrong ?? Math.max(0, grandTotal - grandCorrect);
+          const testTotal = practice.synonym_test_attempts ?? practice.synonyms_attempts ?? 0;
+          const testCorrect = practice.synonym_test_correct ?? practice.synonyms_correct ?? 0;
+          const testWrong = practice.synonym_test_wrong ?? Math.max(0, testTotal - testCorrect);
+          const matchTotal = practice.match_attempts ?? 0;
+          const matchCorrect = practice.match_correct ?? 0;
+          const matchWrong = practice.match_wrong ?? Math.max(0, matchTotal - matchCorrect);
+          const spTotal = practice.spelling_attempts ?? 0;
+          const spCorrect = practice.spelling_correct ?? 0;
+          const spWrong = practice.spelling_wrong ?? Math.max(0, spTotal - spCorrect);
+          return (
+            <Card className="p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-extrabold text-ink">Your Practice Score</h2>
+                  <p className="font-tamil text-xs text-ink-soft">நீங்கள் பதிலளித்த மொத்த சரியான மற்றும் தவறான கேள்விகள்</p>
+                </div>
+                <div className="flex gap-2">
+                  <Link to="/synonyms">
+                    <Button size="sm" variant="secondary">
+                      Practise Synonyms
+                    </Button>
+                  </Link>
+                  <Link to="/spelling">
+                    <Button size="sm" variant="secondary">
+                      Type Synonym
+                    </Button>
+                  </Link>
+                </div>
               </div>
-            </div>
-          )}
-        </Card>
-      )}
+
+              {/* Simple kid-friendly grand totals */}
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                <div className="rounded-2xl bg-brand-50/70 p-3.5 text-center ring-1 ring-brand-100">
+                  <p className="text-2xl font-extrabold text-brand-800">{grandTotal}</p>
+                  <p className="text-[11px] font-bold text-ink-soft">Answered</p>
+                </div>
+                <div className="rounded-2xl bg-mint-50 p-3.5 text-center ring-1 ring-mint-200">
+                  <p className="text-2xl font-extrabold text-mint-700">{grandCorrect}</p>
+                  <p className="text-[11px] font-bold text-mint-800">✓ Correct</p>
+                </div>
+                <div className="rounded-2xl bg-rose-50 p-3.5 text-center ring-1 ring-rose-200">
+                  <p className="text-2xl font-extrabold text-rose-600">{grandWrong}</p>
+                  <p className="text-[11px] font-bold text-rose-700">✗ Wrong</p>
+                </div>
+              </div>
+
+              {/* Simple per-mode breakdown */}
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <div className="rounded-2xl bg-paper p-3.5">
+                  <p className="text-xs font-bold text-ink">Synonyms Test</p>
+                  <p className="mt-1.5 text-sm font-extrabold text-ink">
+                    <span className="text-mint-700">✓ {testCorrect}</span>
+                    <span className="mx-2 text-line">|</span>
+                    <span className="text-rose-600">✗ {testWrong}</span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-ink-muted">{testTotal} answered</p>
+                </div>
+                <div className="rounded-2xl bg-paper p-3.5">
+                  <p className="text-xs font-bold text-ink">Match Words</p>
+                  <p className="mt-1.5 text-sm font-extrabold text-ink">
+                    <span className="text-mint-700">✓ {matchCorrect}</span>
+                    <span className="mx-2 text-line">|</span>
+                    <span className="text-rose-600">✗ {matchWrong}</span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-ink-muted">{matchTotal} matched</p>
+                </div>
+                <div className="rounded-2xl bg-paper p-3.5">
+                  <p className="text-xs font-bold text-ink">Type Synonym</p>
+                  <p className="mt-1.5 text-sm font-extrabold text-ink">
+                    <span className="text-mint-700">✓ {spCorrect}</span>
+                    <span className="mx-2 text-line">|</span>
+                    <span className="text-rose-600">✗ {spWrong}</span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-ink-muted">{spTotal} typed</p>
+                </div>
+              </div>
+
+              {practice.weak_words?.length > 0 && (
+                <div className="mt-4">
+                  <p className="text-xs font-bold text-ink-muted">Words to practise again:</p>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    {practice.weak_words.map((w) => (
+                      <Badge key={w.word_id} tone="rose">
+                        {w.word} ({w.wrong_count}×)
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </Card>
+          );
+        })()}
 
       {progress.chapters_available === 0 ? (
         <EmptyState

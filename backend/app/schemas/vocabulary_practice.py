@@ -12,6 +12,8 @@ class LessonUnitOut(BaseModel):
     total_words: int
     learned_count: int
     need_practice_count: int
+    correct_count: int = 0
+    wrong_count: int = 0
 
 
 class WeakWordOut(BaseModel):
@@ -27,13 +29,45 @@ class WeakWordOut(BaseModel):
 class PracticeSummaryOut(BaseModel):
     published_words_count: int
     can_practice_synonyms: bool
+    total_attempts: int = 0
+    total_correct: int = 0
+    total_wrong: int = 0
     synonyms_attempts: int
     synonyms_correct: int
+    synonyms_wrong: int = 0
     synonyms_accuracy_percent: float | None = None
+    synonym_test_attempts: int = 0
+    synonym_test_correct: int = 0
+    synonym_test_wrong: int = 0
+    match_attempts: int = 0
+    match_correct: int = 0
+    match_wrong: int = 0
     spelling_attempts: int
     spelling_correct: int
+    spelling_wrong: int = 0
     spelling_accuracy_percent: float | None = None
     weak_words: list[WeakWordOut] = []
+
+
+class BatchAttemptItem(BaseModel):
+    word_id: UUID
+    activity_type: Literal[
+        "synonym_mcq",
+        "synonym_match",
+        "meaning_mcq",
+        "spelling",
+        "flashcard_got_it",
+        "flashcard_need_practice",
+    ]
+    submitted_answer: str = Field(default="", max_length=1000)
+
+
+class BatchAttemptRequest(BaseModel):
+    attempts: list[BatchAttemptItem] = Field(min_length=1, max_length=200)
+
+
+class BatchAttemptOut(BaseModel):
+    saved: int
 
 
 class WordCardOut(BaseModel):

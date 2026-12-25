@@ -5,6 +5,7 @@ export function usePracticeSummary() {
   return useQuery({
     queryKey: ['practice', 'summary'],
     queryFn: practiceService.summary,
+    staleTime: 60_000,
   });
 }
 
@@ -12,16 +13,34 @@ export function usePracticeLessons() {
   return useQuery({
     queryKey: ['practice', 'lessons'],
     queryFn: practiceService.listLessons,
+    staleTime: 60_000,
   });
+}
+
+export function usePracticeWords() {
+  return useQuery({
+    queryKey: ['practice', 'words', 'all'],
+    queryFn: () => practiceService.listWords(),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useInvalidatePracticeStats() {
+  const queryClient = useQueryClient();
+  return () => {
+    queryClient.invalidateQueries({ queryKey: ['practice', 'lessons'] });
+    queryClient.invalidateQueries({ queryKey: ['practice', 'summary'] });
+  };
 }
 
 export function useMarkFlashcard() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ wordId, status }) => practiceService.markFlashcard(wordId, status),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['practice', 'lessons'] });
-      queryClient.invalidateQueries({ queryKey: ['practice', 'summary'] });
+    onSuccess: (_data, { wordId, status }) => {
+      queryClient.setQueryData(['practice', 'words', 'all'], (prev) =>
+        Array.isArray(prev) ? prev.map((w) => (w.word_id === wordId ? { ...w, latest_status: status } : w)) : prev,
+      );
     },
   });
 }
@@ -38,25 +57,19 @@ export function useSubmitSynonymTest() {
 }
 
 export function useCheckSynonym() {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: practiceService.checkSynonymQuestion,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['practice', 'summary'] }),
   });
 }
 
 export function useCheckMatch() {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: practiceService.checkMatchRound,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['practice', 'summary'] }),
   });
 }
 
 export function useCheckSpelling() {
-  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: practiceService.checkSpelling,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['practice', 'summary'] }),
   });
 }

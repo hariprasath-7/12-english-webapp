@@ -12,12 +12,26 @@ import {
   XCircle,
 } from 'lucide-react';
 
-import { useCheckSpelling, usePracticeLessons, usePracticeSummary } from '../../features/practice/hooks';
+import {
+  useCheckSpelling,
+  useInvalidatePracticeStats,
+  usePracticeLessons,
+  usePracticeSummary,
+  usePracticeWords,
+} from '../../features/practice/hooks';
 import { practiceService } from '../../services/practiceService';
 import { Alert, Badge, Button, Card, EmptyState, Input, PageLoader, ProgressBar } from '../../components/ui';
+import ScorePill from '../../components/ScorePill';
 import VoiceControls from '../../components/VoiceControls';
 import { getErrorMessage } from '../../services/apiClient';
 import { getSavedVoiceName, getSavedVoiceSpeed, setSavedVoiceSpeed, speakText, stopSpeaking } from '../../utils/tts';
+import {
+  buildLocalSpellingSet,
+  checkLocalSynonymAnswer,
+  enqueueAttempt,
+  flushAttempts,
+  revealLocalSynonymAnswer,
+} from '../../utils/practiceSync';
 import { cn } from '../../utils/cn';
 
 const SET_SIZE = 5;
@@ -41,6 +55,7 @@ export default function SpellingPracticePage() {
 
   const lessonsQuery = usePracticeLessons();
   const summaryQuery = usePracticeSummary();
+  const wordsQuery = usePracticeWords();
 
   useEffect(() => () => stopSpeaking(), []);
 
@@ -58,6 +73,7 @@ export default function SpellingPracticePage() {
 
   const goHome = () => {
     stopSpeaking();
+    flushAttempts();
     setSession(null);
     setSearchParams({}, { replace: true });
   };
@@ -65,11 +81,13 @@ export default function SpellingPracticePage() {
   if (lessonsQuery.isLoading || summaryQuery.isLoading) return <PageLoader label="Loading Type the Synonym…" />;
 
   const lessons = lessonsQuery.data || [];
+  const cachedWords = Array.isArray(wordsQuery.data) ? wordsQuery.data : [];
   const totalWords = summaryQuery.data?.published_words_count ?? 0;
+  const spCorrect = summaryQuery.data?.spelling_correct ?? 0;
+  const spWrong = Math.max(0, (summaryQuery.data?.spelling_attempts ?? 0) - spCorrect);
 
   return (
     <div className="space-y-4 animate-fade-up">
-      {/* Compact header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-3">
           {session && (
@@ -107,13 +125,16 @@ export default function SpellingPracticePage() {
           <Card className="border-brand-100 bg-brand-50/40 p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <Badge tone="brand">Sets of 5 · Any valid synonym accepted</Badge>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone="brand">Sets of 5 · Any valid synonym accepted</Badge>
+                  <ScorePill correct={spCorrect} wrong={spWrong} showLabels />
+                </div>
                 <p className="mt-1.5 text-lg font-extrabold text-ink">{totalWords} published words ready</p>
                 <p className="text-xs text-ink-soft">
                   Accuracy:{' '}
                   {summaryQuery.data?.spelling_accuracy_percent !== null &&
                   summaryQuery.data?.spelling_accuracy_percent !== undefined
-                    ? `${summaryQuery.data.spelling_accuracy_percent}% (${summaryQuery.data.spelling_correct}/${summaryQuery.data.spelling_attempts})`
+                    ? `${summaryQuery.data.spelling_accuracy_percent}% (${spCorrect}/${summaryQuery.data.spelling_attempts})`
                     : 'Not started yet'}
                 </p>
               </div>
@@ -135,13 +156,14 @@ export default function SpellingPracticePage() {
             {lessons.map((unit) => (
               <Card key={unit.lesson_number} className="flex flex-col justify-between p-4 sm:p-5">
                 <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="inline-flex h-9 items-center rounded-xl bg-sun-50 px-3 text-xs font-extrabold text-sun-800">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex h-8 items-center rounded-xl bg-sun-50 px-2.5 text-xs font-extrabold text-sun-800">
                       Unit {unit.lesson_number}
                     </span>
-                    <span className="text-xs font-semibold text-ink-muted">{unit.total_words} words</span>
+                    <ScorePill correct={unit.correct_count || 0} wrong={unit.wrong_count || 0} />
                   </div>
                   <h2 className="mt-2.5 text-base font-extrabold text-ink">{unit.title}</h2>
+                  <p className="mt-0.5 text-[11px] font-semibold text-ink-muted">{unit.total_words} words</p>
                 </div>
                 <Button
                   size="sm"
@@ -165,6 +187,7 @@ export default function SpellingPracticePage() {
           key={`${session.lessonNumber ?? 'all'}-${session.onlyWrong}`}
           lessonNumber={session.lessonNumber}
           onlyWrong={session.onlyWrong}
+          cachedWords={cachedWords}
           speed={speed}
           onBack={goHome}
         />
@@ -173,23 +196,35 @@ export default function SpellingPracticePage() {
   );
 }
 
-function TypeSynonymRunner({ lessonNumber, onlyWrong, speed, onBack }) {
+function TypeSynonymRunner({ lessonNumber, onlyWrong, cachedWords, speed, onBack }) {
+  const invalidateStats = useInvalidatePracticeStats();
+  const [initialList] = useState(() => {
+    if (onlyWrong || cachedWords.length === 0) return null;
+    const built = buildLocalSpellingSet({
+      words: cachedWords,
+      lessonNumber: lessonNumber ?? undefined,
+      count: SET_SIZE,
+    });
+    return built.length > 0 ? built : null;
+  });
   const [setNumber, setSetNumber] = useState(1);
-  const [seenIds, setSeenIds] = useState([]);
-  const [setWords, setSetWords] = useState([]);
-  const [roundWords, setRoundWords] = useState([]);
+  const [seenIds, setSeenIds] = useState(() => (initialList ? initialList.map((w) => w.word_id) : []));
+  const [setWords, setSetWords] = useState(() => initialList || []);
+  const [roundWords, setRoundWords] = useState(() => initialList || []);
   const [roundNumber, setRoundNumber] = useState(1);
   const [idx, setIdx] = useState(0);
   const [retryQueue, setRetryQueue] = useState([]);
   const [masteredIds, setMasteredIds] = useState(() => new Set());
   const [setComplete, setSetComplete] = useState(false);
 
+  const [sessionCorrect, setSessionCorrect] = useState(0);
+  const [sessionWrong, setSessionWrong] = useState(0);
   const [answer, setAnswer] = useState('');
   const [attemptsOnWord, setAttemptsOnWord] = useState(0);
   const [wordNeedsRepeat, setWordNeedsRepeat] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => initialList === null);
   const [error, setError] = useState('');
   const checkMutation = useCheckSpelling();
   const speedRef = useRef(speed);
@@ -199,7 +234,6 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, speed, onBack }) {
 
   const loadNewSet = useCallback(
     async (excludeIds, nextSetNum) => {
-      setLoading(true);
       setError('');
       setSetComplete(false);
       setAnswer('');
@@ -211,6 +245,26 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, speed, onBack }) {
       setMasteredIds(new Set());
       setRoundNumber(1);
       setIdx(0);
+
+      if (!onlyWrong && cachedWords.length > 0) {
+        const list = buildLocalSpellingSet({
+          words: cachedWords,
+          lessonNumber: lessonNumber ?? undefined,
+          count: SET_SIZE,
+          excludeIds,
+        });
+        if (list.length > 0) {
+          setSetWords(list);
+          setRoundWords(list);
+          setSetNumber(nextSetNum);
+          setSeenIds((prev) => [...new Set([...prev, ...list.map((w) => w.word_id)])]);
+          setLoading(false);
+          speakText(list[0].question_word || list[0].speech_text, { speed: speedRef.current });
+          return;
+        }
+      }
+
+      setLoading(true);
       try {
         const data = await practiceService.getSpellingSet({
           lessonNumber: onlyWrong ? undefined : (lessonNumber ?? undefined),
@@ -238,10 +292,14 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, speed, onBack }) {
         setLoading(false);
       }
     },
-    [lessonNumber, onlyWrong],
+    [lessonNumber, onlyWrong, cachedWords],
   );
 
   useEffect(() => {
+    if (initialList !== null) {
+      speakText(initialList[0].question_word || initialList[0].speech_text, { speed: speedRef.current });
+      return () => {};
+    }
     let cancelled = false;
     (async () => {
       try {
@@ -269,7 +327,7 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, speed, onBack }) {
     return () => {
       cancelled = true;
     };
-  }, [lessonNumber, onlyWrong]);
+  }, [lessonNumber, onlyWrong, initialList]);
 
   const current = roundWords[idx] || null;
   const wordDone = Boolean(result?.is_correct || result?.expected_word);
@@ -277,7 +335,34 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, speed, onBack }) {
   const handleCheck = async (e) => {
     e.preventDefault();
     if (!current || wordDone) return;
+    if (!answer.trim()) {
+      setError('Type a synonym before checking.');
+      return;
+    }
     setError('');
+
+    // 0ms instant checking when word is cached locally
+    if (current.word_obj) {
+      const res = checkLocalSynonymAnswer(current.word_obj, answer);
+      setResult(res);
+      setAttemptsOnWord((n) => n + 1);
+      enqueueAttempt({
+        word_id: current.word_id,
+        activity_type: 'spelling',
+        submitted_answer: answer.trim(),
+      });
+      if (!res.is_correct) {
+        setSessionWrong((w) => w + 1);
+        setWordNeedsRepeat(true);
+      } else {
+        setSessionCorrect((c) => c + 1);
+        if (!wordNeedsRepeat) {
+          setMasteredIds((prev) => new Set([...prev, current.word_id]));
+        }
+      }
+      return;
+    }
+
     try {
       const res = await checkMutation.mutateAsync({
         word_id: current.word_id,
@@ -287,13 +372,13 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, speed, onBack }) {
       setResult(res);
       setAttemptsOnWord((n) => n + 1);
       if (!res.is_correct) {
+        setSessionWrong((w) => w + 1);
         setWordNeedsRepeat(true);
-      } else if (!wordNeedsRepeat) {
-        setMasteredIds((prev) => {
-          const next = new Set(prev);
-          next.add(current.word_id);
-          return next;
-        });
+      } else {
+        setSessionCorrect((c) => c + 1);
+        if (!wordNeedsRepeat) {
+          setMasteredIds((prev) => new Set([...prev, current.word_id]));
+        }
       }
     } catch (err) {
       setError(getErrorMessage(err));
@@ -303,6 +388,11 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, speed, onBack }) {
   const handleReveal = async () => {
     if (!current) return;
     setError('');
+    if (current.word_obj) {
+      setResult(revealLocalSynonymAnswer(current.word_obj, answer));
+      setWordNeedsRepeat(true);
+      return;
+    }
     try {
       const res = await checkMutation.mutateAsync({
         word_id: current.word_id,
@@ -350,6 +440,7 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, speed, onBack }) {
 
     setRetryQueue([]);
     setSetComplete(true);
+    flushAttempts().then(invalidateStats);
   };
 
   if (loading) return <PageLoader label="Preparing a set of 5 words…" />;
@@ -370,9 +461,10 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, speed, onBack }) {
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-mint-50 text-mint-700">
           <CheckCircle2 size={30} aria-hidden="true" />
         </div>
-        <Badge tone="mint" className="mt-3">
-          Set {setNumber} Complete
-        </Badge>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <Badge tone="mint">Set {setNumber} Complete</Badge>
+          <ScorePill correct={sessionCorrect} wrong={sessionWrong} showLabels />
+        </div>
         <h2 className="mt-3 text-2xl font-extrabold text-ink">All {setWords.length} synonyms mastered!</h2>
         <p className="font-tamil mt-1 text-sm text-ink-soft">
           அருமை! இந்த செட்டில் உள்ள எல்லா சொற்களையும் சரியாக தட்டச்சு செய்தீர்கள்.
@@ -415,9 +507,12 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, speed, onBack }) {
             </Badge>
           )}
         </div>
-        <span className="text-xs font-bold text-ink-muted">
-          Word {idx + 1} / {roundWords.length}
-        </span>
+        <div className="flex items-center gap-2">
+          <ScorePill correct={sessionCorrect} wrong={sessionWrong} showLabels />
+          <span className="text-xs font-bold text-ink-muted">
+            {idx + 1}/{roundWords.length}
+          </span>
+        </div>
       </div>
 
       <ProgressBar value={progressPct} tone="mint" className="mt-3" label="Set mastery progress" />

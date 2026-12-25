@@ -31,6 +31,25 @@ export function BrandMark({ tone = 'light' }) {
   );
 }
 
+function SidebarLink({ to, icon: Icon, label }) {
+  return (
+    <NavLink
+      to={to}
+      className={({ isActive }) =>
+        cn(
+          'flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors',
+          isActive
+            ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-100'
+            : 'text-ink-soft hover:bg-paper-deep hover:text-ink',
+        )
+      }
+    >
+      <Icon size={17} aria-hidden="true" />
+      <span>{label}</span>
+    </NavLink>
+  );
+}
+
 export default function StudentLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -41,65 +60,90 @@ export default function StudentLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-paper">
-      <header className="sticky top-0 z-40 border-b border-line/70 bg-paper/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+    <div className="min-h-screen bg-paper md:flex">
+      {/* Desktop Left Sidebar — organized for Synonyms today and future sections (Antonyms, 2M, 5M) */}
+      <aside className="hidden md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:border-r md:border-line/80 md:bg-white">
+        <div className="flex h-16 items-center border-b border-line/60 px-5">
           <BrandMark />
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
-            {NAV_ITEMS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) =>
-                  cn(
-                    'rounded-xl px-3 py-2 text-sm font-semibold transition-colors',
-                    isActive ? 'bg-brand-50 text-brand-700' : 'text-ink-soft hover:bg-paper-deep hover:text-ink',
-                  )
-                }
-              >
-                {item.shortLabel === 'Progress' ? 'Progress' : item.label}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="flex items-center gap-2">
-            {user?.role === 'admin' && (
-              <Link
-                to="/admin"
-                className="hidden items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-bold text-ink-soft hover:border-brand-200 hover:text-brand-700 sm:inline-flex"
-              >
-                <ShieldCheck size={14} aria-hidden="true" /> Admin
-              </Link>
-            )}
+        </div>
+
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-5" aria-label="Main navigation">
+          <div className="space-y-1">
+            <p className="px-3 text-[10px] font-bold tracking-wider text-ink-muted uppercase">Learn</p>
+            <SidebarLink to="/lessons" icon={BookOpen} label="Study Materials" />
+            <SidebarLink to="/progress" icon={LineChart} label="Progress" />
+          </div>
+
+          <div className="space-y-1">
+            <p className="px-3 text-[10px] font-bold tracking-wider text-ink-muted uppercase">Synonyms</p>
+            <SidebarLink to="/synonyms" icon={Headphones} label="Synonyms Practice" />
+            <SidebarLink to="/spelling" icon={Keyboard} label="Type Synonym" />
+          </div>
+        </nav>
+
+        <div className="space-y-2 border-t border-line/60 p-3">
+          {user?.role === 'admin' && (
             <Link
-              to="/profile"
-              className="flex items-center gap-2 rounded-full border border-line bg-white p-1 pr-1 sm:pr-3"
-              aria-label="Open profile"
+              to="/admin"
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-paper px-3 py-2 text-xs font-bold text-ink-soft hover:border-brand-200 hover:text-brand-700"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
+              <ShieldCheck size={14} aria-hidden="true" /> Admin Panel
+            </Link>
+          )}
+          <div className="flex items-center gap-2 rounded-xl border border-line bg-paper/60 p-2">
+            <Link to="/profile" className="flex min-w-0 flex-1 items-center gap-2" aria-label="Open profile">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
                 {initials(user?.full_name || user?.email)}
               </span>
-              <span className="hidden max-w-[110px] truncate text-xs font-semibold text-ink-soft sm:block">
-                {user?.full_name || 'Student'}
-              </span>
+              <span className="truncate text-xs font-semibold text-ink">{user?.full_name || 'Student'}</span>
             </Link>
             <button
               type="button"
               onClick={handleLogout}
-              className="hidden rounded-xl p-2 text-ink-muted hover:bg-paper-deep hover:text-ink md:inline-flex"
+              className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-paper-deep hover:text-ink"
               aria-label="Sign out"
               title="Sign out"
             >
-              <LogOut size={18} />
+              <LogOut size={16} />
             </button>
           </div>
         </div>
-      </header>
+      </aside>
 
-      <main className="mx-auto w-full max-w-5xl px-4 py-6 pb-28 sm:px-6 sm:py-8 md:pb-12">
-        <Outlet />
-      </main>
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Mobile Header */}
+        <header className="sticky top-0 z-40 border-b border-line/70 bg-paper/90 backdrop-blur-md md:hidden">
+          <div className="flex h-14 items-center justify-between gap-3 px-4">
+            <BrandMark />
+            <div className="flex items-center gap-2">
+              {user?.role === 'admin' && (
+                <Link
+                  to="/admin"
+                  className="inline-flex items-center gap-1 rounded-xl border border-line bg-white px-2.5 py-1.5 text-xs font-bold text-ink-soft"
+                >
+                  <ShieldCheck size={14} aria-hidden="true" /> Admin
+                </Link>
+              )}
+              <Link
+                to="/profile"
+                className="flex items-center rounded-full border border-line bg-white p-0.5"
+                aria-label="Open profile"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
+                  {initials(user?.full_name || user?.email)}
+                </span>
+              </Link>
+            </div>
+          </div>
+        </header>
 
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-28 sm:px-6 sm:py-8 md:pb-12">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Mobile Bottom Nav */}
       <nav
         className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 backdrop-blur-md md:hidden"
         aria-label="Mobile navigation"
@@ -111,7 +155,6 @@ export default function StudentLayout() {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.end}
                 className={({ isActive }) =>
                   cn(
                     'flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-semibold transition-colors',

@@ -5,7 +5,7 @@ import re
 import uuid
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -20,6 +20,8 @@ from app.models.vocabulary import (
     VocabularyWord,
 )
 from app.schemas.vocabulary_practice import (
+    BatchAttemptOut,
+    BatchAttemptRequest,
     FlashcardMarkOut,
     FlashcardMarkRequest,
     LessonUnitOut,
@@ -199,6 +201,27 @@ def _build_mcq_options(
 def list_synonym_lessons(user: Profile = Depends(get_current_user), db: Session = Depends(get_db)):
     words = _published_words(db)
     status_map = _latest_flashcard_status_map(db, user.id)
+    quiz_types = (*SYNONYM_QUIZ_TYPES, VocabularyActivityType.SPELLING)
+    score_rows = db.execute(
+        select(
+            VocabularyWord.lesson_number,
+            func.count(VocabularyAttempt.id),
+            func.coalesce(func.sum(case((VocabularyAttempt.is_correct.is_(True), 1), else_=0)), 0),
+        )
+        .join(VocabularyWord, VocabularyWord.id == VocabularyAttempt.word_id)
+        .where(
+            VocabularyAttempt.student_id == user.id,
+            VocabularyAttempt.activity_type.in_(quiz_types),
+            VocabularyWord.lesson_number.is_not(None),
+        )
+        .group_by(VocabularyWord.lesson_number)
+    ).all()
+    unit_scores: dict[int, tuple[int, int]] = {}
+    for lesson_num, total_raw, cor_raw in score_rows:
+        total_cnt = int(total_raw)
+        cor_cnt = int(cor_raw)
+        unit_scores[int(lesson_num)] = (cor_cnt, total_cnt - cor_cnt)
+
     out: list[LessonUnitOut] = []
     for num in range(1, 7):
         unit_words = [w for w in words if w.lesson_number == num]
@@ -206,6 +229,7 @@ def list_synonym_lessons(user: Profile = Depends(get_current_user), db: Session 
             continue
         learned = sum(1 for w in unit_words if status_map.get(w.id) == "got_it")
         need_practice = sum(1 for w in unit_words if status_map.get(w.id) == "need_practice")
+        cor_cnt, wrong_cnt = unit_scores.get(num, (0, 0))
         out.append(
             LessonUnitOut(
                 lesson_number=num,
@@ -213,9 +237,65 @@ def list_synonym_lessons(user: Profile = Depends(get_current_user), db: Session 
                 total_words=len(unit_words),
                 learned_count=learned,
                 need_practice_count=need_practice,
+                correct_count=cor_cnt,
+                wrong_count=wrong_cnt,
             )
         )
     return out
+
+
+@router.post("/attempts/batch", response_model=BatchAttemptOut)
+def record_attempts_batch(
+    payload: BatchAttemptRequest,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Save multiple practice attempts in one fast round-trip with server-side grading."""
+    word_ids = list({item.word_id for item in payload.attempts})
+    words = list(
+        db.scalars(
+            select(VocabularyWord).where(
+                VocabularyWord.id.in_(word_ids),
+                VocabularyWord.status == VocabularyStatus.PUBLISHED,
+            )
+        )
+    )
+    word_map = {w.id: w for w in words}
+    saved = 0
+    for item in payload.attempts:
+        word = word_map.get(item.word_id)
+        if word is None:
+            continue
+        submitted = (item.submitted_answer or "").strip()
+        if item.activity_type == VocabularyActivityType.FLASHCARD_GOT_IT:
+            is_correct = True
+            stored_ans = submitted or "got_it"
+        elif item.activity_type == VocabularyActivityType.FLASHCARD_NEED_PRACTICE:
+            is_correct = False
+            stored_ans = submitted or "need_practice"
+        elif item.activity_type == VocabularyActivityType.MEANING_MCQ:
+            is_correct = bool(submitted) and submitted.lower() == (word.meaning_en or "").strip().lower()
+            stored_ans = submitted or "(skipped)"
+        else:
+            valid_syns = [s.strip().lower() for s in (word.synonyms or []) if (s or "").strip()]
+            primary = _primary_synonym(word).lower()
+            valid_set = set(valid_syns) if valid_syns else {primary}
+            is_correct = bool(submitted) and submitted.lower() in valid_set
+            stored_ans = submitted or "(skipped)"
+
+        db.add(
+            VocabularyAttempt(
+                student_id=user.id,
+                word_id=word.id,
+                activity_type=item.activity_type,
+                submitted_answer=stored_ans,
+                is_correct=is_correct,
+            )
+        )
+        saved += 1
+    if saved > 0:
+        db.commit()
+    return BatchAttemptOut(saved=saved)
 
 
 @router.get("/words", response_model=list[WordCardOut])
@@ -406,44 +486,40 @@ def practice_summary(user: Profile = Depends(get_current_user), db: Session = De
     published_count = int(
         db.scalar(select(func.count(VocabularyWord.id)).where(VocabularyWord.status == VocabularyStatus.PUBLISHED)) or 0
     )
-    syn_total = int(
-        db.scalar(
-            select(func.count(VocabularyAttempt.id)).where(
-                VocabularyAttempt.student_id == user.id,
-                VocabularyAttempt.activity_type.in_(SYNONYM_QUIZ_TYPES),
-            )
+    quiz_types = (*SYNONYM_QUIZ_TYPES, VocabularyActivityType.SPELLING)
+    grouped = db.execute(
+        select(
+            VocabularyAttempt.activity_type,
+            func.count(VocabularyAttempt.id),
+            func.coalesce(func.sum(case((VocabularyAttempt.is_correct.is_(True), 1), else_=0)), 0),
         )
-        or 0
-    )
-    syn_correct = int(
-        db.scalar(
-            select(func.count(VocabularyAttempt.id)).where(
-                VocabularyAttempt.student_id == user.id,
-                VocabularyAttempt.activity_type.in_(SYNONYM_QUIZ_TYPES),
-                VocabularyAttempt.is_correct.is_(True),
-            )
+        .where(
+            VocabularyAttempt.student_id == user.id,
+            VocabularyAttempt.activity_type.in_(quiz_types),
         )
-        or 0
-    )
-    sp_total = int(
-        db.scalar(
-            select(func.count(VocabularyAttempt.id)).where(
-                VocabularyAttempt.student_id == user.id,
-                VocabularyAttempt.activity_type == VocabularyActivityType.SPELLING,
-            )
-        )
-        or 0
-    )
-    sp_correct = int(
-        db.scalar(
-            select(func.count(VocabularyAttempt.id)).where(
-                VocabularyAttempt.student_id == user.id,
-                VocabularyAttempt.activity_type == VocabularyActivityType.SPELLING,
-                VocabularyAttempt.is_correct.is_(True),
-            )
-        )
-        or 0
-    )
+        .group_by(VocabularyAttempt.activity_type)
+    ).all()
+
+    syn_test_total = syn_test_cor = 0
+    match_total = match_cor = 0
+    sp_total = sp_cor = 0
+    for act_type, cnt_raw, cor_raw in grouped:
+        cnt = int(cnt_raw)
+        cor = int(cor_raw)
+        if act_type in (VocabularyActivityType.SYNONYM_MCQ, VocabularyActivityType.MEANING_MCQ):
+            syn_test_total += cnt
+            syn_test_cor += cor
+        elif act_type == VocabularyActivityType.SYNONYM_MATCH:
+            match_total += cnt
+            match_cor += cor
+        elif act_type == VocabularyActivityType.SPELLING:
+            sp_total += cnt
+            sp_cor += cor
+
+    syn_total = syn_test_total + match_total
+    syn_correct = syn_test_cor + match_cor
+    grand_total = syn_total + sp_total
+    grand_correct = syn_correct + sp_cor
 
     wrong_rows = db.execute(
         select(
@@ -458,7 +534,7 @@ def practice_summary(user: Profile = Depends(get_current_user), db: Session = De
         .where(
             VocabularyAttempt.student_id == user.id,
             VocabularyAttempt.is_correct.is_(False),
-            VocabularyAttempt.activity_type.in_((*SYNONYM_QUIZ_TYPES, VocabularyActivityType.SPELLING)),
+            VocabularyAttempt.activity_type.in_(quiz_types),
             VocabularyWord.status == VocabularyStatus.PUBLISHED,
         )
         .group_by(
@@ -474,12 +550,23 @@ def practice_summary(user: Profile = Depends(get_current_user), db: Session = De
     return PracticeSummaryOut(
         published_words_count=published_count,
         can_practice_synonyms=published_count >= 4,
+        total_attempts=grand_total,
+        total_correct=grand_correct,
+        total_wrong=grand_total - grand_correct,
         synonyms_attempts=syn_total,
         synonyms_correct=syn_correct,
+        synonyms_wrong=syn_total - syn_correct,
         synonyms_accuracy_percent=_percent(syn_correct, syn_total),
+        synonym_test_attempts=syn_test_total,
+        synonym_test_correct=syn_test_cor,
+        synonym_test_wrong=syn_test_total - syn_test_cor,
+        match_attempts=match_total,
+        match_correct=match_cor,
+        match_wrong=match_total - match_cor,
         spelling_attempts=sp_total,
-        spelling_correct=sp_correct,
-        spelling_accuracy_percent=_percent(sp_correct, sp_total),
+        spelling_correct=sp_cor,
+        spelling_wrong=sp_total - sp_cor,
+        spelling_accuracy_percent=_percent(sp_cor, sp_total),
         weak_words=[
             WeakWordOut(
                 word_id=row[0],

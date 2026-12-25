@@ -36,6 +36,11 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
       routes: [
         { method: 'GET', path: '/api/v1/practice/lessons', response: LESSONS },
         {
+          method: 'POST',
+          path: '/api/v1/practice/attempts/batch',
+          response: ({ body }) => ({ saved: (body?.attempts || []).length }),
+        },
+        {
           method: 'GET',
           path: '/api/v1/practice/words',
           response: [
@@ -74,7 +79,7 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
 
     await user.click(screen.getByRole('button', { name: /got it/i }));
     expect(await screen.findByText(/finished all 1 cards/i)).toBeInTheDocument();
-    expect(callsTo(fetchMock, 'POST', '/api/v1/practice/flashcard')).toHaveLength(1);
+    expect(callsTo(fetchMock, 'POST', '/api/v1/practice/attempts/batch')).toHaveLength(1);
   });
 
   it('requires repeating wrong words before unlocking next set of 5 in Test Mode', async () => {

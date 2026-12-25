@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   BookOpen,
@@ -18,15 +19,25 @@ import {
 
 import {
   useCheckMatch,
-  useMarkFlashcard,
+  useInvalidatePracticeStats,
   usePracticeLessons,
+  usePracticeWords,
   useSubmitSynonymTest,
 } from '../../features/practice/hooks';
 import { practiceService } from '../../services/practiceService';
 import { Alert, Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../components/ui';
+import ScorePill from '../../components/ScorePill';
 import VoiceControls from '../../components/VoiceControls';
 import { getErrorMessage } from '../../services/apiClient';
 import { getSavedVoiceName, getSavedVoiceSpeed, setSavedVoiceSpeed, speakText, stopSpeaking } from '../../utils/tts';
+import {
+  buildLocalMatchRound,
+  buildLocalTestQuestions,
+  enqueueAttempt,
+  flushAttempts,
+  gradeLocalTestQuestion,
+  primarySynonym,
+} from '../../utils/practiceSync';
 import { cn } from '../../utils/cn';
 
 const TEST_SET_SIZE = 5;
@@ -47,9 +58,9 @@ function unitBadgeText(lessonNumber, lessonTitle) {
 export default function SynonymsPracticePage() {
   const [speed, setSpeed] = useState(() => getSavedVoiceSpeed());
   const [voiceName, setVoiceName] = useState(() => getSavedVoiceName());
-  // view: { type: 'home' } | { type: 'study', ... } | { type: 'match', ... } | { type: 'test', ... }
   const [view, setView] = useState({ type: 'home' });
   const lessonsQuery = usePracticeLessons();
+  const wordsQuery = usePracticeWords();
 
   useEffect(() => () => stopSpeaking(), []);
 
@@ -61,13 +72,15 @@ export default function SynonymsPracticePage() {
   if (lessonsQuery.isLoading) return <PageLoader label="Loading PDF Synonyms…" />;
 
   const lessons = lessonsQuery.data || [];
+  const cachedWords = Array.isArray(wordsQuery.data) ? wordsQuery.data : [];
   const totalWords = lessons.reduce((acc, l) => acc + l.total_words, 0);
   const totalLearned = lessons.reduce((acc, l) => acc + l.learned_count, 0);
   const totalWeak = lessons.reduce((acc, l) => acc + l.need_practice_count, 0);
+  const totalCorrect = lessons.reduce((acc, l) => acc + (l.correct_count || 0), 0);
+  const totalWrong = lessons.reduce((acc, l) => acc + (l.wrong_count || 0), 0);
 
   return (
     <div className="space-y-4 animate-fade-up">
-      {/* Compact Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-start gap-3">
           {view.type !== 'home' && (
@@ -76,6 +89,7 @@ export default function SynonymsPracticePage() {
               variant="secondary"
               onClick={() => {
                 stopSpeaking();
+                flushAttempts();
                 setView({ type: 'home' });
               }}
               className="mt-0.5 shrink-0"
@@ -120,11 +134,13 @@ export default function SynonymsPracticePage() {
         />
       ) : view.type === 'home' ? (
         <div className="space-y-4">
-          {/* All Units summary card */}
           <Card className="border-brand-100 bg-brand-50/40 p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <Badge tone="brand">All Units (1–6) · PDF Synonyms</Badge>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone="brand">All Units (1–6) · PDF Synonyms</Badge>
+                  <ScorePill correct={totalCorrect} wrong={totalWrong} showLabels />
+                </div>
                 <p className="mt-1.5 text-lg font-extrabold text-ink">
                   {totalLearned} / {totalWords} words learned
                 </p>
@@ -173,20 +189,20 @@ export default function SynonymsPracticePage() {
             />
           </Card>
 
-          {/* Unit 1–6 cards */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {lessons.map((unit) => {
               const pct = unit.total_words ? Math.round((unit.learned_count / unit.total_words) * 100) : 0;
               return (
                 <Card key={unit.lesson_number} className="flex flex-col p-4 sm:p-5">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="inline-flex h-9 items-center rounded-xl bg-brand-50 px-3 text-xs font-extrabold text-brand-700">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex h-8 items-center rounded-xl bg-brand-50 px-2.5 text-xs font-extrabold text-brand-700">
                       Unit {unit.lesson_number}
                     </span>
-                    <span className="text-xs font-semibold text-ink-muted">{unit.total_words} words</span>
+                    <ScorePill correct={unit.correct_count || 0} wrong={unit.wrong_count || 0} />
                   </div>
                   <h2 className="mt-2.5 text-base font-extrabold text-ink">{unit.title}</h2>
-                  <div className="mt-3 flex items-center gap-2">
+                  <p className="mt-0.5 text-[11px] font-semibold text-ink-muted">{unit.total_words} words</p>
+                  <div className="mt-2.5 flex items-center gap-2">
                     <ProgressBar
                       value={pct}
                       tone={unit.need_practice_count > 0 ? 'sun' : 'mint'}
@@ -270,6 +286,7 @@ export default function SynonymsPracticePage() {
           key={`study-${view.lessonNumber ?? 'all'}-${view.onlyWeak}`}
           lessonNumber={view.lessonNumber}
           onlyWeak={view.onlyWeak}
+          cachedWords={cachedWords}
           speed={speed}
           onStartTest={() =>
             setView({
@@ -282,12 +299,18 @@ export default function SynonymsPracticePage() {
           onBack={() => setView({ type: 'home' })}
         />
       ) : view.type === 'match' ? (
-        <ListenAndMatch key={`match-${view.lessonNumber ?? 'all'}`} lessonNumber={view.lessonNumber} speed={speed} />
+        <ListenAndMatch
+          key={`match-${view.lessonNumber ?? 'all'}`}
+          lessonNumber={view.lessonNumber}
+          cachedWords={cachedWords}
+          speed={speed}
+        />
       ) : (
         <SynonymsTestMode
           key={`test-${view.lessonNumber ?? 'all'}-${(view.wordIds || []).join(',')}`}
           lessonNumber={view.lessonNumber}
           initialWordIds={view.wordIds}
+          cachedWords={cachedWords}
           speed={speed}
           onBack={() => setView({ type: 'home' })}
         />
@@ -296,16 +319,28 @@ export default function SynonymsPracticePage() {
   );
 }
 
-function StudyFlashcards({ lessonNumber, onlyWeak, speed, onStartTest, onBack }) {
-  const [words, setWords] = useState([]);
+function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTest, onBack }) {
+  const queryClient = useQueryClient();
+  const invalidateStats = useInvalidatePracticeStats();
+  const [initialWords] = useState(() => {
+    if (cachedWords.length === 0) return null;
+    let filtered =
+      lessonNumber !== null && lessonNumber !== undefined
+        ? cachedWords.filter((w) => w.lesson_number === lessonNumber)
+        : [...cachedWords];
+    if (onlyWeak) filtered = filtered.filter((w) => w.latest_status === 'need_practice');
+    filtered.sort((a, b) => (a.lesson_number || 99) - (b.lesson_number || 99) || a.word.localeCompare(b.word));
+    return filtered;
+  });
+  const [words, setWords] = useState(() => initialWords || []);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [done, setDone] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => initialWords === null);
   const [error, setError] = useState('');
-  const markMutation = useMarkFlashcard();
 
   useEffect(() => {
+    if (initialWords !== null) return () => {};
     let cancelled = false;
     (async () => {
       try {
@@ -327,19 +362,24 @@ function StudyFlashcards({ lessonNumber, onlyWeak, speed, onStartTest, onBack })
     return () => {
       cancelled = true;
     };
-  }, [lessonNumber, onlyWeak]);
+  }, [lessonNumber, onlyWeak, initialWords]);
 
-  const handleMark = async (status) => {
+  const handleMark = (status) => {
     const card = words[index];
     if (!card) return;
-    try {
-      await markMutation.mutateAsync({ wordId: card.word_id, status });
-      setWords((prev) => prev.map((w, i) => (i === index ? { ...w, latest_status: status } : w)));
-    } catch {
-      // Keep UX smooth even if network briefly blips.
-    }
+    // Instant UI update + background sync
+    setWords((prev) => prev.map((w, i) => (i === index ? { ...w, latest_status: status } : w)));
+    queryClient.setQueryData(['practice', 'words', 'all'], (prev) =>
+      Array.isArray(prev) ? prev.map((w) => (w.word_id === card.word_id ? { ...w, latest_status: status } : w)) : prev,
+    );
+    enqueueAttempt({
+      word_id: card.word_id,
+      activity_type: status === 'got_it' ? 'flashcard_got_it' : 'flashcard_need_practice',
+      submitted_answer: status,
+    });
     if (index >= words.length - 1) {
       setDone(true);
+      flushAttempts().then(invalidateStats);
     } else {
       setIndex((i) => i + 1);
       setFlipped(false);
@@ -407,7 +447,6 @@ function StudyFlashcards({ lessonNumber, onlyWeak, speed, onStartTest, onBack })
 
       <ProgressBar value={Math.round(((index + 1) / words.length) * 100)} tone="brand" label="Flashcard progress" />
 
-      {/* Interactive Flip Card */}
       <Card
         className={cn(
           'min-h-[270px] cursor-pointer p-6 transition sm:p-8',
@@ -502,7 +541,6 @@ function StudyFlashcards({ lessonNumber, onlyWeak, speed, onStartTest, onBack })
         )}
       </Card>
 
-      {/* Action buttons */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">
           <Button
@@ -531,16 +569,11 @@ function StudyFlashcards({ lessonNumber, onlyWeak, speed, onStartTest, onBack })
           <Button
             variant="secondary"
             onClick={() => handleMark('need_practice')}
-            disabled={markMutation.isPending}
             className="border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
           >
             <RotateCcw size={15} aria-hidden="true" /> Need Practice
           </Button>
-          <Button
-            onClick={() => handleMark('got_it')}
-            disabled={markMutation.isPending}
-            className="bg-mint-600 hover:bg-mint-700"
-          >
+          <Button onClick={() => handleMark('got_it')} className="bg-mint-600 hover:bg-mint-700">
             <ThumbsUp size={15} aria-hidden="true" /> Got It
           </Button>
         </div>
@@ -549,7 +582,8 @@ function StudyFlashcards({ lessonNumber, onlyWeak, speed, onStartTest, onBack })
   );
 }
 
-function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
+function SynonymsTestMode({ lessonNumber, initialWordIds, cachedWords, speed, onBack }) {
+  const invalidateStats = useInvalidatePracticeStats();
   const [selectedCount, setSelectedCount] = useState(5);
   const [testTitle, setTestTitle] = useState('');
   const [allSets, setAllSets] = useState([]);
@@ -559,6 +593,8 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
+  const [sessionCorrect, setSessionCorrect] = useState(0);
+  const [sessionWrong, setSessionWrong] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const submitMutation = useSubmitSynonymTest();
@@ -569,16 +605,36 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
 
   const startTest = useCallback(
     async ({ count, wordIds } = {}) => {
-      setLoading(true);
       setError('');
       setResult(null);
       setAnswers({});
       setIdx(0);
       setIsRepeatRound(false);
+      const chosenCount = count ?? selectedCount;
+
+      if (cachedWords.length >= 4) {
+        const localQs = buildLocalTestQuestions({
+          words: cachedWords,
+          lessonNumber: wordIds ? undefined : (lessonNumber ?? undefined),
+          count: chosenCount,
+          wordIds: wordIds ?? undefined,
+        });
+        if (localQs.length > 0) {
+          const sets = chunkArray(localQs, TEST_SET_SIZE);
+          setTestTitle(lessonNumber ? `Unit ${lessonNumber}` : 'All Units');
+          setAllSets(sets);
+          setBatchIdx(0);
+          setActiveQuestions(sets[0] || []);
+          if (sets[0]?.[0]) speakText(sets[0][0].speech_text, { speed: speedRef.current });
+          return;
+        }
+      }
+
+      setLoading(true);
       try {
         const data = await practiceService.buildSynonymTest({
           lessonNumber: wordIds ? undefined : (lessonNumber ?? undefined),
-          count: count ?? selectedCount,
+          count: chosenCount,
           wordIds: wordIds ?? undefined,
         });
         const sets = chunkArray(data.questions || [], TEST_SET_SIZE);
@@ -593,7 +649,7 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
         setLoading(false);
       }
     },
-    [lessonNumber, selectedCount],
+    [lessonNumber, selectedCount, cachedWords],
   );
 
   useEffect(() => {
@@ -625,6 +681,34 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
   const handleSubmit = async () => {
     if (activeQuestions.length === 0) return;
     setError('');
+    const allLocal = activeQuestions.every((q) => Boolean(q.word_obj));
+    if (allLocal) {
+      const results = activeQuestions.map((q) =>
+        gradeLocalTestQuestion({ question: q, selectedAnswer: answers[q.word_id] || '', allWords: cachedWords }),
+      );
+      const score = results.filter((r) => r.is_correct).length;
+      const total = results.length;
+      const wrongIds = [...new Set(results.filter((r) => !r.is_correct).map((r) => r.word_id))];
+      setSessionCorrect((c) => c + score);
+      setSessionWrong((w) => w + (total - score));
+      setResult({
+        score,
+        total,
+        percentage: total ? Math.round((score / total) * 1000) / 10 : 0,
+        results,
+        wrong_word_ids: wrongIds,
+      });
+      results.forEach((r) =>
+        enqueueAttempt({
+          word_id: r.word_id,
+          activity_type: r.mode === 'choose' ? 'synonym_mcq' : 'meaning_mcq',
+          submitted_answer: r.selected_answer || '',
+        }),
+      );
+      flushAttempts().then(invalidateStats);
+      return;
+    }
+
     try {
       const payload = activeQuestions.map((q) => ({
         word_id: q.word_id,
@@ -632,6 +716,8 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
         selected_answer: answers[q.word_id] || '',
       }));
       const res = await submitMutation.mutateAsync(payload);
+      setSessionCorrect((c) => c + (res.score || 0));
+      setSessionWrong((w) => w + Math.max(0, (res.total || 0) - (res.score || 0)));
       setResult(res);
     } catch (err) {
       setError(getErrorMessage(err));
@@ -664,16 +750,18 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
 
   if (loading) return <PageLoader label="Preparing your test…" />;
 
-  // Result screen for current set of 5
   if (result) {
     const allCorrect = result.wrong_word_ids.length === 0;
     const hasMoreSets = batchIdx < allSets.length - 1;
     return (
       <div className="mx-auto max-w-3xl space-y-4">
         <Card className="p-6 text-center">
-          <Badge tone={allCorrect ? 'mint' : 'sun'}>
-            {allSets.length > 1 ? `Set ${batchIdx + 1} of ${allSets.length} Result` : 'Test Result'}
-          </Badge>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Badge tone={allCorrect ? 'mint' : 'sun'}>
+              {allSets.length > 1 ? `Set ${batchIdx + 1} of ${allSets.length} Result` : 'Test Result'}
+            </Badge>
+            <ScorePill correct={sessionCorrect} wrong={sessionWrong} showLabels />
+          </div>
           <h2 className="mt-3 text-3xl font-extrabold text-ink">
             {result.score} / {result.total} ({Math.round(result.percentage)}%)
           </h2>
@@ -764,7 +852,6 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
     );
   }
 
-  // Test setup screen
   if (activeQuestions.length === 0) {
     return (
       <Card className="mx-auto max-w-xl p-6 text-center sm:p-8">
@@ -828,9 +915,12 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
           </Badge>
           {unitLabel && <Badge tone="brand">{unitLabel}</Badge>}
         </div>
-        <span className="text-xs font-bold text-ink-muted" title={testTitle}>
-          {answeredCount}/{total} answered
-        </span>
+        <div className="flex items-center gap-2">
+          <ScorePill correct={sessionCorrect} wrong={sessionWrong} showLabels />
+          <span className="text-xs font-bold text-ink-muted" title={testTitle}>
+            {answeredCount}/{total}
+          </span>
+        </div>
       </div>
 
       <ProgressBar value={Math.round(((idx + 1) / total) * 100)} tone="brand" className="mt-3" label="Test progress" />
@@ -928,28 +1018,45 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
   );
 }
 
-function ListenAndMatch({ lessonNumber, speed }) {
-  const [round, setRound] = useState(null);
-  const [seenIds, setSeenIds] = useState([]);
-  const [loading, setLoading] = useState(true);
+function ListenAndMatch({ lessonNumber, cachedWords, speed }) {
+  const invalidateStats = useInvalidatePracticeStats();
+  const [initialRound] = useState(() =>
+    cachedWords.length >= 4 ? buildLocalMatchRound({ words: cachedWords, lessonNumber }) : null,
+  );
+  const [round, setRound] = useState(() => initialRound);
+  const [seenIds, setSeenIds] = useState(() => (initialRound ? initialRound.words.map((w) => w.id) : []));
+  const [loading, setLoading] = useState(() => initialRound === null);
   const [error, setError] = useState('');
   const [activeWordId, setActiveWordId] = useState(null);
   const [matchedWordIds, setMatchedWordIds] = useState(() => new Set());
   const [matchedSynonyms, setMatchedSynonyms] = useState(() => new Set());
   const [matchedResults, setMatchedResults] = useState([]);
   const [feedback, setFeedback] = useState(null);
+  const [sessionCorrect, setSessionCorrect] = useState(0);
+  const [sessionWrong, setSessionWrong] = useState(0);
   const [checkingPair, setCheckingPair] = useState(false);
   const checkMutation = useCheckMatch();
 
   const loadRound = useCallback(
     async (excludeIds = []) => {
-      setLoading(true);
       setError('');
       setActiveWordId(null);
       setMatchedWordIds(new Set());
       setMatchedSynonyms(new Set());
       setMatchedResults([]);
       setFeedback(null);
+
+      if (cachedWords.length >= 4) {
+        const localRound = buildLocalMatchRound({ words: cachedWords, lessonNumber, excludeIds });
+        if (localRound) {
+          setRound(localRound);
+          setSeenIds((prev) => [...new Set([...prev, ...localRound.words.map((w) => w.id)])]);
+          setLoading(false);
+          return;
+        }
+      }
+
+      setLoading(true);
       try {
         const data = await practiceService.getMatchRound({
           lessonNumber: lessonNumber ?? undefined,
@@ -963,10 +1070,11 @@ function ListenAndMatch({ lessonNumber, speed }) {
         setLoading(false);
       }
     },
-    [lessonNumber],
+    [lessonNumber, cachedWords],
   );
 
   useEffect(() => {
+    if (initialRound !== null) return () => {};
     let cancelled = false;
     (async () => {
       try {
@@ -989,7 +1097,7 @@ function ListenAndMatch({ lessonNumber, speed }) {
     return () => {
       cancelled = true;
     };
-  }, [lessonNumber]);
+  }, [lessonNumber, initialRound]);
 
   const handleSelectWord = (item) => {
     if (checkingPair || matchedWordIds.has(item.id)) return;
@@ -1001,25 +1109,68 @@ function ListenAndMatch({ lessonNumber, speed }) {
   const handleSelectSynonym = async (synonym) => {
     if (checkingPair || !activeWordId || matchedSynonyms.has(synonym)) return;
     speakText(synonym, { speed });
+    const wordItem = round?.words.find((w) => w.id === activeWordId);
+
+    // 0ms instant local verification when cached words exist
+    if (wordItem?.word_obj) {
+      const wObj = wordItem.word_obj;
+      const validLower = new Set((wObj.synonyms || []).map((s) => (s || '').trim().toLowerCase()).filter(Boolean));
+      const primary = primarySynonym(wObj);
+      validLower.add(primary.toLowerCase());
+      const isCorrect = validLower.has(synonym.trim().toLowerCase());
+
+      enqueueAttempt({
+        word_id: wObj.word_id,
+        activity_type: 'synonym_match',
+        submitted_answer: synonym,
+      });
+
+      if (isCorrect) {
+        const pair = {
+          word_id: wObj.word_id,
+          word: wObj.word,
+          lesson_number: wObj.lesson_number,
+          lesson_title: wObj.lesson_title,
+          selected_synonym: synonym,
+          correct_synonym: primary,
+          is_correct: true,
+          meaning_en: wObj.meaning_en,
+          meaning_ta: wObj.meaning_ta,
+          synonyms: wObj.synonyms || [],
+          example_sentence: wObj.example_sentence,
+          example_sentence_ta: wObj.example_sentence_ta,
+        };
+        const nextSize = matchedWordIds.size + 1;
+        setSessionCorrect((c) => c + 1);
+        setMatchedWordIds((prev) => new Set([...prev, activeWordId]));
+        setMatchedSynonyms((prev) => new Set([...prev, synonym]));
+        setMatchedResults((prev) => [...prev, pair]);
+        setFeedback({ tone: 'success', text: `Matched! ${pair.word} = ${pair.correct_synonym}`, pair });
+        if (nextSize === round.words.length) {
+          flushAttempts().then(invalidateStats);
+        }
+      } else {
+        setSessionWrong((w) => w + 1);
+        setFeedback({ tone: 'error', text: 'Nahhh! Try again' });
+      }
+      setActiveWordId(null);
+      return;
+    }
+
+    // Fallback server verification
     setCheckingPair(true);
     setError('');
     try {
       const res = await checkMutation.mutateAsync([{ word_id: activeWordId, synonym }]);
       const pair = res.results?.[0];
       if (pair?.is_correct) {
-        setMatchedWordIds((prev) => {
-          const next = new Set(prev);
-          next.add(activeWordId);
-          return next;
-        });
-        setMatchedSynonyms((prev) => {
-          const next = new Set(prev);
-          next.add(synonym);
-          return next;
-        });
+        setSessionCorrect((c) => c + 1);
+        setMatchedWordIds((prev) => new Set([...prev, activeWordId]));
+        setMatchedSynonyms((prev) => new Set([...prev, synonym]));
         setMatchedResults((prev) => [...prev, pair]);
         setFeedback({ tone: 'success', text: `Matched! ${pair.word} = ${pair.correct_synonym}`, pair });
       } else {
+        setSessionWrong((w) => w + 1);
         setFeedback({ tone: 'error', text: 'Nahhh! Try again' });
       }
     } catch (err) {
@@ -1045,9 +1196,12 @@ function ListenAndMatch({ lessonNumber, speed }) {
           1. Tap a word → 2. Tap its synonym
           <span className="font-tamil ml-2 text-xs font-medium text-ink-soft">· இடது சொல்லை அழுத்தி வலதில் பொருத்துக</span>
         </p>
-        <Badge tone={allMatched ? 'mint' : 'brand'}>
-          {matchedCount} / {totalPairs} matched
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <ScorePill correct={sessionCorrect} wrong={sessionWrong} showLabels />
+          <Badge tone={allMatched ? 'mint' : 'brand'}>
+            {matchedCount} / {totalPairs} matched
+          </Badge>
+        </div>
       </div>
 
       {error && (

@@ -10,12 +10,15 @@ from app.core.config import get_settings
 
 def _build_engine(database_url: str):
     connect_args = {}
-    if database_url.startswith("sqlite"):
+    is_sqlite = database_url.startswith("sqlite")
+    if is_sqlite:
         connect_args["check_same_thread"] = False
     return create_engine(
         database_url,
         connect_args=connect_args,
-        pool_pre_ping=True,
+        # Avoid an extra SELECT 1 round-trip per call against remote poolers.
+        pool_pre_ping=is_sqlite,
+        pool_recycle=180,
         future=True,
     )
 

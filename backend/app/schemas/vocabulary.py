@@ -47,6 +47,8 @@ class StudentSummaryOut(ORMModel):
     tests_completed: int = 0
     avg_objective_percent: float | None = None
     vocab_attempts: int = 0
+    vocab_correct: int = 0
+    vocab_wrong: int = 0
     vocab_accuracy_percent: float | None = None
 
 
@@ -69,9 +71,19 @@ class StudentListOut(BaseModel):
 class StudentDetailOut(StudentSummaryOut):
     study_questions_learned: int = 0
     spelling_attempts: int = 0
+    spelling_correct: int = 0
+    spelling_wrong: int = 0
     spelling_accuracy_percent: float | None = None
     synonyms_attempts: int = 0
+    synonyms_correct: int = 0
+    synonyms_wrong: int = 0
     synonyms_accuracy_percent: float | None = None
+    synonym_test_attempts: int = 0
+    synonym_test_correct: int = 0
+    synonym_test_wrong: int = 0
+    match_attempts: int = 0
+    match_correct: int = 0
+    match_wrong: int = 0
 
 
 # ---------------------------------------------------------------------------
