@@ -654,31 +654,151 @@ WORDS: list[tuple[str, str, str, list[str], str, str]] = [
 ]
 
 
+WORD_TO_LESSON: dict[str, int] = {
+    "Shrug": 1,
+    "Tunic": 1,
+    "Slackened": 1,
+    "Demeanour": 1,
+    "Artless": 1,
+    "Hawk": 1,
+    "Deserted": 1,
+    "Emigrate": 1,
+    "Vexation": 1,
+    "Vestibule": 1,
+    "Chatter": 1,
+    "Intrude": 1,
+    "Rubble": 1,
+    "Cautious": 1,
+    "Disapprove": 1,
+    "Brisk": 1,
+    "Engaging": 1,
+    "Humble": 1,
+    "Eager": 1,
+    "Resistance": 1,
+    "Persuade": 1,
+    "Scarce": 1,
+    "Nobility": 1,
+    "Curious": 2,
+    "Controversial": 2,
+    "Virtues": 2,
+    "Despised": 2,
+    "Stimulation": 2,
+    "Optimistic": 2,
+    "Cauldron": 2,
+    "Rationing": 2,
+    "Dangling": 2,
+    "Spout": 2,
+    "Liable": 2,
+    "Mysterious": 2,
+    "Etiquette": 2,
+    "Dispute": 2,
+    "Civilization": 2,
+    "Stray": 2,
+    "Wise": 2,
+    "Harm": 2,
+    "Argue": 2,
+    "Strong": 2,
+    "Destroy": 2,
+    "Consideration": 3,
+    "Prevalent": 3,
+    "Cripples": 3,
+    "Agony": 3,
+    "Perforated": 3,
+    "Ennobles": 3,
+    "Thrash around": 3,
+    "Sophisticated": 3,
+    "Solace": 3,
+    "Intrepid": 3,
+    "Finale": 3,
+    "Disfigured": 3,
+    "Malignant": 3,
+    "Tumour": 3,
+    "Amputated": 3,
+    "Profound": 3,
+    "Profession": 3,
+    "Sorrowful": 3,
+    "Decency": 3,
+    "Destiny": 3,
+    "Hijacked": 3,
+    "Motivation": 3,
+    "Serious": 3,
+    "Significant": 3,
+    "Traverse": 4,
+    "Cornice": 4,
+    "Scrambling": 4,
+    "Wriggle": 4,
+    "Tantalize": 4,
+    "Crampon": 4,
+    "Gauges": 4,
+    "Horizon": 4,
+    "Steep": 4,
+    "Zest": 4,
+    "Portly": 5,
+    "Impudent": 5,
+    "Hordes": 5,
+    "Paraphernalia": 5,
+    "Spluttered": 5,
+    "Expounded": 5,
+    "Exasperatedly": 5,
+    "Bereavement": 5,
+    "Languorously": 5,
+    "Splendour": 5,
+    "Gait": 5,
+    "Subsided": 5,
+    "Sturdy": 5,
+    "Seasoned": 5,
+    "Confusion": 6,
+    "Peril": 6,
+    "Pedestrians": 6,
+    "Chaos": 6,
+    "Anarchy": 6,
+    "Preserved": 6,
+    "Curtailed": 6,
+    "Tyranny": 6,
+    "Insolence": 6,
+    "Interfere": 6,
+    "Contract": 6,
+    "Indifferent": 6,
+    "Fancy": 6,
+    "Shandy": 6,
+    "Ridiculous": 6,
+    "Conventional": 6,
+    "Accommodate": 6,
+}
+
+
 def main() -> None:
     db = SessionLocal()
     added = 0
+    updated = 0
     skipped = 0
     try:
-        existing = {w.lower() for w in db.scalars(select(VocabularyWord.word)).all()}
+        existing_rows = {row.word.lower(): row for row in db.scalars(select(VocabularyWord)).all()}
         for word, meaning_en, meaning_ta, synonyms, example, difficulty in WORDS:
-            if word.lower() in existing:
-                skipped += 1
+            lesson_num = WORD_TO_LESSON.get(word)
+            existing = existing_rows.get(word.lower())
+            if existing is not None:
+                if existing.lesson_number != lesson_num and lesson_num is not None:
+                    existing.lesson_number = lesson_num
+                    updated += 1
+                else:
+                    skipped += 1
                 continue
-            db.add(
-                VocabularyWord(
-                    word=word,
-                    meaning_en=meaning_en,
-                    meaning_ta=meaning_ta,
-                    synonyms=synonyms,
-                    example_sentence=example,
-                    difficulty=difficulty,
-                    status=VocabularyStatus.PUBLISHED,
-                )
+            row = VocabularyWord(
+                word=word,
+                meaning_en=meaning_en,
+                meaning_ta=meaning_ta,
+                synonyms=synonyms,
+                example_sentence=example,
+                difficulty=difficulty,
+                lesson_number=lesson_num,
+                status=VocabularyStatus.PUBLISHED,
             )
-            existing.add(word.lower())
+            db.add(row)
+            existing_rows[word.lower()] = row
             added += 1
         db.commit()
-        print(f"Seed complete: added={added}, skipped={skipped}, total_in_script={len(WORDS)}")
+        print(f"Seed complete: added={added}, updated_unit={updated}, skipped={skipped}, total_in_script={len(WORDS)}")
     finally:
         db.close()
 

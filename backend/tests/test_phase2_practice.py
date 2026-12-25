@@ -5,13 +5,13 @@ from tests.helpers import login_headers
 
 def _seed_words(client, admin_headers, count=4):
     sample = [
-        ("Vacation", "A period away from work", "விடுமுறை", ["Holiday", "Break"], "We went on vacation.", "easy"),
-        ("Brave", "Not afraid of danger", "தைரியமான", ["Courageous", "Bold"], "The brave boy helped.", "easy"),
-        ("Scarce", "Very hard to find", "அரிதான", ["Rare"], "Water was scarce.", "medium"),
-        ("Enormous", "Very large in size", "மிகப்பெரிய", ["Huge"], "An enormous tree stood there.", "medium"),
+        ("Vacation", "A period away from work", "விடுமுறை", ["Holiday", "Break"], "We went on vacation.", "easy", 1),
+        ("Brave", "Not afraid of danger", "தைரியமான", ["Courageous", "Bold"], "The brave boy helped.", "easy", 1),
+        ("Scarce", "Very hard to find", "அரிதான", ["Rare"], "Water was scarce.", "medium", 1),
+        ("Enormous", "Very large in size", "மிகப்பெரிய", ["Huge"], "An enormous tree stood there.", "medium", 2),
     ]
     created = []
-    for word, en, ta, syns, ex, diff in sample[:count]:
+    for word, en, ta, syns, ex, diff, lesson_num in sample[:count]:
         r = client.post(
             "/api/v1/admin/vocabulary",
             json={
@@ -21,6 +21,7 @@ def _seed_words(client, admin_headers, count=4):
                 "synonyms": syns,
                 "example_sentence": ex,
                 "difficulty": diff,
+                "lesson_number": lesson_num,
                 "status": "published",
             },
             headers=admin_headers,
@@ -154,3 +155,74 @@ def test_spelling_is_strictly_case_sensitive_and_tracks_wrong_words(client, admi
     detail = client.get(f"/api/v1/admin/students/{me['id']}", headers=admin_headers).json()
     assert detail["spelling_attempts"] == 4
     assert detail["spelling_accuracy_percent"] == 25.0
+
+
+def test_unit_lessons_flashcards_and_synonyms_test_mode(client, admin_headers, student_headers):
+    words = _seed_words(client, admin_headers, count=4)
+    by_id = {w["id"]: w for w in words}
+
+    lessons = client.get("/api/v1/practice/lessons", headers=student_headers)
+    assert lessons.status_code == 200
+    data = lessons.json()
+    assert len(data) == 2
+    assert data[0]["lesson_number"] == 1
+    assert data[0]["total_words"] == 3
+    assert data[0]["learned_count"] == 0
+
+    # Mark one flashcard Got It and one Need Practice
+    w1, w2 = words[0]["id"], words[1]["id"]
+    assert (
+        client.post(
+            "/api/v1/practice/flashcard", json={"word_id": w1, "status": "got_it"}, headers=student_headers
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/api/v1/practice/flashcard", json={"word_id": w2, "status": "need_practice"}, headers=student_headers
+        ).status_code
+        == 200
+    )
+
+    updated = client.get("/api/v1/practice/lessons", headers=student_headers).json()
+    assert updated[0]["learned_count"] == 1
+    assert updated[0]["need_practice_count"] == 1
+
+    weak = client.get("/api/v1/practice/words?lesson_number=1&only_weak=true", headers=student_headers).json()
+    assert len(weak) == 1
+    assert weak[0]["word"] == "Brave"
+    assert weak[0]["lesson_number"] == 1
+
+    # Build a Unit 1 Test Mode session (3 words, answers hidden)
+    built = client.post(
+        "/api/v1/practice/synonyms/test",
+        json={"lesson_number": 1, "count": 0},
+        headers=student_headers,
+    )
+    assert built.status_code == 200
+    test_body = built.json()
+    assert len(test_body["questions"]) == 3
+    assert all("meaning_en" not in q for q in test_body["questions"])
+    assert all(q["lesson_number"] == 1 for q in test_body["questions"])
+
+    # Answer 1 right, 2 wrong
+    answers = []
+    for i, q in enumerate(test_body["questions"]):
+        w = by_id[q["word_id"]]
+        if i == 0:
+            pick = w["synonyms"][0] if q["mode"] == "choose" else w["meaning_en"]
+        else:
+            pick = "wrong-option"
+        answers.append({"word_id": q["word_id"], "mode": q["mode"], "selected_answer": pick})
+
+    sub = client.post(
+        "/api/v1/practice/synonyms/test/submit",
+        json={"answers": answers},
+        headers=student_headers,
+    )
+    assert sub.status_code == 200
+    sbody = sub.json()
+    assert sbody["score"] == 1
+    assert sbody["total"] == 3
+    assert len(sbody["wrong_word_ids"]) == 2
+    assert all(r["lesson_number"] == 1 and r["lesson_title"] == "Two Gentlemen of Verona" for r in sbody["results"])

@@ -99,6 +99,7 @@ class VocabularyWordCreate(BaseModel):
     example_sentence: str | None = Field(default=None, max_length=1000)
     difficulty: Literal["easy", "medium", "hard"] = "easy"
     chapter_id: UUID | None = None
+    lesson_number: int | None = Field(default=None, ge=1, le=6)
     status: Literal["draft", "published"] = "draft"
 
     @field_validator("word", "meaning_en")
@@ -131,6 +132,7 @@ class VocabularyWordUpdate(BaseModel):
     example_sentence: str | None = Field(default=None, max_length=1000)
     difficulty: Literal["easy", "medium", "hard"] | None = None
     chapter_id: UUID | None = None
+    lesson_number: int | None = Field(default=None, ge=1, le=6)
 
     @field_validator("word", "meaning_en")
     @classmethod
@@ -172,6 +174,8 @@ class VocabularyWordOut(ORMModel):
     difficulty: Literal["easy", "medium", "hard"]
     chapter_id: UUID | None = None
     chapter_title: str | None = None
+    lesson_number: int | None = None
+    lesson_title: str | None = None
     status: Literal["draft", "published"]
     publish_errors: list[str] = []
     created_at: datetime

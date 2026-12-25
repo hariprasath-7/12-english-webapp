@@ -36,9 +36,19 @@ const EMPTY_FORM = {
   synonymsText: '',
   example_sentence: '',
   difficulty: 'easy',
+  lesson_number: '',
   chapter_id: '',
   status: 'draft',
 };
+
+const UNIT_OPTIONS = [
+  { value: '1', label: 'Unit 1: Two Gentlemen of Verona' },
+  { value: '2', label: 'Unit 2: A Nice Cup of Tea' },
+  { value: '3', label: 'Unit 3: In Celebration of Being Alive' },
+  { value: '4', label: 'Unit 4: The Summit' },
+  { value: '5', label: 'Unit 5: The Chair' },
+  { value: '6', label: 'Unit 6: On the Rule of the Road' },
+];
 
 function speakWord(word) {
   if (!word || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -53,6 +63,7 @@ export default function VocabularyPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [difficultyFilter, setDifficultyFilter] = useState('');
+  const [lessonFilter, setLessonFilter] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -64,6 +75,7 @@ export default function VocabularyPage() {
     search: search.trim() || undefined,
     status: statusFilter || undefined,
     difficulty: difficultyFilter || undefined,
+    lesson_number: lessonFilter || undefined,
   });
   const chaptersQuery = useAdminChapters();
   const createWord = useCreateVocabulary();
@@ -87,6 +99,7 @@ export default function VocabularyPage() {
       synonymsText: (item.synonyms || []).join(', '),
       example_sentence: item.example_sentence || '',
       difficulty: item.difficulty || 'easy',
+      lesson_number: item.lesson_number ? String(item.lesson_number) : '',
       chapter_id: item.chapter_id || '',
       status: item.status || 'draft',
     });
@@ -108,6 +121,7 @@ export default function VocabularyPage() {
       synonyms,
       example_sentence: form.example_sentence || null,
       difficulty: form.difficulty,
+      lesson_number: form.lesson_number ? Number(form.lesson_number) : null,
       chapter_id: form.chapter_id || null,
     };
     try {
@@ -215,6 +229,19 @@ export default function VocabularyPage() {
           <option value="medium">Medium</option>
           <option value="hard">Hard</option>
         </Select>
+        <Select
+          value={lessonFilter}
+          onChange={(e) => setLessonFilter(e.target.value)}
+          className="w-48"
+          aria-label="Filter by unit"
+        >
+          <option value="">All units</option>
+          {UNIT_OPTIONS.map((u) => (
+            <option key={u.value} value={u.value}>
+              {u.label}
+            </option>
+          ))}
+        </Select>
       </div>
 
       <section className="mt-6">
@@ -255,6 +282,12 @@ export default function VocabularyPage() {
                             <Volume2 size={15} />
                           </button>
                         </div>
+                        {item.lesson_number && (
+                          <p className="mt-0.5 text-[11px] font-semibold text-brand-700">
+                            Unit {item.lesson_number}
+                            {item.lesson_title ? ` · ${item.lesson_title}` : ''}
+                          </p>
+                        )}
                         {item.chapter_title && <p className="text-[11px] text-ink-muted">{item.chapter_title}</p>}
                       </td>
                       <td className="max-w-[260px] px-4 py-3">
@@ -395,6 +428,20 @@ export default function VocabularyPage() {
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="PDF Unit (1–6)" htmlFor="vocab-unit">
+              <Select
+                id="vocab-unit"
+                value={form.lesson_number}
+                onChange={(e) => setForm({ ...form, lesson_number: e.target.value })}
+              >
+                <option value="">No unit assigned</option>
+                {UNIT_OPTIONS.map((u) => (
+                  <option key={u.value} value={u.value}>
+                    {u.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             <Field label="Chapter (optional)" htmlFor="vocab-chapter">
               <Select
                 id="vocab-chapter"
@@ -409,19 +456,19 @@ export default function VocabularyPage() {
                 ))}
               </Select>
             </Field>
-            {!editing && (
-              <Field label="Initial status" htmlFor="vocab-status">
-                <Select
-                  id="vocab-status"
-                  value={form.status}
-                  onChange={(e) => setForm({ ...form, status: e.target.value })}
-                >
-                  <option value="draft">Draft</option>
-                  <option value="published">Publish now</option>
-                </Select>
-              </Field>
-            )}
           </div>
+          {!editing && (
+            <Field label="Initial status" htmlFor="vocab-status">
+              <Select
+                id="vocab-status"
+                value={form.status}
+                onChange={(e) => setForm({ ...form, status: e.target.value })}
+              >
+                <option value="draft">Draft</option>
+                <option value="published">Publish now</option>
+              </Select>
+            </Field>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" type="button" onClick={() => setModalOpen(false)}>
               Cancel

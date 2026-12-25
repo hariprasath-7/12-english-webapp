@@ -206,6 +206,12 @@ export default function SpellingPracticePage() {
         <Card className="mx-auto max-w-xl p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-2">
+              {current.lesson_number && (
+                <Badge tone="brand">
+                  Unit {current.lesson_number}
+                  {current.lesson_title ? ` · ${current.lesson_title}` : ''}
+                </Badge>
+              )}
               <Badge tone="brand">Case-sensitive (Capital / small)</Badge>
               {current.letter_count > 0 && <Badge tone="sun">{current.letter_count} letters</Badge>}
             </div>

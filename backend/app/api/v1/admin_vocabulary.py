@@ -11,7 +11,7 @@ from app.core.deps import require_admin
 from app.core.exceptions import NotFoundError, ValidationAppError
 from app.models.profile import Profile
 from app.models.textbook import Chapter
-from app.models.vocabulary import VocabularyStatus, VocabularyWord
+from app.models.vocabulary import UNIT_TITLES, VocabularyStatus, VocabularyWord
 from app.schemas.common import MessageOut
 from app.schemas.vocabulary import (
     VocabularyListOut,
@@ -55,6 +55,8 @@ def _to_out(db: Session, word: VocabularyWord, chapter_titles: dict[uuid.UUID, s
         difficulty=word.difficulty,
         chapter_id=word.chapter_id,
         chapter_title=chapter_title,
+        lesson_number=word.lesson_number,
+        lesson_title=UNIT_TITLES.get(word.lesson_number) if word.lesson_number else None,
         status=word.status,
         publish_errors=publish_errors_for_word(word),
         created_at=word.created_at,
@@ -80,6 +82,7 @@ def list_vocabulary(
     status_filter: str | None = Query(default=None, alias="status"),
     difficulty: str | None = None,
     chapter_id: uuid.UUID | None = None,
+    lesson_number: int | None = Query(default=None, ge=1, le=6),
     admin: Profile = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
@@ -97,6 +100,8 @@ def list_vocabulary(
         stmt = stmt.where(VocabularyWord.difficulty == difficulty)
     if chapter_id:
         stmt = stmt.where(VocabularyWord.chapter_id == chapter_id)
+    if lesson_number is not None:
+        stmt = stmt.where(VocabularyWord.lesson_number == lesson_number)
 
     words = list(db.scalars(stmt.order_by(VocabularyWord.created_at.desc(), VocabularyWord.word)))
     chapter_ids = {w.chapter_id for w in words if w.chapter_id is not None}
@@ -133,6 +138,7 @@ def create_vocabulary_word(
         example_sentence=payload.example_sentence,
         difficulty=payload.difficulty,
         chapter_id=payload.chapter_id,
+        lesson_number=payload.lesson_number,
         status=VocabularyStatus.DRAFT,
         created_by=admin.id,
     )
@@ -181,6 +187,8 @@ def update_vocabulary_word(
         word.example_sentence = payload.example_sentence
     if "difficulty" in fields and payload.difficulty is not None:
         word.difficulty = payload.difficulty
+    if "lesson_number" in fields:
+        word.lesson_number = payload.lesson_number
 
     if word.status == VocabularyStatus.PUBLISHED:
         errors = publish_errors_for_word(word)

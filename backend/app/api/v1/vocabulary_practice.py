@@ -1,4 +1,4 @@
-"""Student practice routes: Synonyms Practice (3 types) and Listen & Spell (case-sensitive)."""
+"""Student practice routes: Unit-grouped Synonyms (Study Mode & Test Mode) and Listen & Spell."""
 
 import random
 import re
@@ -12,8 +12,17 @@ from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.core.exceptions import NotFoundError, ValidationAppError
 from app.models.profile import Profile
-from app.models.vocabulary import VocabularyActivityType, VocabularyAttempt, VocabularyStatus, VocabularyWord
+from app.models.vocabulary import (
+    UNIT_TITLES,
+    VocabularyActivityType,
+    VocabularyAttempt,
+    VocabularyStatus,
+    VocabularyWord,
+)
 from app.schemas.vocabulary_practice import (
+    FlashcardMarkOut,
+    FlashcardMarkRequest,
+    LessonUnitOut,
     MatchCheckOut,
     MatchCheckRequest,
     MatchPairResult,
@@ -27,16 +36,26 @@ from app.schemas.vocabulary_practice import (
     SynonymCheckOut,
     SynonymCheckRequest,
     SynonymQuestionOut,
+    SynonymTestBuildOut,
+    SynonymTestBuildRequest,
+    SynonymTestQuestionOut,
+    SynonymTestResultItem,
+    SynonymTestSubmitOut,
+    SynonymTestSubmitRequest,
     WeakWordOut,
     WordCardOut,
 )
 
 router = APIRouter(prefix="/practice", tags=["practice"])
 
-SYNONYM_TYPES = (
+SYNONYM_QUIZ_TYPES = (
     VocabularyActivityType.SYNONYM_MCQ,
     VocabularyActivityType.SYNONYM_MATCH,
     VocabularyActivityType.MEANING_MCQ,
+)
+FLASHCARD_TYPES = (
+    VocabularyActivityType.FLASHCARD_GOT_IT,
+    VocabularyActivityType.FLASHCARD_NEED_PRACTICE,
 )
 
 
@@ -46,12 +65,25 @@ def _percent(part: int, whole: int) -> float | None:
     return round((part / whole) * 100, 1)
 
 
-def _published_words(db: Session, *, difficulty: str | None = None) -> list[VocabularyWord]:
+def _unit_title(lesson_number: int | None) -> str | None:
+    if not lesson_number:
+        return None
+    return UNIT_TITLES.get(lesson_number)
+
+
+def _published_words(
+    db: Session,
+    *,
+    difficulty: str | None = None,
+    lesson_number: int | None = None,
+) -> list[VocabularyWord]:
     stmt = select(VocabularyWord).where(VocabularyWord.status == VocabularyStatus.PUBLISHED)
     if difficulty:
         if difficulty not in ("easy", "medium", "hard"):
             raise ValidationAppError("Invalid difficulty filter")
         stmt = stmt.where(VocabularyWord.difficulty == difficulty)
+    if lesson_number is not None:
+        stmt = stmt.where(VocabularyWord.lesson_number == lesson_number)
     return list(db.scalars(stmt))
 
 
@@ -76,39 +108,129 @@ def _mask_word_in_sentence(sentence: str | None, word: str) -> str | None:
     return None
 
 
+def _latest_flashcard_status_map(db: Session, student_id: uuid.UUID) -> dict[uuid.UUID, str]:
+    rows = db.execute(
+        select(VocabularyAttempt.word_id, VocabularyAttempt.activity_type)
+        .where(
+            VocabularyAttempt.student_id == student_id,
+            VocabularyAttempt.activity_type.in_(FLASHCARD_TYPES),
+        )
+        .order_by(VocabularyAttempt.created_at.desc(), VocabularyAttempt.id.desc())
+    ).all()
+    latest: dict[uuid.UUID, str] = {}
+    for word_id, act_type in rows:
+        if word_id not in latest:
+            latest[word_id] = "got_it" if act_type == VocabularyActivityType.FLASHCARD_GOT_IT else "need_practice"
+    return latest
+
+
 def _lookup_wrong_option_note(
     db: Session,
     *,
     mode: str,
     selected: str,
     target_word_id: uuid.UUID,
+    all_words: list[VocabularyWord] | None = None,
 ) -> str | None:
     needle = selected.strip().lower()
     if not needle:
         return None
-    for other in _published_words(db):
+    pool = all_words if all_words is not None else _published_words(db)
+    for other in pool:
         if other.id == target_word_id:
             continue
+        unit_label = f" [Unit {other.lesson_number}]" if other.lesson_number else ""
         if mode == "choose":
             syns_lower = {s.strip().lower() for s in (other.synonyms or []) if (s or "").strip()}
             if needle in syns_lower:
                 ta = f" · {other.meaning_ta}" if other.meaning_ta else ""
-                return f'"{selected}" belongs to {other.word} ({other.meaning_en}){ta}'
+                return f'"{selected}" belongs to {other.word}{unit_label} ({other.meaning_en}){ta}'
         else:
             if other.meaning_en.strip().lower() == needle:
                 ta = f" · {other.meaning_ta}" if other.meaning_ta else ""
-                return f"That meaning is for {other.word}{ta}"
+                return f"That meaning is for {other.word}{unit_label}{ta}"
     return None
+
+
+def _build_mcq_options(
+    target: VocabularyWord,
+    mode: str,
+    all_words: list[VocabularyWord],
+) -> list[str]:
+    same_unit = [w for w in all_words if w.id != target.id and w.lesson_number == target.lesson_number]
+    other_units = [w for w in all_words if w.id != target.id and w.lesson_number != target.lesson_number]
+    random.shuffle(same_unit)
+    random.shuffle(other_units)
+    others = [*same_unit, *other_units]
+
+    if mode == "choose":
+        correct = _primary_synonym(target)
+        seen = {s.strip().lower() for s in (target.synonyms or []) if (s or "").strip()}
+        seen.add(correct.lower())
+        distractors: list[str] = []
+        for other in others:
+            opt = _primary_synonym(other)
+            if opt.lower() not in seen:
+                seen.add(opt.lower())
+                distractors.append(opt)
+            if len(distractors) == 3:
+                break
+    else:
+        correct = target.meaning_en.strip()
+        seen = {correct.lower()}
+        distractors = []
+        for other in others:
+            opt = other.meaning_en.strip()
+            if opt.lower() not in seen:
+                seen.add(opt.lower())
+                distractors.append(opt)
+            if len(distractors) == 3:
+                break
+
+    if len(distractors) < 3:
+        raise ValidationAppError("Need more unique published PDF words to build 4 answer options.")
+
+    options = [correct, *distractors]
+    random.shuffle(options)
+    return options
+
+
+@router.get("/lessons", response_model=list[LessonUnitOut])
+def list_synonym_lessons(user: Profile = Depends(get_current_user), db: Session = Depends(get_db)):
+    words = _published_words(db)
+    status_map = _latest_flashcard_status_map(db, user.id)
+    out: list[LessonUnitOut] = []
+    for num in range(1, 7):
+        unit_words = [w for w in words if w.lesson_number == num]
+        if not unit_words:
+            continue
+        learned = sum(1 for w in unit_words if status_map.get(w.id) == "got_it")
+        need_practice = sum(1 for w in unit_words if status_map.get(w.id) == "need_practice")
+        out.append(
+            LessonUnitOut(
+                lesson_number=num,
+                title=UNIT_TITLES[num],
+                total_words=len(unit_words),
+                learned_count=learned,
+                need_practice_count=need_practice,
+            )
+        )
+    return out
 
 
 @router.get("/words", response_model=list[WordCardOut])
 def list_practice_words(
     difficulty: str | None = None,
+    lesson_number: int | None = Query(default=None, ge=1, le=6),
+    only_weak: bool = False,
     user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    words = _published_words(db, difficulty=difficulty)
-    words.sort(key=lambda w: w.word.lower())
+    words = _published_words(db, difficulty=difficulty, lesson_number=lesson_number)
+    status_map = _latest_flashcard_status_map(db, user.id)
+    if only_weak:
+        words = [w for w in words if status_map.get(w.id) == "need_practice"]
+    words.sort(key=lambda w: (w.lesson_number or 99, w.word.lower()))
     return [
         WordCardOut(
             word_id=w.id,
@@ -118,9 +240,163 @@ def list_practice_words(
             synonyms=list(w.synonyms or []),
             example_sentence=w.example_sentence,
             difficulty=w.difficulty,
+            lesson_number=w.lesson_number,
+            lesson_title=_unit_title(w.lesson_number),
+            latest_status=status_map.get(w.id),
         )
         for w in words
     ]
+
+
+@router.post("/flashcard", response_model=FlashcardMarkOut)
+def mark_flashcard(
+    payload: FlashcardMarkRequest,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    word = _get_published_word_or_404(db, payload.word_id)
+    act_type = (
+        VocabularyActivityType.FLASHCARD_GOT_IT
+        if payload.status == "got_it"
+        else VocabularyActivityType.FLASHCARD_NEED_PRACTICE
+    )
+    db.add(
+        VocabularyAttempt(
+            student_id=user.id,
+            word_id=word.id,
+            activity_type=act_type,
+            submitted_answer=payload.status,
+            is_correct=(payload.status == "got_it"),
+        )
+    )
+    db.commit()
+    return FlashcardMarkOut(word_id=word.id, status=payload.status)
+
+
+@router.post("/synonyms/test", response_model=SynonymTestBuildOut)
+def build_synonym_test(
+    payload: SynonymTestBuildRequest,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    all_words = _published_words(db)
+    if len(all_words) < 4:
+        raise ValidationAppError("At least 4 published PDF words are needed to start Test Mode.")
+
+    if payload.word_ids:
+        id_set = set(payload.word_ids)
+        pool = [w for w in all_words if w.id in id_set]
+        title = "Retry Wrong Words"
+    elif payload.lesson_number is not None:
+        pool = [w for w in all_words if w.lesson_number == payload.lesson_number]
+        title = f"Unit {payload.lesson_number}: {UNIT_TITLES[payload.lesson_number]}"
+    else:
+        pool = list(all_words)
+        title = "All Units (PDF Synonyms)"
+
+    if not pool:
+        raise ValidationAppError("No published PDF words found for this selection.")
+
+    random.shuffle(pool)
+    selected = pool if payload.count == 0 else pool[: payload.count]
+
+    questions: list[SynonymTestQuestionOut] = []
+    for idx, word in enumerate(selected):
+        # Mix synonym and meaning MCQs gently (first half / alternating)
+        mode = "choose" if idx % 2 == 0 else "meaning"
+        options = _build_mcq_options(word, mode, all_words)
+        questions.append(
+            SynonymTestQuestionOut(
+                word_id=word.id,
+                mode=mode,
+                difficulty=word.difficulty,
+                lesson_number=word.lesson_number,
+                lesson_title=_unit_title(word.lesson_number),
+                speech_text=word.word,
+                options=options,
+            )
+        )
+    return SynonymTestBuildOut(title=title, lesson_number=payload.lesson_number, questions=questions)
+
+
+@router.post("/synonyms/test/submit", response_model=SynonymTestSubmitOut)
+def submit_synonym_test(
+    payload: SynonymTestSubmitRequest,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    all_words = _published_words(db)
+    word_map = {w.id: w for w in all_words}
+    results: list[SynonymTestResultItem] = []
+    wrong_word_ids: list[uuid.UUID] = []
+    score = 0
+
+    for item in payload.answers:
+        word = word_map.get(item.word_id)
+        if word is None:
+            raise NotFoundError("One of the test words is no longer available")
+        selected = (item.selected_answer or "").strip()
+        if item.mode == "choose":
+            valid_syns = [s.strip() for s in (word.synonyms or []) if (s or "").strip()]
+            correct_display = _primary_synonym(word)
+            is_correct = bool(selected) and selected.lower() in {s.lower() for s in valid_syns}
+            activity_type = VocabularyActivityType.SYNONYM_MCQ
+        else:
+            correct_display = word.meaning_en.strip()
+            is_correct = bool(selected) and selected.lower() == correct_display.lower()
+            activity_type = VocabularyActivityType.MEANING_MCQ
+
+        if is_correct:
+            score += 1
+        else:
+            if word.id not in wrong_word_ids:
+                wrong_word_ids.append(word.id)
+
+        db.add(
+            VocabularyAttempt(
+                student_id=user.id,
+                word_id=word.id,
+                activity_type=activity_type,
+                submitted_answer=selected or "(skipped)",
+                is_correct=is_correct,
+            )
+        )
+
+        wrong_note = (
+            None
+            if is_correct or not selected
+            else _lookup_wrong_option_note(
+                db, mode=item.mode, selected=selected, target_word_id=word.id, all_words=all_words
+            )
+        )
+        results.append(
+            SynonymTestResultItem(
+                word_id=word.id,
+                mode=item.mode,
+                word=word.word,
+                lesson_number=word.lesson_number,
+                lesson_title=_unit_title(word.lesson_number),
+                selected_answer=selected,
+                correct_answer=correct_display,
+                is_correct=is_correct,
+                meaning_en=word.meaning_en,
+                meaning_ta=word.meaning_ta,
+                synonyms=list(word.synonyms or []),
+                example_sentence=word.example_sentence,
+                selected_option_note=wrong_note,
+            )
+        )
+
+    db.commit()
+    total = len(results)
+    percentage = round((score / total) * 100, 1) if total else 0.0
+    return SynonymTestSubmitOut(
+        score=score,
+        total=total,
+        percentage=percentage,
+        results=results,
+        wrong_word_ids=wrong_word_ids,
+    )
 
 
 @router.get("/summary", response_model=PracticeSummaryOut)
@@ -132,7 +408,7 @@ def practice_summary(user: Profile = Depends(get_current_user), db: Session = De
         db.scalar(
             select(func.count(VocabularyAttempt.id)).where(
                 VocabularyAttempt.student_id == user.id,
-                VocabularyAttempt.activity_type.in_(SYNONYM_TYPES),
+                VocabularyAttempt.activity_type.in_(SYNONYM_QUIZ_TYPES),
             )
         )
         or 0
@@ -141,7 +417,7 @@ def practice_summary(user: Profile = Depends(get_current_user), db: Session = De
         db.scalar(
             select(func.count(VocabularyAttempt.id)).where(
                 VocabularyAttempt.student_id == user.id,
-                VocabularyAttempt.activity_type.in_(SYNONYM_TYPES),
+                VocabularyAttempt.activity_type.in_(SYNONYM_QUIZ_TYPES),
                 VocabularyAttempt.is_correct.is_(True),
             )
         )
@@ -171,6 +447,7 @@ def practice_summary(user: Profile = Depends(get_current_user), db: Session = De
         select(
             VocabularyAttempt.word_id,
             VocabularyWord.word,
+            VocabularyWord.lesson_number,
             VocabularyWord.meaning_ta,
             func.count(VocabularyAttempt.id).label("wrong_count"),
             func.max(VocabularyAttempt.activity_type).label("last_type"),
@@ -179,9 +456,15 @@ def practice_summary(user: Profile = Depends(get_current_user), db: Session = De
         .where(
             VocabularyAttempt.student_id == user.id,
             VocabularyAttempt.is_correct.is_(False),
+            VocabularyAttempt.activity_type.in_((*SYNONYM_QUIZ_TYPES, VocabularyActivityType.SPELLING)),
             VocabularyWord.status == VocabularyStatus.PUBLISHED,
         )
-        .group_by(VocabularyAttempt.word_id, VocabularyWord.word, VocabularyWord.meaning_ta)
+        .group_by(
+            VocabularyAttempt.word_id,
+            VocabularyWord.word,
+            VocabularyWord.lesson_number,
+            VocabularyWord.meaning_ta,
+        )
         .order_by(func.count(VocabularyAttempt.id).desc())
         .limit(8)
     ).all()
@@ -199,9 +482,11 @@ def practice_summary(user: Profile = Depends(get_current_user), db: Session = De
             WeakWordOut(
                 word_id=row[0],
                 word=row[1],
-                meaning_ta=row[2],
-                wrong_count=int(row[3]),
-                last_activity_type=str(row[4]),
+                lesson_number=row[2],
+                lesson_title=_unit_title(row[2]),
+                meaning_ta=row[3],
+                wrong_count=int(row[4]),
+                last_activity_type=str(row[5]),
             )
             for row in wrong_rows
         ],
@@ -212,6 +497,7 @@ def practice_summary(user: Profile = Depends(get_current_user), db: Session = De
 def get_synonym_question(
     mode: str = Query(default="choose", pattern="^(choose|meaning)$"),
     difficulty: str | None = None,
+    lesson_number: int | None = Query(default=None, ge=1, le=6),
     exclude_id: uuid.UUID | None = None,
     user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -220,50 +506,19 @@ def get_synonym_question(
     if len(all_words) < 4:
         raise ValidationAppError("At least 4 published vocabulary words are needed to start Synonyms Practice.")
 
-    candidates = _published_words(db, difficulty=difficulty) if difficulty else all_words
+    candidates = _published_words(db, difficulty=difficulty, lesson_number=lesson_number)
     if not candidates:
         candidates = all_words
     pool = [w for w in candidates if w.id != exclude_id] or candidates
     target = random.choice(pool)
+    options = _build_mcq_options(target, mode, all_words)
 
-    if mode == "choose":
-        correct = _primary_synonym(target)
-        target_syns_lower = {s.strip().lower() for s in (target.synonyms or []) if (s or "").strip()}
-        target_syns_lower.add(correct.lower())
-        distractor_pool: list[str] = []
-        seen = set(target_syns_lower)
-        others = [w for w in all_words if w.id != target.id]
-        random.shuffle(others)
-        for other in others:
-            opt = _primary_synonym(other)
-            if opt.lower() not in seen:
-                seen.add(opt.lower())
-                distractor_pool.append(opt)
-            if len(distractor_pool) == 3:
-                break
-    else:
-        correct = target.meaning_en
-        distractor_pool = []
-        seen = {correct.strip().lower()}
-        others = [w for w in all_words if w.id != target.id]
-        random.shuffle(others)
-        for other in others:
-            opt = other.meaning_en.strip()
-            if opt.lower() not in seen:
-                seen.add(opt.lower())
-                distractor_pool.append(opt)
-            if len(distractor_pool) == 3:
-                break
-
-    if len(distractor_pool) < 3:
-        raise ValidationAppError("Need more unique published vocabulary meanings or synonyms to build options.")
-
-    options = [correct, *distractor_pool]
-    random.shuffle(options)
     return SynonymQuestionOut(
         word_id=target.id,
         mode=mode,
         difficulty=target.difficulty,
+        lesson_number=target.lesson_number,
+        lesson_title=_unit_title(target.lesson_number),
         speech_text=target.word,
         hint_meaning_ta=target.meaning_ta,
         options=options,
@@ -311,6 +566,8 @@ def check_synonym_question(
         correct_answer=correct_display,
         selected_answer=selected,
         word=word.word,
+        lesson_number=word.lesson_number,
+        lesson_title=_unit_title(word.lesson_number),
         meaning_en=word.meaning_en,
         meaning_ta=word.meaning_ta,
         synonyms=list(word.synonyms or []),
@@ -322,6 +579,7 @@ def check_synonym_question(
 @router.get("/synonyms/match", response_model=MatchRoundOut)
 def get_match_round(
     difficulty: str | None = None,
+    lesson_number: int | None = Query(default=None, ge=1, le=6),
     user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -329,7 +587,7 @@ def get_match_round(
     if len(all_words) < 4:
         raise ValidationAppError("At least 4 published vocabulary words are needed for Listen & Match.")
 
-    candidates = _published_words(db, difficulty=difficulty) if difficulty else all_words
+    candidates = _published_words(db, difficulty=difficulty, lesson_number=lesson_number)
     if len(candidates) < 4:
         candidates = all_words
 
@@ -348,7 +606,7 @@ def get_match_round(
     if len(chosen) < 4:
         raise ValidationAppError("Need at least 4 published words with distinct synonyms for Listen & Match.")
 
-    left = [MatchWordItem(id=w.id, word=w.word) for w in chosen]
+    left = [MatchWordItem(id=w.id, word=w.word, lesson_number=w.lesson_number) for w in chosen]
     right = [MatchSynonymItem(synonym=_primary_synonym(w)) for w in chosen]
     random.shuffle(right)
     return MatchRoundOut(words=left, synonyms=right)
@@ -383,6 +641,8 @@ def check_match_round(
             MatchPairResult(
                 word_id=word.id,
                 word=word.word,
+                lesson_number=word.lesson_number,
+                lesson_title=_unit_title(word.lesson_number),
                 selected_synonym=selected_syn,
                 correct_synonym=correct_syn,
                 is_correct=is_correct,
@@ -399,6 +659,7 @@ def check_match_round(
 @router.get("/spelling/next", response_model=SpellingNextOut)
 def get_next_spelling_word(
     difficulty: str | None = None,
+    lesson_number: int | None = Query(default=None, ge=1, le=6),
     only_wrong: bool = False,
     exclude_id: uuid.UUID | None = None,
     user: Profile = Depends(get_current_user),
@@ -425,7 +686,7 @@ def get_next_spelling_word(
         all_words = _published_words(db)
         if not all_words:
             raise ValidationAppError("No published vocabulary words are available yet.")
-        words = _published_words(db, difficulty=difficulty) if difficulty else all_words
+        words = _published_words(db, difficulty=difficulty, lesson_number=lesson_number)
         if not words:
             words = all_words
 
@@ -435,6 +696,8 @@ def get_next_spelling_word(
     return SpellingNextOut(
         word_id=target.id,
         difficulty=target.difficulty,
+        lesson_number=target.lesson_number,
+        lesson_title=_unit_title(target.lesson_number),
         speech_text=target.word,
         hint_meaning_ta=target.meaning_ta,
         letter_count=letters_only,
@@ -459,6 +722,8 @@ def check_spelling(
             case_mismatch_only=False,
             submitted_answer=submitted,
             expected_word=word.word,
+            lesson_number=word.lesson_number,
+            lesson_title=_unit_title(word.lesson_number),
             meaning_en=word.meaning_en,
             meaning_ta=word.meaning_ta,
             synonyms=list(word.synonyms or []),
@@ -469,7 +734,6 @@ def check_spelling(
     if not submitted:
         raise ValidationAppError("Type the spelling before checking.")
 
-    # Strict case-sensitive exact comparison after trimming outer whitespace.
     is_correct = submitted == word.word
     case_mismatch_only = (not is_correct) and (submitted.lower() == word.word.lower())
 
@@ -490,6 +754,8 @@ def check_spelling(
             case_mismatch_only=False,
             submitted_answer=submitted,
             expected_word=word.word,
+            lesson_number=word.lesson_number,
+            lesson_title=_unit_title(word.lesson_number),
             meaning_en=word.meaning_en,
             meaning_ta=word.meaning_ta,
             synonyms=list(word.synonyms or []),
@@ -507,6 +773,8 @@ def check_spelling(
         case_mismatch_only=case_mismatch_only,
         submitted_answer=submitted,
         expected_word=None,
+        lesson_number=word.lesson_number,
+        lesson_title=_unit_title(word.lesson_number),
         meaning_en=None,
         meaning_ta=None,
         synonyms=[],
