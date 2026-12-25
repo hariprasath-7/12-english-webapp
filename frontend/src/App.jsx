@@ -1,7 +1,8 @@
 import { Routes, Route, Link, Navigate } from 'react-router-dom';
 import { ArrowLeft, Compass } from 'lucide-react';
+import { BugDrop } from '@bugdrop-js/react';
 
-import { AuthProvider } from './features/auth/AuthContext';
+import { AuthProvider, useAuth } from './features/auth/AuthContext';
 import StudentLayout from './layouts/StudentLayout';
 import AdminLayout from './layouts/AdminLayout';
 import { RequireAdmin, RequireAuth, RequireGuest } from './layouts/RouteGuards';
@@ -53,9 +54,29 @@ function NotFoundPage() {
   );
 }
 
+function BugDropWidget() {
+  const { user } = useAuth();
+  const endpoint = import.meta.env.VITE_BUGDROP_ENDPOINT || 'https://bugdrop-server.vercel.app';
+  const projectKey = import.meta.env.VITE_BUGDROP_PROJECT_KEY || '12-english-webapp';
+
+  if (!endpoint || !projectKey) return null;
+
+  return (
+    <BugDrop
+      endpoint={endpoint}
+      projectKey={projectKey}
+      position="left"
+      theme="auto"
+      defaultReporter={user ? { name: user.full_name || undefined, email: user.email || undefined } : undefined}
+      metadata={{ app: '12-english-webapp', role: user?.role || 'guest' }}
+    />
+  );
+}
+
 export default function App() {
   return (
     <AuthProvider>
+      <BugDropWidget />
       <Routes>
         <Route path="/auth/callback" element={<AuthCallbackPage />} />
 
