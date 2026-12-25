@@ -19,11 +19,17 @@ export const practiceService = {
       params: { mode, difficulty, lesson_number: lessonNumber, exclude_id: excludeId },
     }),
   checkSynonymQuestion: (payload) => apiFetch('/practice/synonyms/check', { method: 'POST', body: payload }),
-  getMatchRound: ({ difficulty } = {}) => apiFetch('/practice/synonyms/match', { params: { difficulty } }),
+  getMatchRound: ({ difficulty, lessonNumber } = {}) =>
+    apiFetch('/practice/synonyms/match', { params: { difficulty, lesson_number: lessonNumber } }),
   checkMatchRound: (pairs) => apiFetch('/practice/synonyms/match/check', { method: 'POST', body: { pairs } }),
-  getSpellingNext: ({ difficulty, onlyWrong = false, excludeId } = {}) =>
+  getSpellingNext: ({ difficulty, lessonNumber, onlyWrong = false, excludeId } = {}) =>
     apiFetch('/practice/spelling/next', {
-      params: { difficulty, only_wrong: onlyWrong ? 'true' : 'false', exclude_id: excludeId },
+      params: {
+        difficulty,
+        lesson_number: lessonNumber,
+        only_wrong: onlyWrong ? 'true' : 'false',
+        exclude_id: excludeId,
+      },
     }),
   checkSpelling: (payload) => apiFetch('/practice/spelling/check', { method: 'POST', body: payload }),
 };

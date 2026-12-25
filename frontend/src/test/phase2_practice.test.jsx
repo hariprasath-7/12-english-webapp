@@ -62,7 +62,7 @@ describe('Phase 2 Student Practice: Unit Study Mode, Test Mode & Listen & Spell'
     });
 
     expect(await screen.findByText('Two Gentlemen of Verona')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /study mode/i }));
+    await user.click(await screen.findByRole('button', { name: /^study$/i }));
 
     // Front of card hides meaning until tapped
     expect(await screen.findByRole('heading', { name: 'Shrug' })).toBeInTheDocument();
@@ -134,7 +134,7 @@ describe('Phase 2 Student Practice: Unit Study Mode, Test Mode & Listen & Spell'
       ],
     });
 
-    await user.click(await screen.findByRole('button', { name: /test mode/i }));
+    await user.click(await screen.findByRole('button', { name: /^test$/i }));
     await user.click(await screen.findByRole('button', { name: /start test/i }));
 
     expect(await screen.findByRole('heading', { name: 'Scarce' })).toBeInTheDocument();
@@ -145,13 +145,75 @@ describe('Phase 2 Student Practice: Unit Study Mode, Test Mode & Listen & Spell'
     expect(screen.getByText('அரிதான')).toBeInTheDocument();
   });
 
-  it('shows letter count, masked sentence, first letter hint and checks case-sensitive spelling', async () => {
+  it('runs Match Words (4 pairs) inside a Unit card', async () => {
     const user = userEvent.setup();
     renderApp({
-      route: '/spelling',
+      route: '/synonyms',
       token: 'student-token',
       profile: STUDENT_PROFILE,
       routes: [
+        { method: 'GET', path: '/api/v1/practice/lessons', response: LESSONS },
+        {
+          method: 'GET',
+          path: '/api/v1/practice/synonyms/match',
+          response: {
+            words: [
+              { id: '1', word: 'Scarce', lesson_number: 1 },
+              { id: '2', word: 'Brisk', lesson_number: 1 },
+              { id: '3', word: 'Humble', lesson_number: 1 },
+              { id: '4', word: 'Rubble', lesson_number: 1 },
+            ],
+            synonyms: [{ synonym: 'rare' }, { synonym: 'active' }, { synonym: 'polite' }, { synonym: 'debris' }],
+          },
+        },
+        {
+          method: 'POST',
+          path: '/api/v1/practice/synonyms/match/check',
+          response: {
+            score: 4,
+            total: 4,
+            results: [
+              {
+                word_id: '1',
+                word: 'Scarce',
+                lesson_number: 1,
+                lesson_title: 'Two Gentlemen of Verona',
+                selected_synonym: 'rare',
+                correct_synonym: 'rare',
+                is_correct: true,
+                meaning_en: 'Hard to find',
+                meaning_ta: 'அரிதான',
+                synonyms: ['rare'],
+                example_sentence: null,
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    await user.click(await screen.findByRole('button', { name: /^match$/i }));
+    await user.click(await screen.findByRole('button', { name: /Scarce/i }));
+    await user.click(screen.getByRole('button', { name: /^rare$/i }));
+    await user.click(screen.getByRole('button', { name: /Brisk/i }));
+    await user.click(screen.getByRole('button', { name: /^active$/i }));
+    await user.click(screen.getByRole('button', { name: /Humble/i }));
+    await user.click(screen.getByRole('button', { name: /^polite$/i }));
+    await user.click(screen.getByRole('button', { name: /Rubble/i }));
+    await user.click(screen.getByRole('button', { name: /^debris$/i }));
+    await user.click(screen.getByRole('button', { name: /check matches \(4\/4\)/i }));
+
+    expect(await screen.findByText(/score: 4 \/ 4/i)).toBeInTheDocument();
+  });
+
+  it('shows letter count, masked sentence, first letter hint and checks case-sensitive spelling', async () => {
+    const user = userEvent.setup();
+    renderApp({
+      route: '/spelling?unit=1',
+      token: 'student-token',
+      profile: STUDENT_PROFILE,
+      routes: [
+        { method: 'GET', path: '/api/v1/practice/lessons', response: LESSONS },
         { method: 'GET', path: '/api/v1/practice/summary', response: SUMMARY },
         {
           method: 'GET',
