@@ -130,7 +130,7 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
     await user.click(await screen.findByRole('button', { name: /^study$/i }));
 
     // Step 1: Learn Set 1 of 2 (first 5 alphabetically: Brisk, Chatter, Humble, Rubble, Scarce)
-    expect(await screen.findByText(/Set 1 \/ 2/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Set 1 \/ 2 · 6 total/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Brisk' })).toBeInTheDocument();
 
     // Flip and verify Tamil example, then mark Need Practice -> comes right back in Set 1!
@@ -145,6 +145,9 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
     }
 
     expect(await screen.findByText(/Step 2: Quick Quiz/i)).toBeInTheDocument();
+    const quizHintBtn = screen.getByRole('button', { name: /hint \(தமிழ்\)/i });
+    await user.click(quizHintBtn);
+    expect(await screen.findByText(/தமிழ் குறிப்பு:/i)).toBeInTheDocument();
 
     // Deliberately answer Q1 WRONG -> must come back in this SAME Set 1!
     const getOptionButtons = () => screen.getAllByRole('button').filter((b) => Boolean(b.querySelector('span.flex-1')));
@@ -196,6 +199,7 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
                 lesson_number: 1,
                 lesson_title: 'Two Gentlemen of Verona',
                 speech_text: 'Scarce',
+                hint_meaning_ta: 'அரிதான',
                 options: ['rare', 'active', 'polite', 'debris'],
               },
             ],
@@ -239,6 +243,9 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
     await user.click(await screen.findByRole('button', { name: /^test$/i }));
     await user.click(await screen.findByRole('button', { name: /start test/i }));
 
+    expect(await screen.findByText(/1 of 23 total/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /hint \(தமிழ்\)/i }));
+    expect(await screen.findByText(/தமிழ் குறிப்பு:\s*அரிதான/i)).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: /^B\s*active$/i }));
     await user.click(screen.getByRole('button', { name: /submit test/i }));
 
@@ -265,7 +272,12 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
           method: 'GET',
           path: '/api/v1/practice/synonyms/match',
           response: {
-            words: Object.entries(wordMap).map(([id, word]) => ({ id, word, lesson_number: 1 })),
+            words: Object.entries(wordMap).map(([id, word]) => ({
+              id,
+              word,
+              lesson_number: 1,
+              hint_meaning_ta: `பொருள்-${id}`,
+            })),
             synonyms: Object.values(pairMap).map((synonym) => ({ synonym })),
           },
         },
@@ -301,6 +313,9 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
     });
 
     await user.click(await screen.findByRole('button', { name: /^match$/i }));
+    expect(await screen.findByText(/5 pairs · 23 total words/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /hint \(தமிழ்\)/i }));
+    expect(await screen.findByText('பொருள்-1')).toBeInTheDocument();
 
     // Wrong tap shows playful Nahhh! Try again
     await user.click(await screen.findByRole('button', { name: /Scarce/i }));

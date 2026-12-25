@@ -142,7 +142,8 @@ function buildMcqOptions(target, mode, allWords) {
   const otherUnits = shuffle(
     allWords.filter((w) => w.word_id !== target.word_id && w.lesson_number !== target.lesson_number),
   );
-  const others = [...sameUnit, ...otherUnits];
+  // Strictly prefer options from the same unit; fall back to other units only if unit has < 4 words.
+  const others = sameUnit.length >= 3 ? [...sameUnit, ...otherUnits] : [...sameUnit, ...otherUnits];
 
   if (mode === 'choose') {
     const correct = primarySynonym(target);
@@ -199,6 +200,7 @@ export function buildLocalTestQuestions({ words, lessonNumber, count = 5, wordId
         lesson_number: word.lesson_number,
         lesson_title: word.lesson_title,
         speech_text: word.word,
+        hint_meaning_ta: word.meaning_ta,
         options,
         word_obj: word,
       };
@@ -266,7 +268,13 @@ export function buildLocalMatchRound({ words, lessonNumber, excludeIds = [] }) {
   if (chosen.length < 4) return null;
 
   return {
-    words: chosen.map((w) => ({ id: w.word_id, word: w.word, lesson_number: w.lesson_number, word_obj: w })),
+    words: chosen.map((w) => ({
+      id: w.word_id,
+      word: w.word,
+      lesson_number: w.lesson_number,
+      hint_meaning_ta: w.meaning_ta,
+      word_obj: w,
+    })),
     synonyms: shuffle(chosen.map((w) => ({ synonym: primarySynonym(w) }))),
   };
 }

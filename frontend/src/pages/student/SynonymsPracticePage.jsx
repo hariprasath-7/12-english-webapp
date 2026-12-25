@@ -10,6 +10,7 @@ import {
   ClipboardList,
   Headphones,
   Keyboard,
+  Lightbulb,
   Link2,
   RotateCcw,
   ThumbsUp,
@@ -321,6 +322,11 @@ export default function SynonymsPracticePage() {
         <ListenAndMatch
           key={`match-${view.lessonNumber ?? 'all'}`}
           lessonNumber={view.lessonNumber}
+          unitTotalWords={
+            view.lessonNumber
+              ? lessons.find((u) => u.lesson_number === view.lessonNumber)?.total_words || 0
+              : totalWords
+          }
           cachedWords={cachedWords}
           speed={speed}
         />
@@ -328,6 +334,11 @@ export default function SynonymsPracticePage() {
         <SynonymsTestMode
           key={`test-${view.lessonNumber ?? 'all'}-${(view.wordIds || []).join(',')}`}
           lessonNumber={view.lessonNumber}
+          unitTotalWords={
+            view.lessonNumber
+              ? lessons.find((u) => u.lesson_number === view.lessonNumber)?.total_words || 0
+              : totalWords
+          }
           initialWordIds={view.wordIds}
           cachedWords={cachedWords}
           speed={speed}
@@ -369,6 +380,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
   const [quizMasteredIds, setQuizMasteredIds] = useState(() => new Set());
   const [selectedOption, setSelectedOption] = useState(null);
   const [quizFeedback, setQuizFeedback] = useState(null);
+  const [showQuizHint, setShowQuizHint] = useState(false);
   const [sessionCorrect, setSessionCorrect] = useState(0);
   const [sessionWrong, setSessionWrong] = useState(0);
 
@@ -422,6 +434,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
     setQuizMasteredIds(new Set());
     setSelectedOption(null);
     setQuizFeedback(null);
+    setShowQuizHint(false);
     setRequeueNotice('');
     setPhase('quiz');
     speakText(qs[0].speech_text, { speed });
@@ -497,6 +510,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
     const rest = quizQueue.slice(1);
     setSelectedOption(null);
     setQuizFeedback(null);
+    setShowQuizHint(false);
 
     if (quizFeedback.is_correct) {
       const nextMastered = new Set([...quizMasteredIds, q.word_id]);
@@ -608,7 +622,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-ink-muted">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="brand">
-              Set {setIdx + 1} / {totalSets}
+              Set {setIdx + 1} / {totalSets} · {allDeckWords.length} total
             </Badge>
             <Badge tone="sun">
               Step 2: Quick Quiz · {quizMasteredIds.size}/{currentSetWords.length} right
@@ -640,7 +654,18 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
             <Button size="sm" variant="secondary" onClick={() => speakText(q.speech_text, { slow: true })}>
               Very Slow
             </Button>
+            {(q.hint_meaning_ta || q.word_obj?.meaning_ta) && !quizFeedback && (
+              <Button size="sm" variant="secondary" onClick={() => setShowQuizHint((h) => !h)}>
+                <Lightbulb size={15} aria-hidden="true" /> Hint (தமிழ்)
+              </Button>
+            )}
           </div>
+
+          {showQuizHint && (q.hint_meaning_ta || q.word_obj?.meaning_ta) && !quizFeedback && (
+            <p className="font-tamil mt-3 rounded-xl border border-sun-200 bg-sun-50 px-3 py-2 text-sm font-semibold text-sun-800">
+              தமிழ் குறிப்பு: {q.hint_meaning_ta || q.word_obj?.meaning_ta}
+            </p>
+          )}
 
           <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
             {q.options.map((opt, i) => {
@@ -768,7 +793,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-ink-muted">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="brand">
-            Set {setIdx + 1} / {totalSets}
+            Set {setIdx + 1} / {totalSets} · {allDeckWords.length} total
           </Badge>
           <span>
             Step 1: Learn · {learnMasteredIds.size}/{currentSetWords.length} Got It
@@ -910,7 +935,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
   );
 }
 
-function SynonymsTestMode({ lessonNumber, initialWordIds, cachedWords, speed, onBack }) {
+function SynonymsTestMode({ lessonNumber, unitTotalWords = 0, initialWordIds, cachedWords, speed, onBack }) {
   const invalidateStats = useInvalidatePracticeStats();
   const [selectedCount, setSelectedCount] = useState(5);
   const [testTitle, setTestTitle] = useState('');
@@ -920,6 +945,7 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, cachedWords, speed, on
   const [isRepeatRound, setIsRepeatRound] = useState(false);
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState({});
+  const [showHint, setShowHint] = useState(false);
   const [result, setResult] = useState(null);
   const [sessionCorrect, setSessionCorrect] = useState(0);
   const [sessionWrong, setSessionWrong] = useState(0);
@@ -936,6 +962,7 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, cachedWords, speed, on
       setError('');
       setResult(null);
       setAnswers({});
+      setShowHint(false);
       setIdx(0);
       setIsRepeatRound(false);
       const chosenCount = count ?? selectedCount;
@@ -1058,6 +1085,7 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, cachedWords, speed, on
     const wrongQs = activeQuestions.filter((q) => wrongSet.has(q.word_id));
     setResult(null);
     setAnswers({});
+    setShowHint(false);
     setIdx(0);
     setIsRepeatRound(true);
     setActiveQuestions(wrongQs);
@@ -1070,6 +1098,7 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, cachedWords, speed, on
     setBatchIdx(nextIdx);
     setResult(null);
     setAnswers({});
+    setShowHint(false);
     setIdx(0);
     setIsRepeatRound(false);
     setActiveQuestions(nextQs);
@@ -1191,6 +1220,7 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, cachedWords, speed, on
         <h2 className="mt-3 text-xl font-extrabold text-ink">Choose how many questions</h2>
         <p className="mt-1 text-sm text-ink-soft">
           Questions come in sets of 5. Repeat missed words until all 5 are right before moving on.
+          {unitTotalWords > 0 && <span className="font-bold text-brand-700"> ({unitTotalWords} total words)</span>}
         </p>
         {error && (
           <Alert tone="error" className="mt-4 text-left">
@@ -1201,7 +1231,7 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, cachedWords, speed, on
           {[
             { value: 5, label: '5 Questions' },
             { value: 10, label: '10 Questions' },
-            { value: 0, label: 'All Words' },
+            { value: 0, label: unitTotalWords > 0 ? `All (${unitTotalWords})` : 'All Words' },
           ].map((opt) => (
             <button
               key={opt.value}
@@ -1227,8 +1257,10 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, cachedWords, speed, on
 
   const q = activeQuestions[idx];
   const total = activeQuestions.length;
+  const totalAvailable = unitTotalWords || allSets.reduce((sum, s) => sum + s.length, 0);
   const answeredCount = activeQuestions.filter((item) => Boolean(answers[item.word_id])).length;
   const unitLabel = unitBadgeText(q.lesson_number, q.lesson_title);
+  const hintTa = q.hint_meaning_ta || q.word_obj?.meaning_ta || '';
 
   return (
     <Card className="mx-auto max-w-3xl p-5 sm:p-6">
@@ -1243,6 +1275,11 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, cachedWords, speed, on
           <Badge tone="neutral">
             Question {idx + 1} / {total}
           </Badge>
+          {totalAvailable > 0 && (
+            <Badge tone="brand">
+              {total} of {totalAvailable} total
+            </Badge>
+          )}
           {unitLabel && <Badge tone="brand">{unitLabel}</Badge>}
         </div>
         <div className="flex items-center gap-2">
@@ -1267,7 +1304,18 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, cachedWords, speed, on
         <Button size="sm" variant="secondary" onClick={() => speakText(q.speech_text, { slow: true })}>
           Very Slow
         </Button>
+        {hintTa && (
+          <Button size="sm" variant="secondary" onClick={() => setShowHint((h) => !h)}>
+            <Lightbulb size={15} aria-hidden="true" /> Hint (தமிழ்)
+          </Button>
+        )}
       </div>
+
+      {showHint && hintTa && (
+        <p className="font-tamil mt-3 rounded-xl border border-sun-200 bg-sun-50 px-3 py-2 text-sm font-semibold text-sun-800">
+          தமிழ் குறிப்பு: {hintTa}
+        </p>
+      )}
 
       {error && (
         <Alert tone="error" className="mt-3">
@@ -1321,6 +1369,7 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, cachedWords, speed, on
           disabled={idx === 0}
           onClick={() => {
             const nextIdx = Math.max(0, idx - 1);
+            setShowHint(false);
             setIdx(nextIdx);
             speakText(activeQuestions[nextIdx].speech_text, { speed });
           }}
@@ -1332,6 +1381,7 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, cachedWords, speed, on
           <Button
             onClick={() => {
               const nextIdx = Math.min(total - 1, idx + 1);
+              setShowHint(false);
               setIdx(nextIdx);
               speakText(activeQuestions[nextIdx].speech_text, { speed });
             }}
@@ -1348,7 +1398,7 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, cachedWords, speed, on
   );
 }
 
-function ListenAndMatch({ lessonNumber, cachedWords, speed }) {
+function ListenAndMatch({ lessonNumber, unitTotalWords = 0, cachedWords, speed }) {
   const invalidateStats = useInvalidatePracticeStats();
   const [initialRound] = useState(() =>
     cachedWords.length >= 4 ? buildLocalMatchRound({ words: cachedWords, lessonNumber }) : null,
@@ -1358,6 +1408,7 @@ function ListenAndMatch({ lessonNumber, cachedWords, speed }) {
   const [loading, setLoading] = useState(() => initialRound === null);
   const [error, setError] = useState('');
   const [activeWordId, setActiveWordId] = useState(null);
+  const [showHints, setShowHints] = useState(false);
   const [matchedWordIds, setMatchedWordIds] = useState(() => new Set());
   const [matchedSynonyms, setMatchedSynonyms] = useState(() => new Set());
   const [matchedResults, setMatchedResults] = useState([]);
@@ -1371,6 +1422,7 @@ function ListenAndMatch({ lessonNumber, cachedWords, speed }) {
     async (excludeIds = []) => {
       setError('');
       setActiveWordId(null);
+      setShowHints(false);
       setMatchedWordIds(new Set());
       setMatchedSynonyms(new Set());
       setMatchedResults([]);
@@ -1412,6 +1464,7 @@ function ListenAndMatch({ lessonNumber, cachedWords, speed }) {
         if (cancelled) return;
         setError('');
         setActiveWordId(null);
+        setShowHints(false);
         setMatchedWordIds(new Set());
         setMatchedSynonyms(new Set());
         setMatchedResults([]);
@@ -1518,6 +1571,9 @@ function ListenAndMatch({ lessonNumber, cachedWords, speed }) {
   const totalPairs = round.words.length;
   const matchedCount = matchedWordIds.size;
   const allMatched = totalPairs > 0 && matchedCount === totalPairs;
+  const hasAnyHint = round.words.some((w) => Boolean(w.hint_meaning_ta || w.word_obj?.meaning_ta));
+  const activeWordItem = activeWordId ? round.words.find((w) => w.id === activeWordId) : null;
+  const activeHintTa = activeWordItem ? activeWordItem.hint_meaning_ta || activeWordItem.word_obj?.meaning_ta : '';
 
   return (
     <Card className="mx-auto max-w-3xl p-5 sm:p-6">
@@ -1531,8 +1587,29 @@ function ListenAndMatch({ lessonNumber, cachedWords, speed }) {
           <Badge tone={allMatched ? 'mint' : 'brand'}>
             {matchedCount} / {totalPairs} matched
           </Badge>
+          {unitTotalWords > 0 && (
+            <Badge tone="neutral">
+              {totalPairs} pairs · {unitTotalWords} total words
+            </Badge>
+          )}
         </div>
       </div>
+
+      {!allMatched && hasAnyHint && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" onClick={() => setShowHints((h) => !h)}>
+            <Lightbulb size={15} aria-hidden="true" /> Hint (தமிழ்)
+          </Button>
+          {showHints && activeHintTa && (
+            <span className="font-tamil rounded-xl border border-sun-200 bg-sun-50 px-3 py-1.5 text-xs font-semibold text-sun-800">
+              {activeWordItem.word}: {activeHintTa}
+            </span>
+          )}
+          {showHints && !activeHintTa && (
+            <span className="text-xs font-semibold text-sun-800">Tamil hints shown below each word</span>
+          )}
+        </div>
+      )}
 
       {error && (
         <Alert tone="error" className="mt-3">
@@ -1569,6 +1646,7 @@ function ListenAndMatch({ lessonNumber, cachedWords, speed }) {
           {round.words.map((item) => {
             const selected = activeWordId === item.id;
             const isMatched = matchedWordIds.has(item.id);
+            const itemHintTa = item.hint_meaning_ta || item.word_obj?.meaning_ta;
             return (
               <button
                 key={item.id}
@@ -1584,17 +1662,22 @@ function ListenAndMatch({ lessonNumber, cachedWords, speed }) {
                       : 'border-line bg-white text-ink hover:border-brand-300',
                 )}
               >
-                <span className="flex items-center gap-2">
-                  <Volume2
-                    size={17}
-                    className={cn('shrink-0', isMatched ? 'text-mint-500' : 'text-brand-600')}
-                    aria-hidden="true"
-                  />
-                  <span className={cn(isMatched && 'line-through')}>{item.word}</span>
-                  {item.lesson_number && (
-                    <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">
-                      U{item.lesson_number}
-                    </span>
+                <span className="flex flex-col items-start gap-0.5">
+                  <span className="flex items-center gap-2">
+                    <Volume2
+                      size={17}
+                      className={cn('shrink-0', isMatched ? 'text-mint-500' : 'text-brand-600')}
+                      aria-hidden="true"
+                    />
+                    <span className={cn(isMatched && 'line-through')}>{item.word}</span>
+                    {item.lesson_number && (
+                      <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">
+                        U{item.lesson_number}
+                      </span>
+                    )}
+                  </span>
+                  {showHints && !isMatched && itemHintTa && (
+                    <span className="font-tamil pl-6 text-[11px] font-semibold text-sun-800">{itemHintTa}</span>
                   )}
                 </span>
                 {isMatched && <CheckCircle2 size={17} className="shrink-0 text-mint-600" aria-hidden="true" />}

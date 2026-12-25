@@ -107,6 +107,7 @@ class SynonymTestQuestionOut(BaseModel):
     lesson_number: int | None = None
     lesson_title: str | None = None
     speech_text: str
+    hint_meaning_ta: str | None = None
     options: list[str]
 
 
@@ -187,6 +188,7 @@ class MatchWordItem(BaseModel):
     id: UUID
     word: str
     lesson_number: int | None = None
+    hint_meaning_ta: str | None = None
 
 
 class MatchSynonymItem(BaseModel):

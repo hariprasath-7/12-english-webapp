@@ -418,6 +418,7 @@ def build_synonym_test(
                 lesson_number=word.lesson_number,
                 lesson_title=_unit_title(word.lesson_number),
                 speech_text=word.word,
+                hint_meaning_ta=word.meaning_ta,
                 options=options,
             )
         )
@@ -741,7 +742,9 @@ def get_match_round(
     if len(chosen) < 4:
         raise ValidationAppError("Need at least 4 published words with distinct synonyms for Match Words.")
 
-    left = [MatchWordItem(id=w.id, word=w.word, lesson_number=w.lesson_number) for w in chosen]
+    left = [
+        MatchWordItem(id=w.id, word=w.word, lesson_number=w.lesson_number, hint_meaning_ta=w.meaning_ta) for w in chosen
+    ]
     right = [MatchSynonymItem(synonym=_primary_synonym(w)) for w in chosen]
     random.shuffle(right)
     return MatchRoundOut(words=left, synonyms=right)

@@ -208,6 +208,11 @@ export default function SpellingPracticePage() {
           key={`${session.lessonNumber ?? 'all'}-${session.onlyWrong}`}
           lessonNumber={session.lessonNumber}
           onlyWrong={session.onlyWrong}
+          unitTotalWords={
+            session.lessonNumber
+              ? lessons.find((u) => u.lesson_number === session.lessonNumber)?.total_words || totalWords
+              : totalWords
+          }
           cachedWords={cachedWords}
           speed={speed}
           onBack={goHome}
@@ -217,7 +222,7 @@ export default function SpellingPracticePage() {
   );
 }
 
-function TypeSynonymRunner({ lessonNumber, onlyWrong, cachedWords, speed, onBack }) {
+function TypeSynonymRunner({ lessonNumber, onlyWrong, unitTotalWords, cachedWords, speed, onBack }) {
   const invalidateStats = useInvalidatePracticeStats();
   const [initialList] = useState(() => {
     if (onlyWrong || cachedWords.length === 0) return null;
@@ -519,6 +524,7 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, cachedWords, speed, onBack
         <div className="flex flex-wrap gap-2">
           <Badge tone="neutral">
             Set {setNumber} · {masteredIds.size}/{setWords.length} mastered
+            {unitTotalWords ? ` · ${unitTotalWords} total` : ''}
           </Badge>
           {roundNumber > 1 && <Badge tone="sun">Repeat round {roundNumber}</Badge>}
           {current.lesson_number && (
