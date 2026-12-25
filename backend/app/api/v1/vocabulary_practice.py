@@ -239,6 +239,7 @@ def list_practice_words(
             meaning_ta=w.meaning_ta,
             synonyms=list(w.synonyms or []),
             example_sentence=w.example_sentence,
+            example_sentence_ta=w.example_sentence_ta,
             difficulty=w.difficulty,
             lesson_number=w.lesson_number,
             lesson_title=_unit_title(w.lesson_number),
@@ -383,6 +384,7 @@ def submit_synonym_test(
                 meaning_ta=word.meaning_ta,
                 synonyms=list(word.synonyms or []),
                 example_sentence=word.example_sentence,
+                example_sentence_ta=word.example_sentence_ta,
                 selected_option_note=wrong_note,
             )
         )
@@ -572,6 +574,7 @@ def check_synonym_question(
         meaning_ta=word.meaning_ta,
         synonyms=list(word.synonyms or []),
         example_sentence=word.example_sentence,
+        example_sentence_ta=word.example_sentence_ta,
         selected_option_note=wrong_note,
     )
 
@@ -580,31 +583,49 @@ def check_synonym_question(
 def get_match_round(
     difficulty: str | None = None,
     lesson_number: int | None = Query(default=None, ge=1, le=6),
+    exclude_ids: str | None = Query(default=None, max_length=2000),
     user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     all_words = _published_words(db)
     if len(all_words) < 4:
-        raise ValidationAppError("At least 4 published vocabulary words are needed for Listen & Match.")
+        raise ValidationAppError("At least 4 published vocabulary words are needed for Match Words.")
+
+    excluded: set[uuid.UUID] = set()
+    if exclude_ids:
+        for part in exclude_ids.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                excluded.add(uuid.UUID(part))
+            except ValueError:
+                continue
 
     candidates = _published_words(db, difficulty=difficulty, lesson_number=lesson_number)
     if len(candidates) < 4:
-        candidates = all_words
+        candidates = list(all_words)
 
-    random.shuffle(candidates)
+    target_size = 5 if len(candidates) >= 5 else 4
+    fresh = [w for w in candidates if w.id not in excluded]
+    rest = [w for w in candidates if w.id in excluded]
+    random.shuffle(fresh)
+    random.shuffle(rest)
+    ordered = [*fresh, *rest]
+
     chosen: list[VocabularyWord] = []
     used_syns: set[str] = set()
-    for w in candidates:
+    for w in ordered:
         syn = _primary_synonym(w)
         if syn.lower() in used_syns:
             continue
         used_syns.add(syn.lower())
         chosen.append(w)
-        if len(chosen) == 4:
+        if len(chosen) == target_size:
             break
 
     if len(chosen) < 4:
-        raise ValidationAppError("Need at least 4 published words with distinct synonyms for Listen & Match.")
+        raise ValidationAppError("Need at least 4 published words with distinct synonyms for Match Words.")
 
     left = [MatchWordItem(id=w.id, word=w.word, lesson_number=w.lesson_number) for w in chosen]
     right = [MatchSynonymItem(synonym=_primary_synonym(w)) for w in chosen]
@@ -650,21 +671,39 @@ def check_match_round(
                 meaning_ta=word.meaning_ta,
                 synonyms=list(word.synonyms or []),
                 example_sentence=word.example_sentence,
+                example_sentence_ta=word.example_sentence_ta,
             )
         )
     db.commit()
     return MatchCheckOut(score=score, total=len(results), results=results)
 
 
-@router.get("/spelling/next", response_model=SpellingNextOut)
-def get_next_spelling_word(
+def _build_spelling_item(target: VocabularyWord) -> SpellingNextOut:
+    primary_syn = _primary_synonym(target)
+    letters_only = len(primary_syn.replace(" ", ""))
+    return SpellingNextOut(
+        word_id=target.id,
+        difficulty=target.difficulty,
+        lesson_number=target.lesson_number,
+        lesson_title=_unit_title(target.lesson_number),
+        speech_text=target.word,
+        question_word=target.word,
+        hint_meaning_ta=target.meaning_ta,
+        letter_count=letters_only,
+        first_letter=primary_syn[0] if primary_syn else None,
+        speech_sentence=target.example_sentence,
+        masked_sentence=_mask_word_in_sentence(target.example_sentence, target.word),
+    )
+
+
+def _spelling_pool(
+    db: Session,
+    *,
+    user: Profile,
     difficulty: str | None = None,
-    lesson_number: int | None = Query(default=None, ge=1, le=6),
+    lesson_number: int | None = None,
     only_wrong: bool = False,
-    exclude_id: uuid.UUID | None = None,
-    user: Profile = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
+) -> list[VocabularyWord]:
     if only_wrong:
         wrong_word_ids = list(
             db.scalars(
@@ -680,31 +719,58 @@ def get_next_spelling_word(
             )
         )
         if not wrong_word_ids:
-            raise ValidationAppError("You have no misspelled words to retry right now.")
-        words = list(db.scalars(select(VocabularyWord).where(VocabularyWord.id.in_(wrong_word_ids))))
-    else:
-        all_words = _published_words(db)
-        if not all_words:
-            raise ValidationAppError("No published vocabulary words are available yet.")
-        words = _published_words(db, difficulty=difficulty, lesson_number=lesson_number)
-        if not words:
-            words = all_words
+            raise ValidationAppError("You have no wrong words to retry right now.")
+        return list(db.scalars(select(VocabularyWord).where(VocabularyWord.id.in_(wrong_word_ids))))
+    all_words = _published_words(db)
+    if not all_words:
+        raise ValidationAppError("No published vocabulary words are available yet.")
+    words = _published_words(db, difficulty=difficulty, lesson_number=lesson_number)
+    return words or all_words
 
+
+@router.get("/spelling/set", response_model=list[SpellingNextOut])
+def get_spelling_set(
+    difficulty: str | None = None,
+    lesson_number: int | None = Query(default=None, ge=1, le=6),
+    only_wrong: bool = False,
+    count: int = Query(default=5, ge=1, le=20),
+    exclude_ids: str | None = Query(default=None, max_length=2000),
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    words = _spelling_pool(db, user=user, difficulty=difficulty, lesson_number=lesson_number, only_wrong=only_wrong)
+    excluded: set[uuid.UUID] = set()
+    if exclude_ids:
+        for part in exclude_ids.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                excluded.add(uuid.UUID(part))
+            except ValueError:
+                continue
+    fresh = [w for w in words if w.id not in excluded]
+    rest = [w for w in words if w.id in excluded]
+    random.shuffle(fresh)
+    random.shuffle(rest)
+    ordered = [*fresh, *rest]
+    chosen = ordered[:count]
+    return [_build_spelling_item(w) for w in chosen]
+
+
+@router.get("/spelling/next", response_model=SpellingNextOut)
+def get_next_spelling_word(
+    difficulty: str | None = None,
+    lesson_number: int | None = Query(default=None, ge=1, le=6),
+    only_wrong: bool = False,
+    exclude_id: uuid.UUID | None = None,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    words = _spelling_pool(db, user=user, difficulty=difficulty, lesson_number=lesson_number, only_wrong=only_wrong)
     pool = [w for w in words if w.id != exclude_id] or words
     target = random.choice(pool)
-    letters_only = len(target.word.replace(" ", ""))
-    return SpellingNextOut(
-        word_id=target.id,
-        difficulty=target.difficulty,
-        lesson_number=target.lesson_number,
-        lesson_title=_unit_title(target.lesson_number),
-        speech_text=target.word,
-        hint_meaning_ta=target.meaning_ta,
-        letter_count=letters_only,
-        first_letter=target.word[0] if target.word else None,
-        speech_sentence=target.example_sentence,
-        masked_sentence=_mask_word_in_sentence(target.example_sentence, target.word),
-    )
+    return _build_spelling_item(target)
 
 
 @router.post("/spelling/check", response_model=SpellingCheckOut)
@@ -715,27 +781,32 @@ def check_spelling(
 ):
     word = _get_published_word_or_404(db, payload.word_id)
     submitted = (payload.answer or "").strip()
+    valid_syns = [s.strip() for s in (word.synonyms or []) if (s or "").strip()]
+    primary_syn = _primary_synonym(word)
 
     if payload.reveal:
+        syn_display = ", ".join(valid_syns) if valid_syns else primary_syn
         return SpellingCheckOut(
             is_correct=False,
             case_mismatch_only=False,
             submitted_answer=submitted,
             expected_word=word.word,
+            expected_synonym=primary_syn,
             lesson_number=word.lesson_number,
             lesson_title=_unit_title(word.lesson_number),
             meaning_en=word.meaning_en,
             meaning_ta=word.meaning_ta,
-            synonyms=list(word.synonyms or []),
+            synonyms=valid_syns,
             example_sentence=word.example_sentence,
-            message=f'The correct spelling is "{word.word}".',
+            example_sentence_ta=word.example_sentence_ta,
+            message=f"Accepted synonym(s): {syn_display}",
         )
 
     if not submitted:
-        raise ValidationAppError("Type the spelling before checking.")
+        raise ValidationAppError("Type a synonym before checking.")
 
-    is_correct = submitted == word.word
-    case_mismatch_only = (not is_correct) and (submitted.lower() == word.word.lower())
+    valid_lower = {s.lower() for s in valid_syns} if valid_syns else {primary_syn.lower()}
+    is_correct = submitted.lower() in valid_lower
 
     db.add(
         VocabularyAttempt(
@@ -754,30 +825,29 @@ def check_spelling(
             case_mismatch_only=False,
             submitted_answer=submitted,
             expected_word=word.word,
+            expected_synonym=primary_syn,
             lesson_number=word.lesson_number,
             lesson_title=_unit_title(word.lesson_number),
             meaning_en=word.meaning_en,
             meaning_ta=word.meaning_ta,
-            synonyms=list(word.synonyms or []),
+            synonyms=valid_syns,
             example_sentence=word.example_sentence,
-            message="Correct! Exact spelling and capital letters match.",
+            example_sentence_ta=word.example_sentence_ta,
+            message="Correct! That is a right synonym.",
         )
 
-    msg = (
-        "The letters are right, but check capital and small letters!"
-        if case_mismatch_only
-        else "Not quite right. Listen carefully and try again, or click Show answer."
-    )
     return SpellingCheckOut(
         is_correct=False,
-        case_mismatch_only=case_mismatch_only,
+        case_mismatch_only=False,
         submitted_answer=submitted,
         expected_word=None,
+        expected_synonym=None,
         lesson_number=word.lesson_number,
         lesson_title=_unit_title(word.lesson_number),
         meaning_en=None,
         meaning_ta=None,
         synonyms=[],
         example_sentence=None,
-        message=msg,
+        example_sentence_ta=None,
+        message="Not quite right. Try another synonym or use Hint / Show answer.",
     )

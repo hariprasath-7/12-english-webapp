@@ -7,7 +7,7 @@ import { initials } from '../utils/format';
 const NAV_ITEMS = [
   { to: '/lessons', label: 'Study Materials', shortLabel: 'Materials', icon: BookOpen },
   { to: '/synonyms', label: 'Synonyms Practice', shortLabel: 'Synonyms', icon: Headphones },
-  { to: '/spelling', label: 'Listen & Spell', shortLabel: 'Spell', icon: Keyboard },
+  { to: '/spelling', label: 'Type Synonym', shortLabel: 'Type', icon: Keyboard },
   { to: '/progress', label: 'Tests & Progress', shortLabel: 'Progress', icon: LineChart },
 ];
 

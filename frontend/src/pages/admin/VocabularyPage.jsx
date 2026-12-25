@@ -28,6 +28,7 @@ import {
   Toast,
 } from '../../components/ui';
 import { getErrorMessage } from '../../services/apiClient';
+import { speakText } from '../../utils/tts';
 
 const EMPTY_FORM = {
   word: '',
@@ -35,6 +36,7 @@ const EMPTY_FORM = {
   meaning_ta: '',
   synonymsText: '',
   example_sentence: '',
+  example_sentence_ta: '',
   difficulty: 'easy',
   lesson_number: '',
   chapter_id: '',
@@ -51,12 +53,7 @@ const UNIT_OPTIONS = [
 ];
 
 function speakWord(word) {
-  if (!word || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(word);
-  utterance.lang = 'en-IN';
-  utterance.rate = 0.9;
-  window.speechSynthesis.speak(utterance);
+  speakText(word, { speed: 'normal' });
 }
 
 export default function VocabularyPage() {
@@ -98,6 +95,7 @@ export default function VocabularyPage() {
       meaning_ta: item.meaning_ta || '',
       synonymsText: (item.synonyms || []).join(', '),
       example_sentence: item.example_sentence || '',
+      example_sentence_ta: item.example_sentence_ta || '',
       difficulty: item.difficulty || 'easy',
       lesson_number: item.lesson_number ? String(item.lesson_number) : '',
       chapter_id: item.chapter_id || '',
@@ -120,6 +118,7 @@ export default function VocabularyPage() {
       meaning_ta: form.meaning_ta || null,
       synonyms,
       example_sentence: form.example_sentence || null,
+      example_sentence_ta: form.example_sentence_ta || null,
       difficulty: form.difficulty,
       lesson_number: form.lesson_number ? Number(form.lesson_number) : null,
       chapter_id: form.chapter_id || null,
@@ -295,6 +294,9 @@ export default function VocabularyPage() {
                         {item.meaning_ta && (
                           <p className="font-tamil mt-0.5 text-xs text-ink-soft">{item.meaning_ta}</p>
                         )}
+                        {item.example_sentence_ta && (
+                          <p className="font-tamil mt-1 text-[11px] text-brand-700">{item.example_sentence_ta}</p>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-xs text-ink-soft">
                         {(item.synonyms || []).length > 0 ? item.synonyms.join(', ') : '—'}
@@ -425,6 +427,14 @@ export default function VocabularyPage() {
               value={form.example_sentence}
               onChange={(e) => setForm({ ...form, example_sentence: e.target.value })}
               placeholder="We went on vacation."
+            />
+          </Field>
+          <Field label="Example sentence (Tamil)" htmlFor="vocab-example-ta">
+            <Input
+              id="vocab-example-ta"
+              value={form.example_sentence_ta}
+              onChange={(e) => setForm({ ...form, example_sentence_ta: e.target.value })}
+              placeholder="நாங்கள் விடுமுறைக்குச் சென்றோம்."
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">

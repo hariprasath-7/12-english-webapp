@@ -14,13 +14,16 @@ import {
 
 import { useCheckSpelling, usePracticeLessons, usePracticeSummary } from '../../features/practice/hooks';
 import { practiceService } from '../../services/practiceService';
-import { Alert, Badge, Button, Card, EmptyState, Input, PageLoader } from '../../components/ui';
+import { Alert, Badge, Button, Card, EmptyState, Input, PageLoader, ProgressBar } from '../../components/ui';
+import VoiceControls from '../../components/VoiceControls';
 import { getErrorMessage } from '../../services/apiClient';
-import { VOICE_SPEEDS, getSavedVoiceSpeed, setSavedVoiceSpeed, speakText, stopSpeaking } from '../../utils/tts';
+import { getSavedVoiceName, getSavedVoiceSpeed, setSavedVoiceSpeed, speakText, stopSpeaking } from '../../utils/tts';
 import { cn } from '../../utils/cn';
 
+const SET_SIZE = 5;
+
 function parseUnitParam(raw) {
-  if (!raw) return null; // show unit cards
+  if (!raw) return null;
   if (raw === 'all') return { lessonNumber: null, onlyWrong: false, title: 'All Units (1–6)' };
   if (raw === 'wrong') return { lessonNumber: null, onlyWrong: true, title: 'Wrong Words' };
   const num = Number(raw);
@@ -33,6 +36,7 @@ function parseUnitParam(raw) {
 export default function SpellingPracticePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [speed, setSpeed] = useState(() => getSavedVoiceSpeed());
+  const [voiceName, setVoiceName] = useState(() => getSavedVoiceName());
   const [session, setSession] = useState(() => parseUnitParam(searchParams.get('unit')));
 
   const lessonsQuery = usePracticeLessons();
@@ -58,7 +62,7 @@ export default function SpellingPracticePage() {
     setSearchParams({}, { replace: true });
   };
 
-  if (lessonsQuery.isLoading || summaryQuery.isLoading) return <PageLoader label="Loading Listen & Spell…" />;
+  if (lessonsQuery.isLoading || summaryQuery.isLoading) return <PageLoader label="Loading Type the Synonym…" />;
 
   const lessons = lessonsQuery.data || [];
   const totalWords = summaryQuery.data?.published_words_count ?? 0;
@@ -75,48 +79,35 @@ export default function SpellingPracticePage() {
           )}
           <div>
             <h1 className="text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
-              {session ? `Listen & Spell · ${session.title}` : 'Listen & Spell (PDF Units 1–6)'}
+              {session ? `Type the Synonym · ${session.title}` : 'Type the Synonym (PDF Units 1–6)'}
             </h1>
             <p className="font-tamil mt-0.5 text-xs text-ink-soft">
               {session
-                ? 'சொல்லைக் கேட்டு சரியான எழுத்துக்கூட்டலை (Capital/small letter) தட்டச்சு செய்யுங்கள்.'
-                : 'Unit தேர்வு செய்து சொல்லைக் கேட்டு சரியாக தட்டச்சு செய்யுங்கள்.'}
+                ? 'சொல்லைப் பார்த்து அதன் சரியான இணைச்சொல்லை (Synonym) தட்டச்சு செய்யுங்கள். 5 சொற்களும் சரியாகும் வரை மீண்டும் வரும்.'
+                : 'Unit தேர்வு செய்து ஒரு செட்டில் 5 சொற்களுக்கு இணைச்சொல் தட்டச்சு செய்யுங்கள்.'}
             </p>
           </div>
         </div>
-        <div
-          className="inline-flex items-center gap-1 rounded-xl border border-line bg-white p-1"
-          role="group"
-          aria-label="Voice speed"
-        >
-          {VOICE_SPEEDS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => handleSpeedChange(opt.id)}
-              className={cn(
-                'rounded-lg px-2.5 py-1 text-xs font-bold transition',
-                speed === opt.id ? 'bg-brand-600 text-white' : 'text-ink-soft hover:bg-paper-deep',
-              )}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+        <VoiceControls
+          speed={speed}
+          onSpeedChange={handleSpeedChange}
+          voiceName={voiceName}
+          onVoiceChange={setVoiceName}
+        />
       </div>
 
       {totalWords === 0 ? (
         <EmptyState
           icon={Headphones}
           title="No vocabulary words yet"
-          description="Your teacher needs to publish PDF vocabulary words before Listen & Spell can start."
+          description="Your teacher needs to publish PDF vocabulary words before Type the Synonym can start."
         />
       ) : !session ? (
         <div className="space-y-4">
           <Card className="border-brand-100 bg-brand-50/40 p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <Badge tone="brand">Case-sensitive spelling · PDF words only</Badge>
+                <Badge tone="brand">Sets of 5 · Any valid synonym accepted</Badge>
                 <p className="mt-1.5 text-lg font-extrabold text-ink">{totalWords} published words ready</p>
                 <p className="text-xs text-ink-soft">
                   Accuracy:{' '}
@@ -128,7 +119,7 @@ export default function SpellingPracticePage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={() => openSession({ lessonNumber: null, onlyWrong: false, title: 'All Units (1–6)' })}>
-                  <Keyboard size={16} aria-hidden="true" /> Spell All Units
+                  <Keyboard size={16} aria-hidden="true" /> Practice All Units
                 </Button>
                 <Button
                   variant="secondary"
@@ -163,14 +154,14 @@ export default function SpellingPracticePage() {
                     })
                   }
                 >
-                  <Keyboard size={15} aria-hidden="true" /> Start Spelling
+                  <Keyboard size={15} aria-hidden="true" /> Start Set of 5
                 </Button>
               </Card>
             ))}
           </div>
         </div>
       ) : (
-        <SpellingRunner
+        <TypeSynonymRunner
           key={`${session.lessonNumber ?? 'all'}-${session.onlyWrong}`}
           lessonNumber={session.lessonNumber}
           onlyWrong={session.onlyWrong}
@@ -182,11 +173,21 @@ export default function SpellingPracticePage() {
   );
 }
 
-function SpellingRunner({ lessonNumber, onlyWrong, speed, onBack }) {
-  const [current, setCurrent] = useState(null);
+function TypeSynonymRunner({ lessonNumber, onlyWrong, speed, onBack }) {
+  const [setNumber, setSetNumber] = useState(1);
+  const [seenIds, setSeenIds] = useState([]);
+  const [setWords, setSetWords] = useState([]);
+  const [roundWords, setRoundWords] = useState([]);
+  const [roundNumber, setRoundNumber] = useState(1);
+  const [idx, setIdx] = useState(0);
+  const [retryQueue, setRetryQueue] = useState([]);
+  const [masteredIds, setMasteredIds] = useState(() => new Set());
+  const [setComplete, setSetComplete] = useState(false);
+
   const [answer, setAnswer] = useState('');
   const [attemptsOnWord, setAttemptsOnWord] = useState(0);
-  const [showFirstLetter, setShowFirstLetter] = useState(false);
+  const [wordNeedsRepeat, setWordNeedsRepeat] = useState(false);
+  const [showHint, setShowHint] = useState(false);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -196,24 +197,42 @@ function SpellingRunner({ lessonNumber, onlyWrong, speed, onBack }) {
     speedRef.current = speed;
   }, [speed]);
 
-  const loadNext = useCallback(
-    async (excludeId) => {
+  const loadNewSet = useCallback(
+    async (excludeIds, nextSetNum) => {
       setLoading(true);
       setError('');
+      setSetComplete(false);
       setAnswer('');
       setAttemptsOnWord(0);
-      setShowFirstLetter(false);
+      setWordNeedsRepeat(false);
+      setShowHint(false);
       setResult(null);
+      setRetryQueue([]);
+      setMasteredIds(new Set());
+      setRoundNumber(1);
+      setIdx(0);
       try {
-        const data = await practiceService.getSpellingNext({
+        const data = await practiceService.getSpellingSet({
           lessonNumber: onlyWrong ? undefined : (lessonNumber ?? undefined),
           onlyWrong,
-          excludeId,
+          count: SET_SIZE,
+          excludeIds,
         });
-        setCurrent(data);
-        speakText(data.speech_text, { speed: speedRef.current });
+        const list = Array.isArray(data) ? data : [];
+        if (list.length === 0) {
+          setError('No words found for this selection.');
+          setSetWords([]);
+          setRoundWords([]);
+          return;
+        }
+        setSetWords(list);
+        setRoundWords(list);
+        setSetNumber(nextSetNum);
+        setSeenIds((prev) => [...new Set([...prev, ...list.map((w) => w.word_id)])]);
+        speakText(list[0].question_word || list[0].speech_text, { speed: speedRef.current });
       } catch (err) {
-        setCurrent(null);
+        setSetWords([]);
+        setRoundWords([]);
         setError(getErrorMessage(err));
       } finally {
         setLoading(false);
@@ -226,22 +245,23 @@ function SpellingRunner({ lessonNumber, onlyWrong, speed, onBack }) {
     let cancelled = false;
     (async () => {
       try {
-        const data = await practiceService.getSpellingNext({
+        const data = await practiceService.getSpellingSet({
           lessonNumber: onlyWrong ? undefined : (lessonNumber ?? undefined),
           onlyWrong,
+          count: SET_SIZE,
         });
         if (cancelled) return;
-        setError('');
-        setAnswer('');
-        setAttemptsOnWord(0);
-        setShowFirstLetter(false);
-        setResult(null);
-        setCurrent(data);
-        speakText(data.speech_text, { speed: speedRef.current });
+        const list = Array.isArray(data) ? data : [];
+        if (list.length === 0) {
+          setError('No words found for this selection.');
+          return;
+        }
+        setSetWords(list);
+        setRoundWords(list);
+        setSeenIds(list.map((w) => w.word_id));
+        speakText(list[0].question_word || list[0].speech_text, { speed: speedRef.current });
       } catch (err) {
-        if (cancelled) return;
-        setCurrent(null);
-        setError(getErrorMessage(err));
+        if (!cancelled) setError(getErrorMessage(err));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -251,9 +271,12 @@ function SpellingRunner({ lessonNumber, onlyWrong, speed, onBack }) {
     };
   }, [lessonNumber, onlyWrong]);
 
+  const current = roundWords[idx] || null;
+  const wordDone = Boolean(result?.is_correct || result?.expected_word);
+
   const handleCheck = async (e) => {
     e.preventDefault();
-    if (!current) return;
+    if (!current || wordDone) return;
     setError('');
     try {
       const res = await checkMutation.mutateAsync({
@@ -263,6 +286,15 @@ function SpellingRunner({ lessonNumber, onlyWrong, speed, onBack }) {
       });
       setResult(res);
       setAttemptsOnWord((n) => n + 1);
+      if (!res.is_correct) {
+        setWordNeedsRepeat(true);
+      } else if (!wordNeedsRepeat) {
+        setMasteredIds((prev) => {
+          const next = new Set(prev);
+          next.add(current.word_id);
+          return next;
+        });
+      }
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -278,40 +310,121 @@ function SpellingRunner({ lessonNumber, onlyWrong, speed, onBack }) {
         reveal: true,
       });
       setResult(res);
+      setWordNeedsRepeat(true);
     } catch (err) {
       setError(getErrorMessage(err));
     }
   };
 
-  if (loading) return <PageLoader label="Getting a word ready…" />;
-  if (error && !current) {
+  const handleNext = () => {
+    if (!current) return;
+    const nextRetry = wordNeedsRepeat
+      ? retryQueue.some((w) => w.word_id === current.word_id)
+        ? retryQueue
+        : [...retryQueue, current]
+      : retryQueue;
+
+    setAnswer('');
+    setAttemptsOnWord(0);
+    setWordNeedsRepeat(false);
+    setShowHint(false);
+    setResult(null);
+    setError('');
+
+    if (idx < roundWords.length - 1) {
+      const nextIdx = idx + 1;
+      setIdx(nextIdx);
+      setRetryQueue(nextRetry);
+      speakText(roundWords[nextIdx].question_word || roundWords[nextIdx].speech_text, { speed: speedRef.current });
+      return;
+    }
+
+    if (nextRetry.length > 0) {
+      setRoundWords(nextRetry);
+      setRetryQueue([]);
+      setIdx(0);
+      setRoundNumber((r) => r + 1);
+      speakText(nextRetry[0].question_word || nextRetry[0].speech_text, { speed: speedRef.current });
+      return;
+    }
+
+    setRetryQueue([]);
+    setSetComplete(true);
+  };
+
+  if (loading) return <PageLoader label="Preparing a set of 5 words…" />;
+  if (error && setWords.length === 0) {
     return (
       <EmptyState
         icon={CheckCircle2}
-        title={onlyWrong ? 'No wrong words to retry!' : 'Could not load word'}
+        title={onlyWrong ? 'No wrong words to retry!' : 'Could not load words'}
         description={error}
         action={<Button onClick={onBack}>Back to Units</Button>}
       />
     );
   }
+
+  if (setComplete) {
+    return (
+      <Card className="mx-auto max-w-xl p-8 text-center">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-mint-50 text-mint-700">
+          <CheckCircle2 size={30} aria-hidden="true" />
+        </div>
+        <Badge tone="mint" className="mt-3">
+          Set {setNumber} Complete
+        </Badge>
+        <h2 className="mt-3 text-2xl font-extrabold text-ink">All {setWords.length} synonyms mastered!</h2>
+        <p className="font-tamil mt-1 text-sm text-ink-soft">
+          அருமை! இந்த செட்டில் உள்ள எல்லா சொற்களையும் சரியாக தட்டச்சு செய்தீர்கள்.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Button size="lg" onClick={() => loadNewSet(seenIds, setNumber + 1)}>
+            Next 5 words
+          </Button>
+          <Button size="lg" variant="secondary" onClick={onBack}>
+            Back to Units
+          </Button>
+        </div>
+      </Card>
+    );
+  }
+
   if (!current) return null;
 
-  const revealed = Boolean(result?.expected_word);
+  const isLastInRound = idx === roundWords.length - 1;
+  const willRepeatCount = wordNeedsRepeat
+    ? retryQueue.some((w) => w.word_id === current.word_id)
+      ? retryQueue.length
+      : retryQueue.length + 1
+    : retryQueue.length;
+  const questionText = current.question_word || current.speech_text;
+  const progressPct = setWords.length ? Math.round((masteredIds.size / setWords.length) * 100) : 0;
 
   return (
     <Card className="mx-auto max-w-xl p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2">
+          <Badge tone="neutral">
+            Set {setNumber} · {masteredIds.size}/{setWords.length} mastered
+          </Badge>
+          {roundNumber > 1 && <Badge tone="sun">Repeat round {roundNumber}</Badge>}
           {current.lesson_number && (
             <Badge tone="brand">
               Unit {current.lesson_number}
               {current.lesson_title ? ` · ${current.lesson_title}` : ''}
             </Badge>
           )}
-          <Badge tone="brand">Case-sensitive</Badge>
-          {current.letter_count > 0 && <Badge tone="sun">{current.letter_count} letters</Badge>}
         </div>
-        <Badge tone="neutral">{current.difficulty}</Badge>
+        <span className="text-xs font-bold text-ink-muted">
+          Word {idx + 1} / {roundWords.length}
+        </span>
+      </div>
+
+      <ProgressBar value={progressPct} tone="mint" className="mt-3" label="Set mastery progress" />
+
+      <div className="mt-4">
+        <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">Type a synonym for:</p>
+        <h2 className="mt-1 text-3xl font-extrabold tracking-tight text-brand-800 sm:text-4xl">{questionText}</h2>
       </div>
 
       {current.hint_meaning_ta && (
@@ -320,59 +433,49 @@ function SpellingRunner({ lessonNumber, onlyWrong, speed, onBack }) {
         </p>
       )}
 
-      {current.masked_sentence && (
-        <p className="mt-2 text-xs text-ink-soft">
-          <strong>Sentence:</strong> {current.masked_sentence}
-        </p>
-      )}
-
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button size="md" onClick={() => speakText(current.speech_text, { speed })}>
-          <Volume2 size={18} aria-hidden="true" /> Play word
+        <Button size="md" onClick={() => speakText(questionText, { speed })}>
+          <Volume2 size={18} aria-hidden="true" /> Listen
         </Button>
-        <Button size="md" variant="secondary" onClick={() => speakText(current.speech_text, { slow: true })}>
+        <Button size="md" variant="secondary" onClick={() => speakText(questionText, { slow: true })}>
           <Headphones size={16} aria-hidden="true" /> Very Slow
         </Button>
-        {current.speech_sentence && (
-          <Button size="md" variant="secondary" onClick={() => speakText(current.speech_sentence, { speed })}>
-            Hear sentence
-          </Button>
-        )}
-        {current.first_letter && !revealed && (
-          <Button size="md" variant="secondary" onClick={() => setShowFirstLetter(true)}>
-            <Lightbulb size={16} aria-hidden="true" /> First letter
+        {current.first_letter && !wordDone && (
+          <Button size="md" variant="secondary" onClick={() => setShowHint(true)}>
+            <Lightbulb size={16} aria-hidden="true" /> Hint
           </Button>
         )}
       </div>
 
-      {showFirstLetter && current.first_letter && !revealed && (
+      {showHint && current.first_letter && !wordDone && (
         <p className="mt-2.5 text-sm font-bold text-amber-800">
           Hint: Starts with <code className="rounded bg-amber-100 px-1.5 py-0.5">{current.first_letter}</code>
+          {current.letter_count > 0 ? ` · ${current.letter_count} letters` : ''}
         </p>
       )}
 
       <form onSubmit={handleCheck} className="mt-4 space-y-3">
-        <label htmlFor="spelling-input" className="block text-sm font-bold text-ink">
-          Type the spelling:
+        <label htmlFor="synonym-input" className="block text-sm font-bold text-ink">
+          Type a synonym:
         </label>
         <Input
-          id="spelling-input"
+          id="synonym-input"
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
-          placeholder="Type exact spelling here…"
+          placeholder="Type synonym here (any case)…"
           autoCapitalize="none"
           autoCorrect="off"
           autoComplete="off"
           spellCheck={false}
-          disabled={revealed}
+          disabled={wordDone}
           className="py-3 text-lg font-bold tracking-wide"
         />
         {error && <Alert tone="error">{error}</Alert>}
 
-        {!revealed && (
+        {!wordDone && (
           <div className="flex flex-wrap gap-2">
             <Button type="submit" size="lg" loading={checkMutation.isPending}>
-              Check spelling
+              Check synonym
             </Button>
             {attemptsOnWord >= 1 && (
               <Button type="button" size="lg" variant="secondary" onClick={handleReveal}>
@@ -387,11 +490,7 @@ function SpellingRunner({ lessonNumber, onlyWrong, speed, onBack }) {
         <div
           className={cn(
             'mt-4 rounded-2xl border p-4',
-            result.is_correct
-              ? 'border-mint-200 bg-mint-50'
-              : result.case_mismatch_only
-                ? 'border-amber-200 bg-amber-50'
-                : 'border-rose-200 bg-rose-50',
+            result.is_correct ? 'border-mint-200 bg-mint-50' : 'border-rose-200 bg-rose-50',
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -399,24 +498,35 @@ function SpellingRunner({ lessonNumber, onlyWrong, speed, onBack }) {
               {result.is_correct ? (
                 <CheckCircle2 size={20} className="text-mint-700" aria-hidden="true" />
               ) : (
-                <XCircle
-                  size={20}
-                  className={result.case_mismatch_only ? 'text-amber-700' : 'text-rose-700'}
-                  aria-hidden="true"
-                />
+                <XCircle size={20} className="text-rose-700" aria-hidden="true" />
               )}
               <span>{result.message}</span>
             </div>
-            {revealed && (
-              <Button size="sm" onClick={() => loadNext(current.word_id)}>
-                Next word
+            {wordDone && (
+              <Button size="sm" onClick={handleNext}>
+                {isLastInRound
+                  ? willRepeatCount > 0
+                    ? `Repeat ${willRepeatCount} word(s)`
+                    : 'Finish set'
+                  : 'Next word'}
               </Button>
             )}
           </div>
 
-          {revealed && (
+          {wordNeedsRepeat && wordDone && (
+            <p className="mt-1.5 text-xs font-bold text-amber-800">
+              This word will repeat in this set until you type it right on your own.
+            </p>
+          )}
+
+          {wordDone && (
             <div className="mt-2.5 space-y-1 text-sm text-ink">
-              <p className="text-lg font-extrabold text-brand-800">{result.expected_word}</p>
+              {result.synonyms?.length > 0 && (
+                <p>
+                  <strong>Synonyms:</strong>{' '}
+                  <span className="font-extrabold text-mint-800">{result.synonyms.join(', ')}</span>
+                </p>
+              )}
               {result.meaning_en && (
                 <p>
                   <strong>Meaning:</strong> {result.meaning_en}
@@ -427,10 +537,15 @@ function SpellingRunner({ lessonNumber, onlyWrong, speed, onBack }) {
                   <strong>தமிழ்:</strong> {result.meaning_ta}
                 </p>
               )}
-              {result.synonyms?.length > 0 && (
-                <p>
-                  <strong>Synonyms:</strong> {result.synonyms.join(', ')}
-                </p>
+              {result.example_sentence && (
+                <div className="pt-1 text-xs text-ink-soft">
+                  <p>
+                    <strong>Example:</strong> {result.example_sentence}
+                  </p>
+                  {result.example_sentence_ta && (
+                    <p className="font-tamil mt-0.5 font-medium text-brand-800">{result.example_sentence_ta}</p>
+                  )}
+                </div>
               )}
             </div>
           )}

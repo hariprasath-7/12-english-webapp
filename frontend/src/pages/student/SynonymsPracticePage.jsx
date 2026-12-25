@@ -24,32 +24,19 @@ import {
 } from '../../features/practice/hooks';
 import { practiceService } from '../../services/practiceService';
 import { Alert, Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../components/ui';
+import VoiceControls from '../../components/VoiceControls';
 import { getErrorMessage } from '../../services/apiClient';
-import { VOICE_SPEEDS, getSavedVoiceSpeed, setSavedVoiceSpeed, speakText, stopSpeaking } from '../../utils/tts';
+import { getSavedVoiceName, getSavedVoiceSpeed, setSavedVoiceSpeed, speakText, stopSpeaking } from '../../utils/tts';
 import { cn } from '../../utils/cn';
 
-function SpeedControl({ speed, onChange }) {
-  return (
-    <div
-      className="inline-flex items-center gap-1 rounded-xl border border-line bg-white p-1"
-      role="group"
-      aria-label="Voice speed"
-    >
-      {VOICE_SPEEDS.map((opt) => (
-        <button
-          key={opt.id}
-          type="button"
-          onClick={() => onChange(opt.id)}
-          className={cn(
-            'rounded-lg px-2.5 py-1 text-xs font-bold transition',
-            speed === opt.id ? 'bg-brand-600 text-white' : 'text-ink-soft hover:bg-paper-deep',
-          )}
-        >
-          {opt.label}
-        </button>
-      ))}
-    </div>
-  );
+const TEST_SET_SIZE = 5;
+
+function chunkArray(items, size) {
+  const out = [];
+  for (let i = 0; i < items.length; i += size) {
+    out.push(items.slice(i, i + size));
+  }
+  return out;
 }
 
 function unitBadgeText(lessonNumber, lessonTitle) {
@@ -59,7 +46,8 @@ function unitBadgeText(lessonNumber, lessonTitle) {
 
 export default function SynonymsPracticePage() {
   const [speed, setSpeed] = useState(() => getSavedVoiceSpeed());
-  // view: { type: 'home' } | { type: 'study', lessonNumber, title, onlyWeak } | { type: 'test', lessonNumber, title, wordIds }
+  const [voiceName, setVoiceName] = useState(() => getSavedVoiceName());
+  // view: { type: 'home' } | { type: 'study', ... } | { type: 'match', ... } | { type: 'test', ... }
   const [view, setView] = useState({ type: 'home' });
   const lessonsQuery = usePracticeLessons();
 
@@ -107,16 +95,21 @@ export default function SynonymsPracticePage() {
             </h1>
             <p className="font-tamil mt-0.5 text-xs text-ink-soft">
               {view.type === 'home'
-                ? 'ஒவ்வொரு Unit-க்கும் Study, Match, Test அல்லது Spell தேர்வு செய்யுங்கள்.'
+                ? 'ஒவ்வொரு Unit-க்கும் Study, Match, Test அல்லது Type தேர்வு செய்யுங்கள்.'
                 : view.type === 'study'
                   ? 'அட்டையைத் தட்டி அர்த்தம் பார்த்து, "Got It" அல்லது "Need Practice" அழுத்துங்கள்.'
                   : view.type === 'match'
                     ? 'இடது சொல்லை அழுத்தி, வலதில் உள்ள சரியான இணைச்சொல்லைப் பொருத்துங்கள்.'
-                    : 'எல்லா கேள்விகளுக்கும் பதிலளித்து Submit செய்யுங்கள்.'}
+                    : 'ஒரு செட்டில் 5 கேள்விகள் — அனைத்தும் சரியாகும் வரை மீண்டும் பயிற்சி செய்யுங்கள்.'}
             </p>
           </div>
         </div>
-        <SpeedControl speed={speed} onChange={handleSpeedChange} />
+        <VoiceControls
+          speed={speed}
+          onSpeedChange={handleSpeedChange}
+          voiceName={voiceName}
+          onVoiceChange={setVoiceName}
+        />
       </div>
 
       {totalWords === 0 ? (
@@ -159,7 +152,7 @@ export default function SynonymsPracticePage() {
                 </Button>
                 <Link to="/spelling?unit=all">
                   <Button variant="secondary">
-                    <Keyboard size={16} aria-hidden="true" /> Spell All
+                    <Keyboard size={16} aria-hidden="true" /> Type All
                   </Button>
                 </Link>
                 {totalWeak > 0 && (
@@ -247,7 +240,7 @@ export default function SynonymsPracticePage() {
                     </Button>
                     <Link to={`/spelling?unit=${unit.lesson_number}`} className="block">
                       <Button size="sm" variant="secondary" className="w-full">
-                        <Keyboard size={15} aria-hidden="true" /> Spell
+                        <Keyboard size={15} aria-hidden="true" /> Type
                       </Button>
                     </Link>
                   </div>
@@ -484,9 +477,14 @@ function StudyFlashcards({ lessonNumber, onlyWeak, speed, onStartTest, onBack })
             )}
             {card.example_sentence && (
               <div className="flex items-start justify-between gap-2 pt-1 text-sm text-ink-soft">
-                <p>
-                  <strong>Example:</strong> {card.example_sentence}
-                </p>
+                <div>
+                  <p>
+                    <strong>Example:</strong> {card.example_sentence}
+                  </p>
+                  {card.example_sentence_ta && (
+                    <p className="font-tamil mt-0.5 text-xs font-medium text-brand-800">{card.example_sentence_ta}</p>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={(e) => {
@@ -552,10 +550,14 @@ function StudyFlashcards({ lessonNumber, onlyWeak, speed, onStartTest, onBack })
 }
 
 function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
-  const [selectedCount, setSelectedCount] = useState(10);
-  const [testData, setTestData] = useState(null);
+  const [selectedCount, setSelectedCount] = useState(5);
+  const [testTitle, setTestTitle] = useState('');
+  const [allSets, setAllSets] = useState([]);
+  const [batchIdx, setBatchIdx] = useState(0);
+  const [activeQuestions, setActiveQuestions] = useState([]);
+  const [isRepeatRound, setIsRepeatRound] = useState(false);
   const [idx, setIdx] = useState(0);
-  const [answers, setAnswers] = useState({}); // word_id -> selected option
+  const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -572,14 +574,19 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
       setResult(null);
       setAnswers({});
       setIdx(0);
+      setIsRepeatRound(false);
       try {
         const data = await practiceService.buildSynonymTest({
           lessonNumber: wordIds ? undefined : (lessonNumber ?? undefined),
           count: count ?? selectedCount,
           wordIds: wordIds ?? undefined,
         });
-        setTestData(data);
-        if (data.questions[0]) speakText(data.questions[0].speech_text, { speed: speedRef.current });
+        const sets = chunkArray(data.questions || [], TEST_SET_SIZE);
+        setTestTitle(data.title || '');
+        setAllSets(sets);
+        setBatchIdx(0);
+        setActiveQuestions(sets[0] || []);
+        if (sets[0]?.[0]) speakText(sets[0][0].speech_text, { speed: speedRef.current });
       } catch (err) {
         setError(getErrorMessage(err));
       } finally {
@@ -597,7 +604,11 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
         try {
           const data = await practiceService.buildSynonymTest({ count: 0, wordIds: initialWordIds });
           if (cancelled) return;
-          setTestData(data);
+          const sets = chunkArray(data.questions || [], TEST_SET_SIZE);
+          setTestTitle(data.title || '');
+          setAllSets(sets);
+          setBatchIdx(0);
+          setActiveQuestions(sets[0] || []);
         } catch (err) {
           if (!cancelled) setError(getErrorMessage(err));
         } finally {
@@ -612,10 +623,10 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
   }, [initialWordIds]);
 
   const handleSubmit = async () => {
-    if (!testData) return;
+    if (activeQuestions.length === 0) return;
     setError('');
     try {
-      const payload = testData.questions.map((q) => ({
+      const payload = activeQuestions.map((q) => ({
         word_id: q.word_id,
         mode: q.mode,
         selected_answer: answers[q.word_id] || '',
@@ -627,33 +638,64 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
     }
   };
 
+  const handleRepeatWrong = () => {
+    if (!result) return;
+    const wrongSet = new Set(result.wrong_word_ids);
+    const wrongQs = activeQuestions.filter((q) => wrongSet.has(q.word_id));
+    setResult(null);
+    setAnswers({});
+    setIdx(0);
+    setIsRepeatRound(true);
+    setActiveQuestions(wrongQs);
+    if (wrongQs[0]) speakText(wrongQs[0].speech_text, { speed: speedRef.current });
+  };
+
+  const handleNextSet = () => {
+    const nextIdx = batchIdx + 1;
+    const nextQs = allSets[nextIdx] || [];
+    setBatchIdx(nextIdx);
+    setResult(null);
+    setAnswers({});
+    setIdx(0);
+    setIsRepeatRound(false);
+    setActiveQuestions(nextQs);
+    if (nextQs[0]) speakText(nextQs[0].speech_text, { speed: speedRef.current });
+  };
+
   if (loading) return <PageLoader label="Preparing your test…" />;
 
-  // Result screen
+  // Result screen for current set of 5
   if (result) {
+    const allCorrect = result.wrong_word_ids.length === 0;
+    const hasMoreSets = batchIdx < allSets.length - 1;
     return (
       <div className="mx-auto max-w-3xl space-y-4">
         <Card className="p-6 text-center">
-          <Badge tone={result.percentage >= 70 ? 'mint' : 'sun'}>Test Result</Badge>
+          <Badge tone={allCorrect ? 'mint' : 'sun'}>
+            {allSets.length > 1 ? `Set ${batchIdx + 1} of ${allSets.length} Result` : 'Test Result'}
+          </Badge>
           <h2 className="mt-3 text-3xl font-extrabold text-ink">
             {result.score} / {result.total} ({Math.round(result.percentage)}%)
           </h2>
           <p className="font-tamil mt-1 text-sm text-ink-soft">
-            {result.percentage >= 80
-              ? 'மிகச் சிறப்பு! நன்றாக செய்தீர்கள்.'
-              : result.percentage >= 50
-                ? 'நல்ல முயற்சி! தவறான சொற்களை மீண்டும் பயிற்சி செய்யுங்கள்.'
-                : 'பரவாயில்லை! Study Mode பார்த்து மீண்டும் முயற்சி செய்யுங்கள்.'}
+            {allCorrect
+              ? hasMoreSets
+                ? 'அருமை! இந்த 5 கேள்விகளும் சரி. அடுத்த செட் திறக்கப்பட்டது!'
+                : 'மிகச் சிறப்பு! எல்லா கேள்விகளுக்கும் சரியான பதில் அளித்தீர்கள்.'
+              : 'தவறான சொற்களை அனைத்தையும் சரியாகச் சொல்லும் வரை அடுத்த செட்டிற்கு செல்ல முடியாது.'}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
-            {result.wrong_word_ids.length > 0 && (
-              <Button onClick={() => startTest({ count: 0, wordIds: result.wrong_word_ids })}>
-                <RotateCcw size={16} aria-hidden="true" /> Retry wrong words ({result.wrong_word_ids.length})
+            {!allCorrect ? (
+              <Button onClick={handleRepeatWrong}>
+                <RotateCcw size={16} aria-hidden="true" /> Repeat wrong words ({result.wrong_word_ids.length})
               </Button>
+            ) : hasMoreSets ? (
+              <Button onClick={handleNextSet} className="bg-mint-600 hover:bg-mint-700">
+                Next 5 questions <ChevronRight size={16} aria-hidden="true" />
+              </Button>
+            ) : (
+              <Button onClick={() => startTest({ count: selectedCount })}>New Test</Button>
             )}
-            <Button variant="secondary" onClick={() => startTest({ count: selectedCount })}>
-              New Test
-            </Button>
             <Button variant="secondary" onClick={onBack}>
               Back to Units
             </Button>
@@ -705,6 +747,16 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
                   </p>
                 )}
               </div>
+              {r.example_sentence && (
+                <div className="mt-1.5 text-xs text-ink-soft">
+                  <p>
+                    <strong>Example:</strong> {r.example_sentence}
+                  </p>
+                  {r.example_sentence_ta && (
+                    <p className="font-tamil mt-0.5 font-medium text-brand-800">{r.example_sentence_ta}</p>
+                  )}
+                </div>
+              )}
             </Card>
           ))}
         </div>
@@ -713,7 +765,7 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
   }
 
   // Test setup screen
-  if (!testData) {
+  if (activeQuestions.length === 0) {
     return (
       <Card className="mx-auto max-w-xl p-6 text-center sm:p-8">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
@@ -721,7 +773,7 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
         </div>
         <h2 className="mt-3 text-xl font-extrabold text-ink">Choose how many questions</h2>
         <p className="mt-1 text-sm text-ink-soft">
-          Answers stay hidden until you submit. Mix of synonym and meaning MCQs from the PDF only.
+          Questions come in sets of 5. Repeat missed words until all 5 are right before moving on.
         </p>
         {error && (
           <Alert tone="error" className="mt-4 text-left">
@@ -756,21 +808,27 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
     );
   }
 
-  const q = testData.questions[idx];
-  const total = testData.questions.length;
-  const answeredCount = testData.questions.filter((item) => Boolean(answers[item.word_id])).length;
+  const q = activeQuestions[idx];
+  const total = activeQuestions.length;
+  const answeredCount = activeQuestions.filter((item) => Boolean(answers[item.word_id])).length;
   const unitLabel = unitBadgeText(q.lesson_number, q.lesson_title);
 
   return (
     <Card className="mx-auto max-w-3xl p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
+          {allSets.length > 1 && (
+            <Badge tone="neutral">
+              Set {batchIdx + 1} / {allSets.length}
+            </Badge>
+          )}
+          {isRepeatRound && <Badge tone="sun">Repeat wrong words</Badge>}
           <Badge tone="neutral">
             Question {idx + 1} / {total}
           </Badge>
           {unitLabel && <Badge tone="brand">{unitLabel}</Badge>}
         </div>
-        <span className="text-xs font-bold text-ink-muted">
+        <span className="text-xs font-bold text-ink-muted" title={testTitle}>
           {answeredCount}/{total} answered
         </span>
       </div>
@@ -844,7 +902,7 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
           onClick={() => {
             const nextIdx = Math.max(0, idx - 1);
             setIdx(nextIdx);
-            speakText(testData.questions[nextIdx].speech_text, { speed });
+            speakText(activeQuestions[nextIdx].speech_text, { speed });
           }}
         >
           <ChevronLeft size={16} aria-hidden="true" /> Previous
@@ -855,7 +913,7 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
             onClick={() => {
               const nextIdx = Math.min(total - 1, idx + 1);
               setIdx(nextIdx);
-              speakText(testData.questions[nextIdx].speech_text, { speed });
+              speakText(activeQuestions[nextIdx].speech_text, { speed });
             }}
           >
             Next <ChevronRight size={16} aria-hidden="true" />
@@ -872,28 +930,41 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, speed, onBack }) {
 
 function ListenAndMatch({ lessonNumber, speed }) {
   const [round, setRound] = useState(null);
+  const [seenIds, setSeenIds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeWordId, setActiveWordId] = useState(null);
-  const [matches, setMatches] = useState({});
-  const [result, setResult] = useState(null);
+  const [matchedWordIds, setMatchedWordIds] = useState(() => new Set());
+  const [matchedSynonyms, setMatchedSynonyms] = useState(() => new Set());
+  const [matchedResults, setMatchedResults] = useState([]);
+  const [feedback, setFeedback] = useState(null);
+  const [checkingPair, setCheckingPair] = useState(false);
   const checkMutation = useCheckMatch();
 
-  const loadRound = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    setActiveWordId(null);
-    setMatches({});
-    setResult(null);
-    try {
-      const data = await practiceService.getMatchRound({ lessonNumber: lessonNumber ?? undefined });
-      setRound(data);
-    } catch (err) {
-      setError(getErrorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [lessonNumber]);
+  const loadRound = useCallback(
+    async (excludeIds = []) => {
+      setLoading(true);
+      setError('');
+      setActiveWordId(null);
+      setMatchedWordIds(new Set());
+      setMatchedSynonyms(new Set());
+      setMatchedResults([]);
+      setFeedback(null);
+      try {
+        const data = await practiceService.getMatchRound({
+          lessonNumber: lessonNumber ?? undefined,
+          excludeIds,
+        });
+        setRound(data);
+        setSeenIds((prev) => [...new Set([...prev, ...(data.words || []).map((w) => w.id)])]);
+      } catch (err) {
+        setError(getErrorMessage(err));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [lessonNumber],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -903,9 +974,12 @@ function ListenAndMatch({ lessonNumber, speed }) {
         if (cancelled) return;
         setError('');
         setActiveWordId(null);
-        setMatches({});
-        setResult(null);
+        setMatchedWordIds(new Set());
+        setMatchedSynonyms(new Set());
+        setMatchedResults([]);
+        setFeedback(null);
         setRound(data);
+        setSeenIds((data.words || []).map((w) => w.id));
       } catch (err) {
         if (!cancelled) setError(getErrorMessage(err));
       } finally {
@@ -918,50 +992,63 @@ function ListenAndMatch({ lessonNumber, speed }) {
   }, [lessonNumber]);
 
   const handleSelectWord = (item) => {
+    if (checkingPair || matchedWordIds.has(item.id)) return;
     speakText(item.word, { speed });
-    if (result) return;
     setActiveWordId(item.id);
+    setFeedback(null);
   };
 
-  const handleSelectSynonym = (synonym) => {
-    if (result || !activeWordId) return;
+  const handleSelectSynonym = async (synonym) => {
+    if (checkingPair || !activeWordId || matchedSynonyms.has(synonym)) return;
     speakText(synonym, { speed });
-    setMatches((prev) => {
-      const updated = { ...prev };
-      Object.keys(updated).forEach((wId) => {
-        if (updated[wId] === synonym) delete updated[wId];
-      });
-      updated[activeWordId] = synonym;
-      return updated;
-    });
-    setActiveWordId(null);
-  };
-
-  const handleCheck = async () => {
-    if (!round) return;
+    setCheckingPair(true);
     setError('');
     try {
-      const pairs = round.words.map((w) => ({ word_id: w.id, synonym: matches[w.id] }));
-      const res = await checkMutation.mutateAsync(pairs);
-      setResult(res);
+      const res = await checkMutation.mutateAsync([{ word_id: activeWordId, synonym }]);
+      const pair = res.results?.[0];
+      if (pair?.is_correct) {
+        setMatchedWordIds((prev) => {
+          const next = new Set(prev);
+          next.add(activeWordId);
+          return next;
+        });
+        setMatchedSynonyms((prev) => {
+          const next = new Set(prev);
+          next.add(synonym);
+          return next;
+        });
+        setMatchedResults((prev) => [...prev, pair]);
+        setFeedback({ tone: 'success', text: `Matched! ${pair.word} = ${pair.correct_synonym}`, pair });
+      } else {
+        setFeedback({ tone: 'error', text: 'Nahhh! Try again' });
+      }
     } catch (err) {
       setError(getErrorMessage(err));
+    } finally {
+      setActiveWordId(null);
+      setCheckingPair(false);
     }
   };
 
-  if (loading) return <PageLoader label="Preparing 4 words to match…" />;
+  if (loading) return <PageLoader label="Preparing 5 words to match…" />;
   if (error && !round) return <Alert tone="error">{error}</Alert>;
   if (!round) return null;
 
-  const matchedCount = Object.keys(matches).length;
-  const usedSynonyms = new Set(Object.values(matches));
+  const totalPairs = round.words.length;
+  const matchedCount = matchedWordIds.size;
+  const allMatched = totalPairs > 0 && matchedCount === totalPairs;
 
   return (
     <Card className="mx-auto max-w-3xl p-5 sm:p-6">
-      <p className="text-sm font-extrabold text-ink">
-        1. Tap a word on the left → 2. Tap its synonym on the right
-        <span className="font-tamil ml-2 text-xs font-medium text-ink-soft">· இடது சொல்லை அழுத்தி வலதில் பொருத்துக</span>
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-extrabold text-ink">
+          1. Tap a word → 2. Tap its synonym
+          <span className="font-tamil ml-2 text-xs font-medium text-ink-soft">· இடது சொல்லை அழுத்தி வலதில் பொருத்துக</span>
+        </p>
+        <Badge tone={allMatched ? 'mint' : 'brand'}>
+          {matchedCount} / {totalPairs} matched
+        </Badge>
+      </div>
 
       {error && (
         <Alert tone="error" className="mt-3">
@@ -969,112 +1056,122 @@ function ListenAndMatch({ lessonNumber, speed }) {
         </Alert>
       )}
 
-      {!result ? (
-        <>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="space-y-2.5">
-              {round.words.map((item) => {
-                const selected = activeWordId === item.id;
-                const paired = matches[item.id];
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleSelectWord(item)}
-                    className={cn(
-                      'flex w-full items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-3 text-left text-base font-bold transition',
-                      selected
-                        ? 'border-brand-500 bg-brand-50 text-brand-900'
-                        : paired
-                          ? 'border-mint-300 bg-mint-50/60 text-ink'
-                          : 'border-line bg-white text-ink hover:border-brand-300',
-                    )}
-                  >
-                    <span className="flex items-center gap-2">
-                      <Volume2 size={17} className="shrink-0 text-brand-600" aria-hidden="true" />
-                      <span>{item.word}</span>
-                      {item.lesson_number && (
-                        <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">
-                          U{item.lesson_number}
-                        </span>
-                      )}
-                    </span>
-                    {paired && <span className="truncate text-xs font-semibold text-mint-800">→ {paired}</span>}
-                  </button>
-                );
-              })}
+      {feedback && !allMatched && (
+        <div
+          className={cn(
+            'mt-3 rounded-xl border px-4 py-2.5 text-sm font-extrabold',
+            feedback.tone === 'success'
+              ? 'border-mint-200 bg-mint-50 text-mint-800'
+              : 'border-rose-200 bg-rose-50 text-rose-700',
+          )}
+        >
+          {feedback.tone === 'success' ? (
+            <div>
+              <span>✓ {feedback.text}</span>
+              {feedback.pair?.meaning_ta && (
+                <span className="font-tamil ml-2 text-xs font-semibold text-mint-900">
+                  ({feedback.pair.meaning_ta})
+                </span>
+              )}
             </div>
-            <div className="space-y-2.5">
-              {round.synonyms.map((item) => {
-                const isUsed = usedSynonyms.has(item.synonym);
-                return (
-                  <div
-                    key={item.synonym}
-                    className={cn(
-                      'flex items-center gap-2 rounded-xl border-2 px-3 py-2.5 transition',
-                      activeWordId
-                        ? 'border-line bg-white hover:border-brand-400 hover:bg-brand-50'
-                        : 'border-line bg-paper',
-                      isUsed && 'border-mint-300 bg-mint-50/60',
-                    )}
-                  >
-                    <button
-                      type="button"
-                      disabled={!activeWordId}
-                      onClick={() => handleSelectSynonym(item.synonym)}
-                      className="flex-1 text-left text-base font-semibold text-ink disabled:text-ink-soft"
-                    >
-                      {item.synonym}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => speakText(item.synonym, { speed })}
-                      className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-paper-deep hover:text-brand-700"
-                      aria-label={`Hear synonym ${item.synonym}`}
-                    >
-                      <Volume2 size={15} />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          ) : (
+            <span>{feedback.text}</span>
+          )}
+        </div>
+      )}
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button size="lg" disabled={matchedCount < 4} loading={checkMutation.isPending} onClick={handleCheck}>
-              Check matches ({matchedCount}/4)
-            </Button>
-            <Button size="lg" variant="secondary" onClick={loadRound}>
-              <RotateCcw size={16} aria-hidden="true" /> New words
-            </Button>
-          </div>
-        </>
-      ) : (
-        <div className="mt-4 space-y-3">
-          <div className="flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5">
-            <span className="text-base font-extrabold text-brand-900">
-              Score: {result.score} / {result.total}
-            </span>
-            <Button size="sm" onClick={loadRound}>
-              Next 4 words
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="space-y-2.5">
+          {round.words.map((item) => {
+            const selected = activeWordId === item.id;
+            const isMatched = matchedWordIds.has(item.id);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={isMatched || checkingPair}
+                onClick={() => handleSelectWord(item)}
+                className={cn(
+                  'flex w-full items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-3 text-left text-base font-bold transition',
+                  isMatched
+                    ? 'cursor-not-allowed border-mint-200 bg-mint-50/60 text-mint-800/70 line-through'
+                    : selected
+                      ? 'border-brand-500 bg-brand-50 text-brand-900'
+                      : 'border-line bg-white text-ink hover:border-brand-300',
+                )}
+              >
+                <span className="flex items-center gap-2">
+                  <Volume2
+                    size={17}
+                    className={cn('shrink-0', isMatched ? 'text-mint-500' : 'text-brand-600')}
+                    aria-hidden="true"
+                  />
+                  <span>{item.word}</span>
+                  {item.lesson_number && (
+                    <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-700 no-underline">
+                      U{item.lesson_number}
+                    </span>
+                  )}
+                </span>
+                {isMatched && <CheckCircle2 size={17} className="shrink-0 text-mint-600" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="space-y-2.5">
+          {round.synonyms.map((item) => {
+            const isMatched = matchedSynonyms.has(item.synonym);
+            return (
+              <div
+                key={item.synonym}
+                className={cn(
+                  'flex items-center gap-2 rounded-xl border-2 px-3 py-2.5 transition',
+                  isMatched
+                    ? 'border-mint-200 bg-mint-50/60 text-mint-800/70'
+                    : activeWordId
+                      ? 'border-line bg-white hover:border-brand-400 hover:bg-brand-50'
+                      : 'border-line bg-paper',
+                )}
+              >
+                <button
+                  type="button"
+                  disabled={!activeWordId || isMatched || checkingPair}
+                  onClick={() => handleSelectSynonym(item.synonym)}
+                  className={cn(
+                    'flex-1 text-left text-base font-semibold disabled:cursor-not-allowed',
+                    isMatched ? 'text-mint-800/70 line-through' : 'text-ink disabled:text-ink-soft',
+                  )}
+                >
+                  {item.synonym}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => speakText(item.synonym, { speed })}
+                  className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-paper-deep hover:text-brand-700"
+                  aria-label={`Hear synonym ${item.synonym}`}
+                >
+                  <Volume2 size={15} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {allMatched ? (
+        <div className="mt-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-mint-200 bg-mint-50 px-4 py-3">
+            <span className="text-base font-extrabold text-mint-900">All {totalPairs} pairs matched! Great job!</span>
+            <Button size="sm" onClick={() => loadRound(seenIds)}>
+              Next 5 words
             </Button>
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2">
-            {result.results.map((r) => (
-              <div
-                key={r.word_id}
-                className={cn(
-                  'rounded-xl border p-3',
-                  r.is_correct ? 'border-mint-200 bg-mint-50' : 'border-rose-200 bg-rose-50',
-                )}
-              >
+            {matchedResults.map((r) => (
+              <div key={r.word_id} className="rounded-xl border border-mint-200 bg-mint-50/50 p-3">
                 <div className="flex items-center justify-between gap-2 text-sm font-extrabold text-ink">
-                  <span className="flex items-center gap-1.5">
-                    {r.is_correct ? (
-                      <CheckCircle2 size={16} className="text-mint-700" aria-hidden="true" />
-                    ) : (
-                      <XCircle size={16} className="text-rose-700" aria-hidden="true" />
-                    )}
+                  <span>
                     {r.word} → {r.correct_synonym}
                   </span>
                   <button
@@ -1086,15 +1183,24 @@ function ListenAndMatch({ lessonNumber, speed }) {
                     <Volume2 size={14} />
                   </button>
                 </div>
-                {r.lesson_number && (
-                  <p className="mt-0.5 text-[11px] font-bold text-brand-700">
-                    {unitBadgeText(r.lesson_number, r.lesson_title)}
-                  </p>
+                {r.meaning_ta && <p className="font-tamil mt-1 text-xs text-brand-800">{r.meaning_ta}</p>}
+                {r.example_sentence && (
+                  <div className="mt-1 text-xs text-ink-soft">
+                    <p>{r.example_sentence}</p>
+                    {r.example_sentence_ta && (
+                      <p className="font-tamil mt-0.5 text-brand-800">{r.example_sentence_ta}</p>
+                    )}
+                  </div>
                 )}
-                {r.meaning_ta && <p className="font-tamil mt-1 text-xs text-ink-soft">{r.meaning_ta}</p>}
               </div>
             ))}
           </div>
+        </div>
+      ) : (
+        <div className="mt-4">
+          <Button size="sm" variant="secondary" onClick={() => loadRound(seenIds)}>
+            <RotateCcw size={15} aria-hidden="true" /> New 5 words
+          </Button>
         </div>
       )}
     </Card>

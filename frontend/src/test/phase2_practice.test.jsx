@@ -26,8 +26,8 @@ const LESSONS = [
   },
 ];
 
-describe('Phase 2 Student Practice: Unit Study Mode, Test Mode & Listen & Spell', () => {
-  it('opens Unit cards, flips a Study Mode flashcard, and marks Got It', async () => {
+describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-the-Synonym', () => {
+  it('opens Unit cards, flips a Study Mode flashcard showing Tamil example, and marks Got It', async () => {
     const user = userEvent.setup();
     const { fetchMock } = renderApp({
       route: '/synonyms',
@@ -41,11 +41,12 @@ describe('Phase 2 Student Practice: Unit Study Mode, Test Mode & Listen & Spell'
           response: [
             {
               word_id: '11111111-1111-1111-1111-111111111111',
-              word: 'Shrug',
-              meaning_en: "Raise one's shoulders",
-              meaning_ta: 'தோளைக் குலுக்குதல்',
-              synonyms: ["raise one's shoulders"],
-              example_sentence: 'He gave a shrug.',
+              word: 'Chatter',
+              meaning_en: 'High-pitched quick talking sound',
+              meaning_ta: 'கிசுகிசு',
+              synonyms: ['babble', 'chirp'],
+              example_sentence: 'We heard the chatter of birds.',
+              example_sentence_ta: 'பறவைகளின் கீச்சொலியை நாங்கள் கேட்டோம்.',
               difficulty: 'easy',
               lesson_number: 1,
               lesson_title: 'Two Gentlemen of Verona',
@@ -64,21 +65,21 @@ describe('Phase 2 Student Practice: Unit Study Mode, Test Mode & Listen & Spell'
     expect(await screen.findByText('Two Gentlemen of Verona')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: /^study$/i }));
 
-    // Front of card hides meaning until tapped
-    expect(await screen.findByRole('heading', { name: 'Shrug' })).toBeInTheDocument();
-    expect(screen.queryByText('தோளைக் குலுக்குதல்')).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Chatter' })).toBeInTheDocument();
+    expect(screen.queryByText('பறவைகளின் கீச்சொலியை நாங்கள் கேட்டோம்.')).not.toBeInTheDocument();
 
-    // Flip card to see meaning
     await user.click(screen.getByRole('button', { name: /tap to flip flashcard/i }));
-    expect(await screen.findByText('தோளைக் குலுக்குதல்')).toBeInTheDocument();
+    expect(await screen.findByText('babble, chirp')).toBeInTheDocument();
+    expect(screen.getByText('பறவைகளின் கீச்சொலியை நாங்கள் கேட்டோம்.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /got it/i }));
     expect(await screen.findByText(/finished all 1 cards/i)).toBeInTheDocument();
     expect(callsTo(fetchMock, 'POST', '/api/v1/practice/flashcard')).toHaveLength(1);
   });
 
-  it('runs a Synonyms Test Mode session and shows score & unit review', async () => {
+  it('requires repeating wrong words before unlocking next set of 5 in Test Mode', async () => {
     const user = userEvent.setup();
+    let submitCount = 0;
     renderApp({
       route: '/synonyms',
       token: 'student-token',
@@ -107,28 +108,33 @@ describe('Phase 2 Student Practice: Unit Study Mode, Test Mode & Listen & Spell'
         {
           method: 'POST',
           path: '/api/v1/practice/synonyms/test/submit',
-          response: {
-            score: 1,
-            total: 1,
-            percentage: 100,
-            wrong_word_ids: [],
-            results: [
-              {
-                word_id: '11111111-1111-1111-1111-111111111111',
-                mode: 'choose',
-                word: 'Scarce',
-                lesson_number: 1,
-                lesson_title: 'Two Gentlemen of Verona',
-                selected_answer: 'rare',
-                correct_answer: 'rare',
-                is_correct: true,
-                meaning_en: 'Very hard to find',
-                meaning_ta: 'அரிதான',
-                synonyms: ['rare'],
-                example_sentence: 'Water was scarce.',
-                selected_option_note: null,
-              },
-            ],
+          response: () => {
+            submitCount += 1;
+            const correct = submitCount > 1;
+            return {
+              score: correct ? 1 : 0,
+              total: 1,
+              percentage: correct ? 100 : 0,
+              wrong_word_ids: correct ? [] : ['11111111-1111-1111-1111-111111111111'],
+              results: [
+                {
+                  word_id: '11111111-1111-1111-1111-111111111111',
+                  mode: 'choose',
+                  word: 'Scarce',
+                  lesson_number: 1,
+                  lesson_title: 'Two Gentlemen of Verona',
+                  selected_answer: correct ? 'rare' : 'active',
+                  correct_answer: 'rare',
+                  is_correct: correct,
+                  meaning_en: 'Very hard to find',
+                  meaning_ta: 'அரிதான',
+                  synonyms: ['rare'],
+                  example_sentence: 'Water was scarce.',
+                  example_sentence_ta: 'தண்ணீர் அரிதாக இருந்தது.',
+                  selected_option_note: null,
+                },
+              ],
+            };
           },
         },
       ],
@@ -137,16 +143,22 @@ describe('Phase 2 Student Practice: Unit Study Mode, Test Mode & Listen & Spell'
     await user.click(await screen.findByRole('button', { name: /^test$/i }));
     await user.click(await screen.findByRole('button', { name: /start test/i }));
 
-    expect(await screen.findByRole('heading', { name: 'Scarce' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^A\s*rare$/i }));
+    await user.click(await screen.findByRole('button', { name: /^B\s*active$/i }));
     await user.click(screen.getByRole('button', { name: /submit test/i }));
 
+    expect(await screen.findByText(/0 \/ 1 \(0%\)/i)).toBeInTheDocument();
+    expect(screen.getByText('தண்ணீர் அரிதாக இருந்தது.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /repeat wrong words \(1\)/i }));
+
+    await user.click(await screen.findByRole('button', { name: /^A\s*rare$/i }));
+    await user.click(screen.getByRole('button', { name: /submit test/i }));
     expect(await screen.findByText(/1 \/ 1 \(100%\)/i)).toBeInTheDocument();
-    expect(screen.getByText('அரிதான')).toBeInTheDocument();
   });
 
-  it('runs Match Words (4 pairs) inside a Unit card', async () => {
+  it('runs instant 5-pair Match Words with strike-through and Nahhh! feedback', async () => {
     const user = userEvent.setup();
+    const pairMap = { 1: 'rare', 2: 'active', 3: 'polite', 4: 'debris', 5: 'babble' };
+    const wordMap = { 1: 'Scarce', 2: 'Brisk', 3: 'Humble', 4: 'Rubble', 5: 'Chatter' };
     renderApp({
       route: '/synonyms',
       token: 'student-token',
@@ -157,56 +169,64 @@ describe('Phase 2 Student Practice: Unit Study Mode, Test Mode & Listen & Spell'
           method: 'GET',
           path: '/api/v1/practice/synonyms/match',
           response: {
-            words: [
-              { id: '1', word: 'Scarce', lesson_number: 1 },
-              { id: '2', word: 'Brisk', lesson_number: 1 },
-              { id: '3', word: 'Humble', lesson_number: 1 },
-              { id: '4', word: 'Rubble', lesson_number: 1 },
-            ],
-            synonyms: [{ synonym: 'rare' }, { synonym: 'active' }, { synonym: 'polite' }, { synonym: 'debris' }],
+            words: Object.entries(wordMap).map(([id, word]) => ({ id, word, lesson_number: 1 })),
+            synonyms: Object.values(pairMap).map((synonym) => ({ synonym })),
           },
         },
         {
           method: 'POST',
           path: '/api/v1/practice/synonyms/match/check',
-          response: {
-            score: 4,
-            total: 4,
-            results: [
-              {
-                word_id: '1',
-                word: 'Scarce',
-                lesson_number: 1,
-                lesson_title: 'Two Gentlemen of Verona',
-                selected_synonym: 'rare',
-                correct_synonym: 'rare',
-                is_correct: true,
-                meaning_en: 'Hard to find',
-                meaning_ta: 'அரிதான',
-                synonyms: ['rare'],
-                example_sentence: null,
-              },
-            ],
+          response: ({ body }) => {
+            const p = body.pairs[0];
+            const ok = pairMap[p.word_id] === p.synonym;
+            return {
+              score: ok ? 1 : 0,
+              total: 1,
+              results: [
+                {
+                  word_id: p.word_id,
+                  word: wordMap[p.word_id],
+                  lesson_number: 1,
+                  lesson_title: 'Two Gentlemen of Verona',
+                  selected_synonym: p.synonym,
+                  correct_synonym: pairMap[p.word_id],
+                  is_correct: ok,
+                  meaning_en: 'Meaning text',
+                  meaning_ta: 'தமிழ் அர்த்தம்',
+                  synonyms: [pairMap[p.word_id]],
+                  example_sentence: 'Example line.',
+                  example_sentence_ta: 'உதாரண வாக்கியம்.',
+                },
+              ],
+            };
           },
         },
       ],
     });
 
     await user.click(await screen.findByRole('button', { name: /^match$/i }));
-    await user.click(await screen.findByRole('button', { name: /Scarce/i }));
-    await user.click(screen.getByRole('button', { name: /^rare$/i }));
-    await user.click(screen.getByRole('button', { name: /Brisk/i }));
-    await user.click(screen.getByRole('button', { name: /^active$/i }));
-    await user.click(screen.getByRole('button', { name: /Humble/i }));
-    await user.click(screen.getByRole('button', { name: /^polite$/i }));
-    await user.click(screen.getByRole('button', { name: /Rubble/i }));
-    await user.click(screen.getByRole('button', { name: /^debris$/i }));
-    await user.click(screen.getByRole('button', { name: /check matches \(4\/4\)/i }));
 
-    expect(await screen.findByText(/score: 4 \/ 4/i)).toBeInTheDocument();
+    // Wrong tap shows playful Nahhh! Try again
+    await user.click(await screen.findByRole('button', { name: /Scarce/i }));
+    await user.click(screen.getByRole('button', { name: /^active$/i }));
+    expect(await screen.findByText(/Nahhh! Try again/i)).toBeInTheDocument();
+
+    // Match all 5 pairs correctly
+    for (const [id, word] of Object.entries(wordMap)) {
+      await user.click(screen.getByRole('button', { name: new RegExp(word, 'i') }));
+      await user.click(screen.getByRole('button', { name: new RegExp(`^${pairMap[id]}$`, 'i') }));
+    }
+
+    expect(await screen.findByText(/All 5 pairs matched!/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Next 5 words/i })).toBeInTheDocument();
+    expect(screen.getAllByText('உதாரண வாக்கியம்.').length).toBeGreaterThan(0);
+    // Matched word card is disabled and struck through
+    const scarceCard = screen.getByRole('button', { name: /^Scarce/i });
+    expect(scarceCard).toBeDisabled();
+    expect(scarceCard.className).toContain('line-through');
   });
 
-  it('shows letter count, masked sentence, first letter hint and checks case-sensitive spelling', async () => {
+  it('runs Type-the-Synonym with hint, case-insensitive check, show answer & repeat round', async () => {
     const user = userEvent.setup();
     renderApp({
       route: '/spelling?unit=1',
@@ -217,70 +237,91 @@ describe('Phase 2 Student Practice: Unit Study Mode, Test Mode & Listen & Spell'
         { method: 'GET', path: '/api/v1/practice/summary', response: SUMMARY },
         {
           method: 'GET',
-          path: '/api/v1/practice/spelling/next',
-          response: {
-            word_id: '11111111-1111-1111-1111-111111111111',
-            difficulty: 'easy',
-            lesson_number: 1,
-            lesson_title: 'Two Gentlemen of Verona',
-            speech_text: 'Vacation',
-            hint_meaning_ta: 'விடுமுறை',
-            letter_count: 8,
-            first_letter: 'V',
-            speech_sentence: 'We went on vacation.',
-            masked_sentence: 'We went on ______.',
-          },
+          path: '/api/v1/practice/spelling/set',
+          response: [
+            {
+              word_id: '11111111-1111-1111-1111-111111111111',
+              difficulty: 'easy',
+              lesson_number: 1,
+              lesson_title: 'Two Gentlemen of Verona',
+              speech_text: 'Chatter',
+              question_word: 'Chatter',
+              hint_meaning_ta: 'கிசுகிசு',
+              letter_count: 6,
+              first_letter: 'b',
+              speech_sentence: 'We heard the chatter of birds.',
+              masked_sentence: null,
+            },
+          ],
         },
         {
           method: 'POST',
           path: '/api/v1/practice/spelling/check',
-          response: ({ body }) =>
-            body.answer === 'Vacation'
-              ? {
-                  is_correct: true,
-                  case_mismatch_only: false,
-                  submitted_answer: body.answer,
-                  expected_word: 'Vacation',
-                  lesson_number: 1,
-                  lesson_title: 'Two Gentlemen of Verona',
-                  meaning_en: 'A period away from work',
-                  meaning_ta: 'விடுமுறை',
-                  synonyms: ['Holiday'],
-                  example_sentence: 'We went on vacation.',
-                  message: 'Correct! Exact spelling and capital letters match.',
-                }
-              : {
-                  is_correct: false,
-                  case_mismatch_only: true,
-                  submitted_answer: body.answer,
-                  expected_word: null,
-                  lesson_number: 1,
-                  lesson_title: 'Two Gentlemen of Verona',
-                  meaning_en: null,
-                  meaning_ta: null,
-                  synonyms: [],
-                  example_sentence: null,
-                  message: 'The letters are right, but check capital and small letters!',
-                },
+          response: ({ body }) => {
+            if (body.reveal) {
+              return {
+                is_correct: false,
+                case_mismatch_only: false,
+                submitted_answer: body.answer,
+                expected_word: 'Chatter',
+                expected_synonym: 'babble',
+                lesson_number: 1,
+                lesson_title: 'Two Gentlemen of Verona',
+                meaning_en: 'High-pitched quick talking sound',
+                meaning_ta: 'கிசுகிசு',
+                synonyms: ['babble', 'chirp'],
+                example_sentence: 'We heard the chatter of birds.',
+                example_sentence_ta: 'பறவைகளின் கீச்சொலியை நாங்கள் கேட்டோம்.',
+                message: 'Accepted synonym(s): babble, chirp',
+              };
+            }
+            const ok = ['babble', 'chirp'].includes(body.answer.trim().toLowerCase());
+            return {
+              is_correct: ok,
+              case_mismatch_only: false,
+              submitted_answer: body.answer,
+              expected_word: ok ? 'Chatter' : null,
+              expected_synonym: ok ? 'babble' : null,
+              lesson_number: 1,
+              lesson_title: 'Two Gentlemen of Verona',
+              meaning_en: ok ? 'High-pitched quick talking sound' : null,
+              meaning_ta: ok ? 'கிசுகிசு' : null,
+              synonyms: ok ? ['babble', 'chirp'] : [],
+              example_sentence: ok ? 'We heard the chatter of birds.' : null,
+              example_sentence_ta: ok ? 'பறவைகளின் கீச்சொலியை நாங்கள் கேட்டோம்.' : null,
+              message: ok
+                ? 'Correct! That is a right synonym.'
+                : 'Not quite right. Try another synonym or use Hint / Show answer.',
+            };
+          },
         },
       ],
     });
 
-    const input = await screen.findByLabelText(/type the spelling/i);
-    expect(screen.queryByText('Vacation')).not.toBeInTheDocument();
-    expect(screen.getByText('8 letters')).toBeInTheDocument();
-    expect(screen.getByText(/We went on ______\./)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Chatter' })).toBeInTheDocument();
+    expect(screen.getByText(/கிசுகிசு/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /first letter/i }));
-    expect(await screen.findByText(/starts with/i)).toBeInTheDocument();
+    // Hint reveals first letter + letter count
+    await user.click(screen.getByRole('button', { name: /^hint$/i }));
+    expect(await screen.findByText(/6 letters/i)).toBeInTheDocument();
 
-    await user.type(input, 'vacation');
-    await user.click(screen.getByRole('button', { name: /check spelling/i }));
-    expect(await screen.findByText(/the letters are right, but check capital and small letters!/i)).toBeInTheDocument();
+    // Wrong attempt enables Show answer
+    const input = screen.getByLabelText(/type a synonym/i);
+    await user.type(input, 'wrongword');
+    await user.click(screen.getByRole('button', { name: /check synonym/i }));
+    expect(await screen.findByText(/not quite right/i)).toBeInTheDocument();
 
-    await user.clear(input);
-    await user.type(input, 'Vacation');
-    await user.click(screen.getByRole('button', { name: /check spelling/i }));
-    expect(await screen.findByText(/exact spelling and capital letters match/i)).toBeInTheDocument();
+    // Show answer reveals synonyms + Tamil example and marks for repeat
+    await user.click(screen.getByRole('button', { name: /show answer/i }));
+    expect(await screen.findByText(/பறவைகளின் கீச்சொலியை நாங்கள் கேட்டோம்\./)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /repeat 1 word/i }));
+
+    // Repeat round: type alternate synonym in uppercase -> mastered!
+    expect(await screen.findByText(/Repeat round 2/i)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/type a synonym/i), 'CHIRP');
+    await user.click(screen.getByRole('button', { name: /check synonym/i }));
+    expect(await screen.findByText(/Correct! That is a right synonym\./i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /finish set/i }));
+    expect(await screen.findByText(/All 1 synonyms mastered!/i)).toBeInTheDocument();
   });
 });

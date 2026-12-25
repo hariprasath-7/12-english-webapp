@@ -43,6 +43,7 @@ class WordCardOut(BaseModel):
     meaning_ta: str | None = None
     synonyms: list[str] = []
     example_sentence: str | None = None
+    example_sentence_ta: str | None = None
     difficulty: Literal["easy", "medium", "hard"]
     lesson_number: int | None = None
     lesson_title: str | None = None
@@ -104,6 +105,7 @@ class SynonymTestResultItem(BaseModel):
     meaning_ta: str | None = None
     synonyms: list[str] = []
     example_sentence: str | None = None
+    example_sentence_ta: str | None = None
     selected_option_note: str | None = None
 
 
@@ -143,6 +145,7 @@ class SynonymCheckOut(BaseModel):
     meaning_ta: str | None = None
     synonyms: list[str] = []
     example_sentence: str | None = None
+    example_sentence_ta: str | None = None
     selected_option_note: str | None = None
 
 
@@ -182,6 +185,7 @@ class MatchPairResult(BaseModel):
     meaning_ta: str | None = None
     synonyms: list[str] = []
     example_sentence: str | None = None
+    example_sentence_ta: str | None = None
 
 
 class MatchCheckOut(BaseModel):
@@ -196,6 +200,7 @@ class SpellingNextOut(BaseModel):
     lesson_number: int | None = None
     lesson_title: str | None = None
     speech_text: str
+    question_word: str
     hint_meaning_ta: str | None = None
     letter_count: int = 0
     first_letter: str | None = None
@@ -214,10 +219,12 @@ class SpellingCheckOut(BaseModel):
     case_mismatch_only: bool = False
     submitted_answer: str
     expected_word: str | None = None
+    expected_synonym: str | None = None
     lesson_number: int | None = None
     lesson_title: str | None = None
     meaning_en: str | None = None
     meaning_ta: str | None = None
     synonyms: list[str] = []
     example_sentence: str | None = None
+    example_sentence_ta: str | None = None
     message: str

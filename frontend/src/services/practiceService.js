@@ -19,9 +19,25 @@ export const practiceService = {
       params: { mode, difficulty, lesson_number: lessonNumber, exclude_id: excludeId },
     }),
   checkSynonymQuestion: (payload) => apiFetch('/practice/synonyms/check', { method: 'POST', body: payload }),
-  getMatchRound: ({ difficulty, lessonNumber } = {}) =>
-    apiFetch('/practice/synonyms/match', { params: { difficulty, lesson_number: lessonNumber } }),
+  getMatchRound: ({ difficulty, lessonNumber, excludeIds } = {}) =>
+    apiFetch('/practice/synonyms/match', {
+      params: {
+        difficulty,
+        lesson_number: lessonNumber,
+        exclude_ids: excludeIds?.length ? excludeIds.join(',') : undefined,
+      },
+    }),
   checkMatchRound: (pairs) => apiFetch('/practice/synonyms/match/check', { method: 'POST', body: { pairs } }),
+  getSpellingSet: ({ difficulty, lessonNumber, onlyWrong = false, count = 5, excludeIds } = {}) =>
+    apiFetch('/practice/spelling/set', {
+      params: {
+        difficulty,
+        lesson_number: lessonNumber,
+        only_wrong: onlyWrong ? 'true' : 'false',
+        count,
+        exclude_ids: excludeIds?.length ? excludeIds.join(',') : undefined,
+      },
+    }),
   getSpellingNext: ({ difficulty, lessonNumber, onlyWrong = false, excludeId } = {}) =>
     apiFetch('/practice/spelling/next', {
       params: {

@@ -61,6 +61,7 @@ class VocabularyWord(Base, UUIDMixin, TimestampMixin):
     meaning_ta: Mapped[str | None] = mapped_column(Text)
     synonyms: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     example_sentence: Mapped[str | None] = mapped_column(Text)
+    example_sentence_ta: Mapped[str | None] = mapped_column(Text)
     difficulty: Mapped[str] = mapped_column(
         String(10), nullable=False, default=VocabularyDifficulty.EASY, server_default="easy"
     )

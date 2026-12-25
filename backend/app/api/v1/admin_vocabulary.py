@@ -52,6 +52,7 @@ def _to_out(db: Session, word: VocabularyWord, chapter_titles: dict[uuid.UUID, s
         meaning_ta=word.meaning_ta,
         synonyms=list(word.synonyms or []),
         example_sentence=word.example_sentence,
+        example_sentence_ta=word.example_sentence_ta,
         difficulty=word.difficulty,
         chapter_id=word.chapter_id,
         chapter_title=chapter_title,
@@ -136,6 +137,7 @@ def create_vocabulary_word(
         meaning_ta=payload.meaning_ta,
         synonyms=payload.synonyms,
         example_sentence=payload.example_sentence,
+        example_sentence_ta=payload.example_sentence_ta,
         difficulty=payload.difficulty,
         chapter_id=payload.chapter_id,
         lesson_number=payload.lesson_number,
@@ -185,6 +187,8 @@ def update_vocabulary_word(
         word.synonyms = payload.synonyms
     if "example_sentence" in fields:
         word.example_sentence = payload.example_sentence
+    if "example_sentence_ta" in fields:
+        word.example_sentence_ta = payload.example_sentence_ta
     if "difficulty" in fields and payload.difficulty is not None:
         word.difficulty = payload.difficulty
     if "lesson_number" in fields:

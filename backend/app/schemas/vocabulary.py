@@ -97,6 +97,7 @@ class VocabularyWordCreate(BaseModel):
     meaning_ta: str | None = Field(default=None, max_length=1000)
     synonyms: list[str] = Field(default_factory=list)
     example_sentence: str | None = Field(default=None, max_length=1000)
+    example_sentence_ta: str | None = Field(default=None, max_length=1000)
     difficulty: Literal["easy", "medium", "hard"] = "easy"
     chapter_id: UUID | None = None
     lesson_number: int | None = Field(default=None, ge=1, le=6)
@@ -110,7 +111,7 @@ class VocabularyWordCreate(BaseModel):
             raise ValueError("This field cannot be empty")
         return v
 
-    @field_validator("meaning_ta", "example_sentence")
+    @field_validator("meaning_ta", "example_sentence", "example_sentence_ta")
     @classmethod
     def _strip_optional(cls, v: str | None) -> str | None:
         if v is None:
@@ -130,6 +131,7 @@ class VocabularyWordUpdate(BaseModel):
     meaning_ta: str | None = Field(default=None, max_length=1000)
     synonyms: list[str] | None = None
     example_sentence: str | None = Field(default=None, max_length=1000)
+    example_sentence_ta: str | None = Field(default=None, max_length=1000)
     difficulty: Literal["easy", "medium", "hard"] | None = None
     chapter_id: UUID | None = None
     lesson_number: int | None = Field(default=None, ge=1, le=6)
@@ -144,7 +146,7 @@ class VocabularyWordUpdate(BaseModel):
             raise ValueError("This field cannot be empty")
         return v
 
-    @field_validator("meaning_ta", "example_sentence")
+    @field_validator("meaning_ta", "example_sentence", "example_sentence_ta")
     @classmethod
     def _strip_optional(cls, v: str | None) -> str | None:
         if v is None:
@@ -171,6 +173,7 @@ class VocabularyWordOut(ORMModel):
     meaning_ta: str | None = None
     synonyms: list[str] = []
     example_sentence: str | None = None
+    example_sentence_ta: str | None = None
     difficulty: Literal["easy", "medium", "hard"]
     chapter_id: UUID | None = None
     chapter_title: str | None = None

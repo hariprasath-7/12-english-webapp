@@ -1,17 +1,63 @@
-"""Phase 2 tests: Synonyms Practice (3 types) and Listen & Spell (case-sensitive)."""
+"""Phase 2 tests: Unit Study/Test Mode, 5-pair instant Match, Type-the-Synonym, and Tamil examples."""
 
 from tests.helpers import login_headers
 
 
-def _seed_words(client, admin_headers, count=4):
+def _seed_words(client, admin_headers, count=5):
     sample = [
-        ("Vacation", "A period away from work", "விடுமுறை", ["Holiday", "Break"], "We went on vacation.", "easy", 1),
-        ("Brave", "Not afraid of danger", "தைரியமான", ["Courageous", "Bold"], "The brave boy helped.", "easy", 1),
-        ("Scarce", "Very hard to find", "அரிதான", ["Rare"], "Water was scarce.", "medium", 1),
-        ("Enormous", "Very large in size", "மிகப்பெரிய", ["Huge"], "An enormous tree stood there.", "medium", 2),
+        (
+            "Vacation",
+            "A period away from work",
+            "விடுமுறை",
+            ["Holiday", "Break"],
+            "We went on vacation.",
+            "நாங்கள் விடுமுறைக்குச் சென்றோம்.",
+            "easy",
+            1,
+        ),
+        (
+            "Brave",
+            "Not afraid of danger",
+            "தைரியமான",
+            ["Courageous", "Bold"],
+            "The brave boy helped.",
+            "தைரியமான சிறுவன் உதவினான்.",
+            "easy",
+            1,
+        ),
+        (
+            "Scarce",
+            "Very hard to find",
+            "அரிதான",
+            ["Rare"],
+            "Water was scarce.",
+            "தண்ணீர் அரிதாக இருந்தது.",
+            "medium",
+            1,
+        ),
+        (
+            "Enormous",
+            "Very large in size",
+            "மிகப்பெரிய",
+            ["Huge"],
+            "An enormous tree stood there.",
+            "அங்கே ஒரு மிகப்பெரிய மரம் இருந்தது.",
+            "medium",
+            2,
+        ),
+        (
+            "Chatter",
+            "High-pitched quick talking sound",
+            "கிசுகிசு",
+            ["babble", "chirp"],
+            "We heard the chatter of birds.",
+            "பறவைகளின் கீச்சொலியை நாங்கள் கேட்டோம்.",
+            "easy",
+            1,
+        ),
     ]
     created = []
-    for word, en, ta, syns, ex, diff, lesson_num in sample[:count]:
+    for word, en, ta, syns, ex, ex_ta, diff, lesson_num in sample[:count]:
         r = client.post(
             "/api/v1/admin/vocabulary",
             json={
@@ -20,6 +66,7 @@ def _seed_words(client, admin_headers, count=4):
                 "meaning_ta": ta,
                 "synonyms": syns,
                 "example_sentence": ex,
+                "example_sentence_ta": ex_ta,
                 "difficulty": diff,
                 "lesson_number": lesson_num,
                 "status": "published",
@@ -27,6 +74,7 @@ def _seed_words(client, admin_headers, count=4):
             headers=admin_headers,
         )
         assert r.status_code == 201, r.text
+        assert r.json()["example_sentence_ta"] == ex_ta
         created.append(r.json())
     return created
 
@@ -40,8 +88,8 @@ def test_synonyms_requires_four_published_words(client, admin_headers, student_h
     assert client.get("/api/v1/practice/synonyms/match", headers=student_headers).status_code == 422
 
 
-def test_synonyms_choose_meaning_and_match_flows(client, admin_headers, student_headers):
-    words = _seed_words(client, admin_headers, count=4)
+def test_synonyms_choose_meaning_and_five_pair_match_flows(client, admin_headers, student_headers):
+    words = _seed_words(client, admin_headers, count=5)
     by_id = {w["id"]: w for w in words}
 
     # Mode 1: Listen & Choose Synonym
@@ -58,6 +106,7 @@ def test_synonyms_choose_meaning_and_match_flows(client, admin_headers, student_
     ).json()
     assert res1["is_correct"] is True
     assert res1["meaning_ta"]
+    assert res1["example_sentence_ta"]
 
     # Mode 2: Listen & Identify Meaning
     q2 = client.get("/api/v1/practice/synonyms/question?mode=meaning", headers=student_headers)
@@ -74,87 +123,99 @@ def test_synonyms_choose_meaning_and_match_flows(client, admin_headers, student_
     assert res2["correct_answer"] == by_id[body2["word_id"]]["meaning_en"]
     assert res2["selected_option_note"] is not None
 
-    # Learn Words flashcards endpoint
+    # Learn Words flashcards endpoint returns example_sentence_ta
     cards = client.get("/api/v1/practice/words?difficulty=easy", headers=student_headers)
     assert cards.status_code == 200
-    assert len(cards.json()) == 2
+    assert len(cards.json()) == 3
+    assert all(c["example_sentence_ta"] for c in cards.json())
 
-    # Mode 3: Listen & Match (4 pairs)
+    # Mode 3: Match Words returns 5 pairs when >= 5 words exist
     m = client.get("/api/v1/practice/synonyms/match", headers=student_headers).json()
-    assert len(m["words"]) == 4
-    assert len(m["synonyms"]) == 4
-    pairs = [{"word_id": w["id"], "synonym": by_id[w["id"]]["synonyms"][0]} for w in m["words"]]
-    mres = client.post("/api/v1/practice/synonyms/match/check", json={"pairs": pairs}, headers=student_headers).json()
-    assert mres["score"] == 4
-    assert mres["total"] == 4
+    assert len(m["words"]) == 5
+    assert len(m["synonyms"]) == 5
+
+    # Single-pair instant check works for both right and wrong taps
+    first = m["words"][0]
+    ok_single = client.post(
+        "/api/v1/practice/synonyms/match/check",
+        json={"pairs": [{"word_id": first["id"], "synonym": by_id[first["id"]]["synonyms"][0]}]},
+        headers=student_headers,
+    ).json()
+    assert ok_single["score"] == 1
+    assert ok_single["results"][0]["example_sentence_ta"]
+
+    bad_single = client.post(
+        "/api/v1/practice/synonyms/match/check",
+        json={"pairs": [{"word_id": first["id"], "synonym": "completely-wrong"}]},
+        headers=student_headers,
+    ).json()
+    assert bad_single["score"] == 0
+    assert bad_single["results"][0]["is_correct"] is False
 
 
-def test_spelling_is_strictly_case_sensitive_and_tracks_wrong_words(client, admin_headers):
-    words = _seed_words(client, admin_headers, count=1)
-    word_id = words[0]["id"]
+def test_type_synonym_is_case_insensitive_accepts_any_synonym_and_returns_set(client, admin_headers):
+    words = _seed_words(client, admin_headers, count=5)
+    vac = words[0]
+    word_id = vac["id"]
     student_hdrs = login_headers(client, "speller@example.com", "Speller")
 
-    nxt = client.get("/api/v1/practice/spelling/next", headers=student_hdrs).json()
-    assert nxt["word_id"] == word_id
-    assert nxt["letter_count"] == len("Vacation")
-    assert nxt["first_letter"] == "V"
-    assert nxt["masked_sentence"] == "We went on ______."
+    # Set of 5 returns 5 unique words with primary synonym hints
+    word_set = client.get("/api/v1/practice/spelling/set?count=5", headers=student_hdrs)
+    assert word_set.status_code == 200
+    set_items = word_set.json()
+    assert len(set_items) == 5
+    assert len({item["word_id"] for item in set_items}) == 5
+    vac_item = next(item for item in set_items if item["word_id"] == word_id)
+    assert vac_item["question_word"] == "Vacation"
+    assert vac_item["letter_count"] == len("Holiday")
+    assert vac_item["first_letter"] == "H"
 
-    # Lowercase fails (case mismatch hint, answer NOT leaked yet)
+    # Lowercase primary synonym succeeds (case-insensitive)
     r_lower = client.post(
         "/api/v1/practice/spelling/check",
-        json={"word_id": word_id, "answer": "vacation"},
+        json={"word_id": word_id, "answer": "  holiday  "},
         headers=student_hdrs,
     ).json()
-    assert r_lower["is_correct"] is False
-    assert r_lower["case_mismatch_only"] is True
-    assert r_lower["expected_word"] is None
+    assert r_lower["is_correct"] is True
+    assert r_lower["example_sentence_ta"] == "நாங்கள் விடுமுறைக்குச் சென்றோம்."
 
-    # UPPERCASE fails
-    r_upper = client.post(
+    # Alternate listed synonym in UPPERCASE also succeeds
+    r_alt = client.post(
         "/api/v1/practice/spelling/check",
-        json={"word_id": word_id, "answer": "VACATION"},
+        json={"word_id": word_id, "answer": "BREAK"},
         headers=student_hdrs,
     ).json()
-    assert r_upper["is_correct"] is False
-    assert r_upper["case_mismatch_only"] is True
+    assert r_alt["is_correct"] is True
 
-    # Misspelling fails
-    r_typo = client.post(
+    # Wrong synonym fails and does not leak answer
+    r_wrong = client.post(
         "/api/v1/practice/spelling/check",
-        json={"word_id": word_id, "answer": "Vacaton"},
+        json={"word_id": word_id, "answer": "danger"},
         headers=student_hdrs,
     ).json()
-    assert r_typo["is_correct"] is False
-    assert r_typo["case_mismatch_only"] is False
+    assert r_wrong["is_correct"] is False
+    assert r_wrong["expected_word"] is None
 
-    # Reveal shows expected word and meanings
+    # Reveal returns all accepted synonyms and Tamil example
     r_rev = client.post(
         "/api/v1/practice/spelling/check",
-        json={"word_id": word_id, "answer": "Vacaton", "reveal": True},
+        json={"word_id": word_id, "answer": "danger", "reveal": True},
         headers=student_hdrs,
     ).json()
     assert r_rev["expected_word"] == "Vacation"
-    assert r_rev["meaning_ta"] == "விடுமுறை"
-
-    # Exact match (with outer whitespace trimmed) succeeds
-    r_ok = client.post(
-        "/api/v1/practice/spelling/check",
-        json={"word_id": word_id, "answer": "  Vacation  "},
-        headers=student_hdrs,
-    ).json()
-    assert r_ok["is_correct"] is True
-    assert r_ok["expected_word"] == "Vacation"
+    assert r_rev["expected_synonym"] == "Holiday"
+    assert r_rev["synonyms"] == ["Holiday", "Break"]
+    assert r_rev["example_sentence_ta"] == "நாங்கள் விடுமுறைக்குச் சென்றோம்."
 
     # Retry wrong words returns Vacation
     retry = client.get("/api/v1/practice/spelling/next?only_wrong=true", headers=student_hdrs).json()
     assert retry["word_id"] == word_id
 
-    # Admin student detail reflects spelling accuracy (1/4 = 25.0%)
+    # Admin student detail reflects attempts (2/3 = 66.7%)
     me = client.get("/api/v1/auth/me", headers=student_hdrs).json()
     detail = client.get(f"/api/v1/admin/students/{me['id']}", headers=admin_headers).json()
-    assert detail["spelling_attempts"] == 4
-    assert detail["spelling_accuracy_percent"] == 25.0
+    assert detail["spelling_attempts"] == 3
+    assert detail["spelling_accuracy_percent"] == 66.7
 
 
 def test_unit_lessons_flashcards_and_synonyms_test_mode(client, admin_headers, student_headers):
@@ -169,7 +230,6 @@ def test_unit_lessons_flashcards_and_synonyms_test_mode(client, admin_headers, s
     assert data[0]["total_words"] == 3
     assert data[0]["learned_count"] == 0
 
-    # Mark one flashcard Got It and one Need Practice
     w1, w2 = words[0]["id"], words[1]["id"]
     assert (
         client.post(
@@ -193,7 +253,6 @@ def test_unit_lessons_flashcards_and_synonyms_test_mode(client, admin_headers, s
     assert weak[0]["word"] == "Brave"
     assert weak[0]["lesson_number"] == 1
 
-    # Build a Unit 1 Test Mode session (3 words, answers hidden)
     built = client.post(
         "/api/v1/practice/synonyms/test",
         json={"lesson_number": 1, "count": 0},
@@ -205,7 +264,6 @@ def test_unit_lessons_flashcards_and_synonyms_test_mode(client, admin_headers, s
     assert all("meaning_en" not in q for q in test_body["questions"])
     assert all(q["lesson_number"] == 1 for q in test_body["questions"])
 
-    # Answer 1 right, 2 wrong
     answers = []
     for i, q in enumerate(test_body["questions"]):
         w = by_id[q["word_id"]]
@@ -225,4 +283,4 @@ def test_unit_lessons_flashcards_and_synonyms_test_mode(client, admin_headers, s
     assert sbody["score"] == 1
     assert sbody["total"] == 3
     assert len(sbody["wrong_word_ids"]) == 2
-    assert all(r["lesson_number"] == 1 and r["lesson_title"] == "Two Gentlemen of Verona" for r in sbody["results"])
+    assert all(r["lesson_number"] == 1 and r["example_sentence_ta"] for r in sbody["results"])
