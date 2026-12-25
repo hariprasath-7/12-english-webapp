@@ -136,7 +136,7 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
     // Flip and verify Tamil example, then mark Need Practice -> comes right back in Set 1!
     await user.click(screen.getByText(/Tap card to see meaning/i));
     expect(await screen.findByText('நாங்கள் சுறுசுறுப்பான நடைப்பயிற்சிக்குச் சென்றோம்.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /need practice/i }));
+    await user.click(screen.getByRole('button', { name: /^hard$/i }));
     expect(await screen.findByText(/added back to this set/i)).toBeInTheDocument();
 
     // Mark remaining 4 cards + the re-queued Brisk as Got It -> automatically enters Step 2: Quick Quiz!

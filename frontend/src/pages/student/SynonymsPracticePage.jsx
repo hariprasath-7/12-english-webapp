@@ -120,7 +120,7 @@ export default function SynonymsPracticePage() {
               {view.type === 'home'
                 ? 'ஒவ்வொரு Unit-க்கும் Study, Match, Test அல்லது Type தேர்வு செய்யுங்கள்.'
                 : view.type === 'study'
-                  ? 'அட்டையைத் தட்டி அர்த்தம் பார்த்து, "Got It" அல்லது "Need Practice" அழுத்துங்கள்.'
+                  ? 'அட்டையைத் தட்டி அர்த்தம் பார்த்து, "Got It" அல்லது "Hard" அழுத்துங்கள்.'
                   : view.type === 'match'
                     ? 'இடது சொல்லை அழுத்தி, வலதில் உள்ள சரியான இணைச்சொல்லைப் பொருத்துங்கள்.'
                     : 'ஒரு செட்டில் 5 கேள்விகள் — அனைத்தும் சரியாகும் வரை மீண்டும் பயிற்சி செய்யுங்கள்.'}
@@ -154,7 +154,7 @@ export default function SynonymsPracticePage() {
                   {totalLearned} / {totalWords} words learned
                 </p>
                 {totalWeak > 0 && (
-                  <p className="text-xs font-semibold text-amber-800">{totalWeak} word(s) marked Need Practice</p>
+                  <p className="text-xs font-semibold text-amber-800">{totalWeak} word(s) marked Hard</p>
                 )}
               </div>
               <div className="flex flex-wrap gap-2">
@@ -776,7 +776,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {card.latest_status === 'got_it' && <Badge tone="mint">Got It</Badge>}
-          {card.latest_status === 'need_practice' && <Badge tone="sun">Need Practice</Badge>}
+          {card.latest_status === 'need_practice' && <Badge tone="sun">Hard</Badge>}
           <Badge tone="neutral">{card.difficulty}</Badge>
         </div>
       </div>
@@ -899,7 +899,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
             onClick={() => handleMarkLearn('need_practice')}
             className="border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
           >
-            <RotateCcw size={15} aria-hidden="true" /> Need Practice
+            <RotateCcw size={15} aria-hidden="true" /> Hard
           </Button>
           <Button onClick={() => handleMarkLearn('got_it')} className="bg-mint-600 hover:bg-mint-700">
             <ThumbsUp size={15} aria-hidden="true" /> Got It
