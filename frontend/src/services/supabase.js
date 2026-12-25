@@ -10,7 +10,8 @@ export const supabase = isSupabaseConfigured
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: true,
+        // Handled explicitly in AuthContext.completeGoogleLogin to avoid double PKCE exchanges.
+        detectSessionInUrl: false,
         flowType: 'pkce',
       },
     })

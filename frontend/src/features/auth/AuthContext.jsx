@@ -86,11 +86,19 @@ export function AuthProvider({ children }) {
   const completeGoogleLogin = useCallback(async () => {
     if (!supabase) throw new Error('Google sign-in is not configured.');
     const params = new URLSearchParams(window.location.search);
+    const urlError = params.get('error_description') || params.get('error');
+    if (urlError) throw new Error(urlError);
+
     const code = params.get('code');
     if (code) {
+      window.history.replaceState({}, document.title, window.location.pathname);
       const { error } = await supabase.auth.exchangeCodeForSession(code);
-      if (error) throw error;
+      if (error) {
+        const { data: fallback } = await supabase.auth.getSession();
+        if (!fallback?.session?.access_token) throw error;
+      }
     }
+
     const { data, error } = await supabase.auth.getSession();
     if (error || !data?.session?.access_token) {
       throw new Error('Google sign-in could not be completed. Please try again.');
