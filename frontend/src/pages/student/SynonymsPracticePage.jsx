@@ -50,6 +50,15 @@ function chunkArray(items, size) {
   return out;
 }
 
+const UNIT_ACCENTS = {
+  1: { badge: 'bg-brand-50 text-brand-700 ring-brand-200', strip: 'bg-brand-500' },
+  2: { badge: 'bg-mint-50 text-mint-800 ring-mint-200', strip: 'bg-mint-500' },
+  3: { badge: 'bg-sun-50 text-sun-700 ring-sun-200', strip: 'bg-sun-400' },
+  4: { badge: 'bg-rose-50 text-rose-700 ring-rose-200', strip: 'bg-rose-500' },
+  5: { badge: 'bg-brand-50 text-brand-700 ring-brand-200', strip: 'bg-brand-500' },
+  6: { badge: 'bg-mint-50 text-mint-800 ring-mint-200', strip: 'bg-mint-500' },
+};
+
 function unitBadgeText(lessonNumber, lessonTitle) {
   if (!lessonNumber) return null;
   return lessonTitle ? `Unit ${lessonNumber} · ${lessonTitle}` : `Unit ${lessonNumber}`;
@@ -192,15 +201,25 @@ export default function SynonymsPracticePage() {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {lessons.map((unit) => {
               const pct = unit.total_words ? Math.round((unit.learned_count / unit.total_words) * 100) : 0;
+              const accent = UNIT_ACCENTS[unit.lesson_number] || UNIT_ACCENTS[1];
               return (
-                <Card key={unit.lesson_number} className="flex flex-col p-4 sm:p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex h-8 items-center rounded-xl bg-brand-50 px-2.5 text-xs font-extrabold text-brand-700">
+                <Card
+                  key={unit.lesson_number}
+                  className="relative flex flex-col overflow-hidden p-4 transition duration-150 hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-lift sm:p-5"
+                >
+                  <span className={cn('absolute inset-x-0 top-0 h-1', accent.strip)} aria-hidden="true" />
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span
+                      className={cn(
+                        'inline-flex h-7 items-center rounded-lg px-2.5 text-[11px] font-extrabold ring-1',
+                        accent.badge,
+                      )}
+                    >
                       Unit {unit.lesson_number}
                     </span>
                     <ScorePill correct={unit.correct_count || 0} wrong={unit.wrong_count || 0} />
                   </div>
-                  <h2 className="mt-2.5 text-base font-extrabold text-ink">{unit.title}</h2>
+                  <h2 className="mt-3 text-base font-extrabold leading-snug text-ink">{unit.title}</h2>
                   <p className="mt-0.5 text-[11px] font-semibold text-ink-muted">{unit.total_words} words</p>
                   <div className="mt-2.5 flex items-center gap-2">
                     <ProgressBar

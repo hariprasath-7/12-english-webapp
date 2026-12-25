@@ -152,48 +152,48 @@ export default function ProgressPage() {
 
               {/* Simple kid-friendly grand totals */}
               <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-                <div className="rounded-2xl bg-brand-50/70 p-3.5 text-center ring-1 ring-brand-100">
-                  <p className="text-2xl font-extrabold text-brand-800">{grandTotal}</p>
-                  <p className="text-[11px] font-bold text-ink-soft">Answered</p>
+                <div className="rounded-2xl border border-brand-200 bg-brand-50/70 p-4 text-center shadow-[0_1px_2px_rgba(24,28,39,0.04)]">
+                  <p className="text-3xl font-extrabold tabular-nums text-brand-800">{grandTotal}</p>
+                  <p className="mt-0.5 text-[11px] font-bold tracking-wide text-brand-700 uppercase">Answered</p>
                 </div>
-                <div className="rounded-2xl bg-mint-50 p-3.5 text-center ring-1 ring-mint-200">
-                  <p className="text-2xl font-extrabold text-mint-700">{grandCorrect}</p>
-                  <p className="text-[11px] font-bold text-mint-800">✓ Correct</p>
+                <div className="rounded-2xl border border-mint-200 bg-mint-50 p-4 text-center shadow-[0_1px_2px_rgba(24,28,39,0.04)]">
+                  <p className="text-3xl font-extrabold tabular-nums text-mint-700">{grandCorrect}</p>
+                  <p className="mt-0.5 text-[11px] font-bold tracking-wide text-mint-800 uppercase">✓ Correct</p>
                 </div>
-                <div className="rounded-2xl bg-rose-50 p-3.5 text-center ring-1 ring-rose-200">
-                  <p className="text-2xl font-extrabold text-rose-600">{grandWrong}</p>
-                  <p className="text-[11px] font-bold text-rose-700">✗ Wrong</p>
+                <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-center shadow-[0_1px_2px_rgba(24,28,39,0.04)]">
+                  <p className="text-3xl font-extrabold tabular-nums text-rose-600">{grandWrong}</p>
+                  <p className="mt-0.5 text-[11px] font-bold tracking-wide text-rose-700 uppercase">✗ Wrong</p>
                 </div>
               </div>
 
               {/* Simple per-mode breakdown */}
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl bg-paper p-3.5">
-                  <p className="text-xs font-bold text-ink">Synonyms Test</p>
-                  <p className="mt-1.5 text-sm font-extrabold text-ink">
+                <div className="rounded-2xl border border-line bg-paper/70 p-3.5">
+                  <p className="text-xs font-extrabold text-ink">Synonyms Test</p>
+                  <p className="mt-1.5 text-base font-extrabold tabular-nums text-ink">
                     <span className="text-mint-700">✓ {testCorrect}</span>
                     <span className="mx-2 text-line">|</span>
                     <span className="text-rose-600">✗ {testWrong}</span>
                   </p>
-                  <p className="mt-0.5 text-[11px] text-ink-muted">{testTotal} answered</p>
+                  <p className="mt-0.5 text-[11px] font-semibold text-ink-muted">{testTotal} answered</p>
                 </div>
-                <div className="rounded-2xl bg-paper p-3.5">
-                  <p className="text-xs font-bold text-ink">Match Words</p>
-                  <p className="mt-1.5 text-sm font-extrabold text-ink">
+                <div className="rounded-2xl border border-line bg-paper/70 p-3.5">
+                  <p className="text-xs font-extrabold text-ink">Match Words</p>
+                  <p className="mt-1.5 text-base font-extrabold tabular-nums text-ink">
                     <span className="text-mint-700">✓ {matchCorrect}</span>
                     <span className="mx-2 text-line">|</span>
                     <span className="text-rose-600">✗ {matchWrong}</span>
                   </p>
-                  <p className="mt-0.5 text-[11px] text-ink-muted">{matchTotal} matched</p>
+                  <p className="mt-0.5 text-[11px] font-semibold text-ink-muted">{matchTotal} matched</p>
                 </div>
-                <div className="rounded-2xl bg-paper p-3.5">
-                  <p className="text-xs font-bold text-ink">Type Synonym</p>
-                  <p className="mt-1.5 text-sm font-extrabold text-ink">
+                <div className="rounded-2xl border border-line bg-paper/70 p-3.5">
+                  <p className="text-xs font-extrabold text-ink">Type Synonym</p>
+                  <p className="mt-1.5 text-base font-extrabold tabular-nums text-ink">
                     <span className="text-mint-700">✓ {spCorrect}</span>
                     <span className="mx-2 text-line">|</span>
                     <span className="text-rose-600">✗ {spWrong}</span>
                   </p>
-                  <p className="mt-0.5 text-[11px] text-ink-muted">{spTotal} typed</p>
+                  <p className="mt-0.5 text-[11px] font-semibold text-ink-muted">{spTotal} typed</p>
                 </div>
               </div>
 

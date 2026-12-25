@@ -4,12 +4,12 @@
   --font-sans: 'Plus Jakarta Sans', 'Noto Sans Tamil', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-tamil: 'Noto Sans Tamil', 'Plus Jakarta Sans', sans-serif;
 
-  --color-paper: #fbf8f3;
-  --color-paper-deep: #f4eee4;
-  --color-ink: #1f2430;
-  --color-ink-soft: #4b5163;
-  --color-ink-muted: #7a8093;
-  --color-line: #e9e2d6;
+  --color-paper: #f7f4ee;
+  --color-paper-deep: #ede7dc;
+  --color-ink: #181c27;
+  --color-ink-soft: #434a5e;
+  --color-ink-muted: #6c7387;
+  --color-line: #dfd7c9;
 
   --color-brand-50: #eef0ff;
   --color-brand-100: #e0e3ff;
@@ -47,8 +47,8 @@
   --color-rose-700: #be123c;
   --color-rose-800: #9f1239;
 
-  --shadow-soft: 0 1px 2px rgba(31, 36, 48, 0.04), 0 8px 24px rgba(31, 36, 48, 0.06);
-  --shadow-lift: 0 2px 4px rgba(31, 36, 48, 0.05), 0 16px 40px rgba(31, 36, 48, 0.1);
+  --shadow-soft: 0 1px 2px rgba(24, 28, 39, 0.05), 0 6px 20px rgba(24, 28, 39, 0.06);
+  --shadow-lift: 0 3px 8px rgba(24, 28, 39, 0.06), 0 16px 36px rgba(24, 28, 39, 0.11);
 
   --animate-fade-up: fade-up 0.35s ease-out both;
   --animate-pop: pop 0.2s ease-out both;

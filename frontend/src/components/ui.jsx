@@ -3,8 +3,10 @@ import { AlertCircle, CheckCircle2, Inbox, Loader2, RefreshCw, X } from 'lucide-
 import { cn } from '../utils/cn';
 
 const BUTTON_VARIANTS = {
-  primary: 'bg-brand-600 text-white hover:bg-brand-700 shadow-sm shadow-brand-600/20',
-  secondary: 'bg-white text-ink border border-line hover:bg-paper-deep',
+  primary:
+    'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800 shadow-sm shadow-brand-600/25 ring-1 ring-brand-700/10',
+  secondary:
+    'bg-white text-ink border border-line hover:border-brand-200 hover:bg-paper active:bg-paper-deep shadow-[0_1px_2px_rgba(24,28,39,0.04)]',
   ghost: 'bg-transparent text-ink-soft hover:bg-brand-50 hover:text-brand-700',
   sun: 'bg-sun-400 text-ink hover:bg-sun-300 shadow-sm',
   success: 'bg-mint-600 text-white hover:bg-mint-700',
@@ -39,7 +41,7 @@ export function Button({ variant = 'primary', size = 'md', className, loading = 
 
 export function Card({ className, children, ...props }) {
   return (
-    <div className={cn('rounded-2xl border border-line bg-white shadow-soft', className)} {...props}>
+    <div className={cn('rounded-2xl border border-line bg-white shadow-soft transition-shadow', className)} {...props}>
       {children}
     </div>
   );

@@ -36,6 +36,15 @@ import { cn } from '../../utils/cn';
 
 const SET_SIZE = 5;
 
+const UNIT_ACCENTS = {
+  1: { badge: 'bg-brand-50 text-brand-700 ring-brand-200', strip: 'bg-brand-500' },
+  2: { badge: 'bg-mint-50 text-mint-800 ring-mint-200', strip: 'bg-mint-500' },
+  3: { badge: 'bg-sun-50 text-sun-700 ring-sun-200', strip: 'bg-sun-400' },
+  4: { badge: 'bg-rose-50 text-rose-700 ring-rose-200', strip: 'bg-rose-500' },
+  5: { badge: 'bg-brand-50 text-brand-700 ring-brand-200', strip: 'bg-brand-500' },
+  6: { badge: 'bg-mint-50 text-mint-800 ring-mint-200', strip: 'bg-mint-500' },
+};
+
 function parseUnitParam(raw) {
   if (!raw) return null;
   if (raw === 'all') return { lessonNumber: null, onlyWrong: false, title: 'All Units (1–6)' };
@@ -153,33 +162,45 @@ export default function SpellingPracticePage() {
           </Card>
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {lessons.map((unit) => (
-              <Card key={unit.lesson_number} className="flex flex-col justify-between p-4 sm:p-5">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex h-8 items-center rounded-xl bg-sun-50 px-2.5 text-xs font-extrabold text-sun-800">
-                      Unit {unit.lesson_number}
-                    </span>
-                    <ScorePill correct={unit.correct_count || 0} wrong={unit.wrong_count || 0} />
-                  </div>
-                  <h2 className="mt-2.5 text-base font-extrabold text-ink">{unit.title}</h2>
-                  <p className="mt-0.5 text-[11px] font-semibold text-ink-muted">{unit.total_words} words</p>
-                </div>
-                <Button
-                  size="sm"
-                  className="mt-4 w-full"
-                  onClick={() =>
-                    openSession({
-                      lessonNumber: unit.lesson_number,
-                      onlyWrong: false,
-                      title: `Unit ${unit.lesson_number}: ${unit.title}`,
-                    })
-                  }
+            {lessons.map((unit) => {
+              const accent = UNIT_ACCENTS[unit.lesson_number] || UNIT_ACCENTS[1];
+              return (
+                <Card
+                  key={unit.lesson_number}
+                  className="relative flex flex-col justify-between overflow-hidden p-4 transition duration-150 hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-lift sm:p-5"
                 >
-                  <Keyboard size={15} aria-hidden="true" /> Start Set of 5
-                </Button>
-              </Card>
-            ))}
+                  <span className={cn('absolute inset-x-0 top-0 h-1', accent.strip)} aria-hidden="true" />
+                  <div className="pt-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={cn(
+                          'inline-flex h-7 items-center rounded-lg px-2.5 text-[11px] font-extrabold ring-1',
+                          accent.badge,
+                        )}
+                      >
+                        Unit {unit.lesson_number}
+                      </span>
+                      <ScorePill correct={unit.correct_count || 0} wrong={unit.wrong_count || 0} />
+                    </div>
+                    <h2 className="mt-3 text-base font-extrabold leading-snug text-ink">{unit.title}</h2>
+                    <p className="mt-0.5 text-[11px] font-semibold text-ink-muted">{unit.total_words} words</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    className="mt-4 w-full"
+                    onClick={() =>
+                      openSession({
+                        lessonNumber: unit.lesson_number,
+                        onlyWrong: false,
+                        title: `Unit ${unit.lesson_number}: ${unit.title}`,
+                      })
+                    }
+                  >
+                    <Keyboard size={15} aria-hidden="true" /> Start Set of 5
+                  </Button>
+                </Card>
+              );
+            })}
           </div>
         </div>
       ) : (

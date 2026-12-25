@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { authService } from '../../services/authService';
 import { clearToken, getToken, setToken } from '../../services/authStore';
 import { supabase, isSupabaseConfigured } from '../../services/supabase';
+import { clearPersistedQueryCache } from '../../utils/queryCache';
 
 const AuthContext = createContext(null);
 
@@ -112,6 +113,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     await authService.signOutSupabase();
     clearToken();
+    clearPersistedQueryCache();
     setUser(null);
     queryClient.clear();
   }, [queryClient]);

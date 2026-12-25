@@ -4,10 +4,11 @@ import random
 import re
 import uuid
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from app.core.cache import cache_get, cache_set
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.core.exceptions import NotFoundError, ValidationAppError
@@ -197,9 +198,40 @@ def _build_mcq_options(
     return options
 
 
+def _cached_published_word_dicts(db: Session) -> list[dict]:
+    """Return all published PDF vocabulary words as plain dicts, cached in memory for 5 min."""
+    cached = cache_get("vocab:published_dicts")
+    if cached is not None:
+        return cached
+    rows = list(db.scalars(select(VocabularyWord).where(VocabularyWord.status == VocabularyStatus.PUBLISHED)))
+    rows.sort(key=lambda w: (w.lesson_number or 99, w.word.lower()))
+    dicts = [
+        {
+            "word_id": w.id,
+            "word": w.word,
+            "meaning_en": w.meaning_en,
+            "meaning_ta": w.meaning_ta,
+            "synonyms": list(w.synonyms or []),
+            "example_sentence": w.example_sentence,
+            "example_sentence_ta": w.example_sentence_ta,
+            "difficulty": w.difficulty,
+            "lesson_number": w.lesson_number,
+            "lesson_title": _unit_title(w.lesson_number),
+        }
+        for w in rows
+    ]
+    cache_set("vocab:published_dicts", dicts, ttl_seconds=300.0)
+    return dicts
+
+
 @router.get("/lessons", response_model=list[LessonUnitOut])
-def list_synonym_lessons(user: Profile = Depends(get_current_user), db: Session = Depends(get_db)):
-    words = _published_words(db)
+def list_synonym_lessons(
+    response: Response,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    response.headers["Cache-Control"] = "private, max-age=60"
+    words = _cached_published_word_dicts(db)
     status_map = _latest_flashcard_status_map(db, user.id)
     quiz_types = (*SYNONYM_QUIZ_TYPES, VocabularyActivityType.SPELLING)
     score_rows = db.execute(
@@ -224,11 +256,11 @@ def list_synonym_lessons(user: Profile = Depends(get_current_user), db: Session 
 
     out: list[LessonUnitOut] = []
     for num in range(1, 7):
-        unit_words = [w for w in words if w.lesson_number == num]
+        unit_words = [w for w in words if w["lesson_number"] == num]
         if not unit_words:
             continue
-        learned = sum(1 for w in unit_words if status_map.get(w.id) == "got_it")
-        need_practice = sum(1 for w in unit_words if status_map.get(w.id) == "need_practice")
+        learned = sum(1 for w in unit_words if status_map.get(w["word_id"]) == "got_it")
+        need_practice = sum(1 for w in unit_words if status_map.get(w["word_id"]) == "need_practice")
         cor_cnt, wrong_cnt = unit_scores.get(num, (0, 0))
         out.append(
             LessonUnitOut(
@@ -300,33 +332,25 @@ def record_attempts_batch(
 
 @router.get("/words", response_model=list[WordCardOut])
 def list_practice_words(
+    response: Response,
     difficulty: str | None = None,
     lesson_number: int | None = Query(default=None, ge=1, le=6),
     only_weak: bool = False,
     user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    words = _published_words(db, difficulty=difficulty, lesson_number=lesson_number)
+    response.headers["Cache-Control"] = "private, max-age=60"
+    if difficulty and difficulty not in ("easy", "medium", "hard"):
+        raise ValidationAppError("Invalid difficulty filter")
+    words = _cached_published_word_dicts(db)
+    if difficulty:
+        words = [w for w in words if w["difficulty"] == difficulty]
+    if lesson_number is not None:
+        words = [w for w in words if w["lesson_number"] == lesson_number]
     status_map = _latest_flashcard_status_map(db, user.id)
     if only_weak:
-        words = [w for w in words if status_map.get(w.id) == "need_practice"]
-    words.sort(key=lambda w: (w.lesson_number or 99, w.word.lower()))
-    return [
-        WordCardOut(
-            word_id=w.id,
-            word=w.word,
-            meaning_en=w.meaning_en,
-            meaning_ta=w.meaning_ta,
-            synonyms=list(w.synonyms or []),
-            example_sentence=w.example_sentence,
-            example_sentence_ta=w.example_sentence_ta,
-            difficulty=w.difficulty,
-            lesson_number=w.lesson_number,
-            lesson_title=_unit_title(w.lesson_number),
-            latest_status=status_map.get(w.id),
-        )
-        for w in words
-    ]
+        words = [w for w in words if status_map.get(w["word_id"]) == "need_practice"]
+    return [WordCardOut(**w, latest_status=status_map.get(w["word_id"])) for w in words]
 
 
 @router.post("/flashcard", response_model=FlashcardMarkOut)
@@ -482,10 +506,13 @@ def submit_synonym_test(
 
 
 @router.get("/summary", response_model=PracticeSummaryOut)
-def practice_summary(user: Profile = Depends(get_current_user), db: Session = Depends(get_db)):
-    published_count = int(
-        db.scalar(select(func.count(VocabularyWord.id)).where(VocabularyWord.status == VocabularyStatus.PUBLISHED)) or 0
-    )
+def practice_summary(
+    response: Response,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    response.headers["Cache-Control"] = "private, max-age=30"
+    published_count = len(_cached_published_word_dicts(db))
     quiz_types = (*SYNONYM_QUIZ_TYPES, VocabularyActivityType.SPELLING)
     grouped = db.execute(
         select(

@@ -157,10 +157,10 @@ export default function DashboardPage() {
           Choose what to practise
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-          <Link to="/lessons" className="block">
-            <Card className="h-full p-5 transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-lift">
+          <Link to="/lessons" className="group block">
+            <Card className="h-full p-5 transition duration-150 group-hover:-translate-y-0.5 group-hover:border-brand-300 group-hover:shadow-lift">
               <div className="flex items-start gap-4">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100">
                   <BookOpen size={24} aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -172,10 +172,10 @@ export default function DashboardPage() {
               </div>
             </Card>
           </Link>
-          <Link to="/synonyms" className="block">
-            <Card className="h-full p-5 transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-lift">
+          <Link to="/synonyms" className="group block">
+            <Card className="h-full p-5 transition duration-150 group-hover:-translate-y-0.5 group-hover:border-mint-300 group-hover:shadow-lift">
               <div className="flex items-start gap-4">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-mint-50 text-mint-700">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-mint-50 text-mint-700 ring-1 ring-mint-200">
                   <Headphones size={24} aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -187,25 +187,25 @@ export default function DashboardPage() {
               </div>
             </Card>
           </Link>
-          <Link to="/spelling" className="block">
-            <Card className="h-full p-5 transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-lift">
+          <Link to="/spelling" className="group block">
+            <Card className="h-full p-5 transition duration-150 group-hover:-translate-y-0.5 group-hover:border-sun-300 group-hover:shadow-lift">
               <div className="flex items-start gap-4">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sun-50 text-sun-700">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sun-50 text-sun-700 ring-1 ring-sun-200">
                   <Keyboard size={24} aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-lg font-extrabold text-ink">Listen &amp; Spell</h3>
+                  <h3 className="text-lg font-extrabold text-ink">Type Synonym</h3>
                   <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-                    Hear a word and type its exact spelling (case-sensitive).
+                    Type the right synonym for each word from Units 1–6 in sets of 5.
                   </p>
                 </div>
               </div>
             </Card>
           </Link>
-          <Link to={continueLesson ? `/lessons/${continueLesson.id}` : '/lessons'} className="block">
-            <Card className="h-full p-5 transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-lift">
+          <Link to={continueLesson ? `/lessons/${continueLesson.id}` : '/lessons'} className="group block">
+            <Card className="h-full p-5 transition duration-150 group-hover:-translate-y-0.5 group-hover:border-rose-300 group-hover:shadow-lift">
               <div className="flex items-start gap-4">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 ring-1 ring-rose-200">
                   <ClipboardList size={24} aria-hidden="true" />
                 </span>
                 <div className="min-w-0 flex-1">

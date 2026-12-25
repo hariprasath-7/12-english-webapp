@@ -5,7 +5,7 @@ export default function ScorePill({ correct = 0, wrong = 0, showLabels = false, 
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-2 rounded-full border border-line bg-white px-2.5 py-1 text-xs font-extrabold',
+        'inline-flex items-center gap-2 rounded-full border border-line bg-white px-2.5 py-1 text-xs font-extrabold tabular-nums shadow-[0_1px_2px_rgba(24,28,39,0.04)]',
         className,
       )}
       aria-label={`${correct} correct, ${wrong} wrong`}

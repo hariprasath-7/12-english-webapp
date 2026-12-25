@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import App from './App';
+import { bindQueryCachePersistence, hydrateQueryCache } from './utils/queryCache';
 import './index.css';
 
 const queryClient = new QueryClient({
@@ -11,13 +12,17 @@ const queryClient = new QueryClient({
     queries: {
       retry: 1,
       refetchOnWindowFocus: false,
-      staleTime: 30_000,
+      staleTime: 60_000,
+      gcTime: 24 * 60 * 60_000,
     },
     mutations: {
       retry: 0,
     },
   },
 });
+
+hydrateQueryCache(queryClient);
+bindQueryCachePersistence(queryClient);
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { NavLink, Link, Outlet, useNavigate } from 'react-router-dom';
-import { BookOpen, Headphones, Keyboard, LineChart, LogOut, ShieldCheck } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { BookOpen, Headphones, Keyboard, LineChart, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../features/auth/AuthContext';
+import { clearPersistedQueryCache } from '../utils/queryCache';
 import { cn } from '../utils/cn';
 import { initials } from '../utils/format';
 
@@ -14,7 +17,7 @@ const NAV_ITEMS = [
 export function BrandMark({ tone = 'light' }) {
   return (
     <Link to="/" className="inline-flex items-center gap-2.5">
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm shadow-brand-600/30">
+      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm shadow-brand-600/30 ring-1 ring-brand-700/20">
         <BookOpen size={19} aria-hidden="true" />
       </span>
       <span className="leading-tight">
@@ -37,15 +40,22 @@ function SidebarLink({ to, icon: Icon, label }) {
       to={to}
       className={({ isActive }) =>
         cn(
-          'flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors',
+          'relative flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all',
           isActive
-            ? 'bg-brand-50 text-brand-700 ring-1 ring-brand-100'
-            : 'text-ink-soft hover:bg-paper-deep hover:text-ink',
+            ? 'bg-brand-50 font-bold text-brand-800 shadow-[inset_0_0_0_1px_var(--color-brand-200)]'
+            : 'text-ink-soft hover:bg-paper hover:text-ink',
         )
       }
     >
-      <Icon size={17} aria-hidden="true" />
-      <span>{label}</span>
+      {({ isActive }) => (
+        <>
+          {isActive && (
+            <span className="absolute top-2 bottom-2 left-0 w-1 rounded-r-full bg-brand-600" aria-hidden="true" />
+          )}
+          <Icon size={17} className={isActive ? 'text-brand-600' : 'text-ink-muted'} aria-hidden="true" />
+          <span>{label}</span>
+        </>
+      )}
     </NavLink>
   );
 }
@@ -53,54 +63,76 @@ function SidebarLink({ to, icon: Icon, label }) {
 export default function StudentLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
 
   const handleLogout = async () => {
     await logout();
     navigate('/login', { replace: true });
   };
 
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    clearPersistedQueryCache();
+    try {
+      await queryClient.invalidateQueries();
+    } finally {
+      setTimeout(() => setRefreshing(false), 350);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-paper md:flex">
-      {/* Desktop Left Sidebar — organized for Synonyms today and future sections (Antonyms, 2M, 5M) */}
-      <aside className="hidden md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:border-r md:border-line/80 md:bg-white">
-        <div className="flex h-16 items-center border-b border-line/60 px-5">
+      {/* Desktop Left Sidebar */}
+      <aside className="hidden md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:border-r md:border-line md:bg-white md:shadow-[2px_0_16px_rgba(24,28,39,0.03)]">
+        <div className="flex h-16 items-center justify-between border-b border-line/80 px-4">
           <BrandMark />
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="rounded-lg p-1.5 text-ink-muted transition hover:bg-paper hover:text-brand-700"
+            aria-label="Refresh cached data"
+            title="Refresh data"
+          >
+            <RefreshCw size={15} className={cn(refreshing && 'animate-spin text-brand-600')} aria-hidden="true" />
+          </button>
         </div>
 
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-5" aria-label="Main navigation">
+        <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5" aria-label="Main navigation">
           <div className="space-y-1">
-            <p className="px-3 text-[10px] font-bold tracking-wider text-ink-muted uppercase">Learn</p>
+            <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-ink-muted uppercase">Learn</p>
             <SidebarLink to="/lessons" icon={BookOpen} label="Study Materials" />
             <SidebarLink to="/progress" icon={LineChart} label="Progress" />
           </div>
 
           <div className="space-y-1">
-            <p className="px-3 text-[10px] font-bold tracking-wider text-ink-muted uppercase">Synonyms</p>
+            <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-ink-muted uppercase">Synonyms</p>
             <SidebarLink to="/synonyms" icon={Headphones} label="Synonyms Practice" />
             <SidebarLink to="/spelling" icon={Keyboard} label="Type Synonym" />
           </div>
         </nav>
 
-        <div className="space-y-2 border-t border-line/60 p-3">
+        <div className="space-y-2 border-t border-line/80 bg-paper/40 p-3">
           {user?.role === 'admin' && (
             <Link
               to="/admin"
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-paper px-3 py-2 text-xs font-bold text-ink-soft hover:border-brand-200 hover:text-brand-700"
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2 text-xs font-bold text-ink-soft shadow-[0_1px_2px_rgba(24,28,39,0.04)] transition hover:border-brand-300 hover:text-brand-700"
             >
               <ShieldCheck size={14} aria-hidden="true" /> Admin Panel
             </Link>
           )}
-          <div className="flex items-center gap-2 rounded-xl border border-line bg-paper/60 p-2">
+          <div className="flex items-center gap-2 rounded-xl border border-line bg-white p-2 shadow-[0_1px_2px_rgba(24,28,39,0.04)]">
             <Link to="/profile" className="flex min-w-0 flex-1 items-center gap-2" aria-label="Open profile">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
                 {initials(user?.full_name || user?.email)}
               </span>
-              <span className="truncate text-xs font-semibold text-ink">{user?.full_name || 'Student'}</span>
+              <span className="truncate text-xs font-bold text-ink">{user?.full_name || 'Student'}</span>
             </Link>
             <button
               type="button"
               onClick={handleLogout}
-              className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-paper-deep hover:text-ink"
+              className="shrink-0 rounded-lg p-1.5 text-ink-muted transition hover:bg-paper-deep hover:text-rose-600"
               aria-label="Sign out"
               title="Sign out"
             >
@@ -113,10 +145,19 @@ export default function StudentLayout() {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Header */}
-        <header className="sticky top-0 z-40 border-b border-line/70 bg-paper/90 backdrop-blur-md md:hidden">
-          <div className="flex h-14 items-center justify-between gap-3 px-4">
+        <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur-md md:hidden">
+          <div className="flex h-14 items-center justify-between gap-2 px-4">
             <BrandMark />
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleRefresh}
+                className="rounded-lg p-2 text-ink-muted hover:bg-paper hover:text-brand-700"
+                aria-label="Refresh cached data"
+                title="Refresh data"
+              >
+                <RefreshCw size={16} className={cn(refreshing && 'animate-spin text-brand-600')} aria-hidden="true" />
+              </button>
               {user?.role === 'admin' && (
                 <Link
                   to="/admin"
@@ -145,7 +186,7 @@ export default function StudentLayout() {
 
       {/* Mobile Bottom Nav */}
       <nav
-        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 backdrop-blur-md md:hidden"
+        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 shadow-[0_-4px_16px_rgba(24,28,39,0.05)] backdrop-blur-md md:hidden"
         aria-label="Mobile navigation"
       >
         <div className="mx-auto grid max-w-md grid-cols-4 px-2 py-1.5">
@@ -167,12 +208,12 @@ export default function StudentLayout() {
                     <span
                       className={cn(
                         'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-                        isActive && 'bg-brand-50',
+                        isActive && 'bg-brand-50 ring-1 ring-brand-200',
                       )}
                     >
                       <Icon size={19} aria-hidden="true" />
                     </span>
-                    <span>{item.shortLabel || item.label}</span>
+                    <span className={cn(isActive && 'font-bold')}>{item.shortLabel || item.label}</span>
                   </>
                 )}
               </NavLink>
