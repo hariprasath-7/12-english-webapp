@@ -157,21 +157,6 @@ export default function DashboardPage() {
           Choose what to practise
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-          <Link to="/lessons" className="group block">
-            <Card className="h-full p-5 transition duration-150 group-hover:-translate-y-0.5 group-hover:border-brand-300 group-hover:shadow-lift">
-              <div className="flex items-start gap-4">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-brand-100">
-                  <BookOpen size={24} aria-hidden="true" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-lg font-extrabold text-ink">Study Materials</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-                    Read lessons and learn answers in simple English and Tamil.
-                  </p>
-                </div>
-              </div>
-            </Card>
-          </Link>
           <Link to="/synonyms" className="group block">
             <Card className="h-full p-5 transition duration-150 group-hover:-translate-y-0.5 group-hover:border-mint-300 group-hover:shadow-lift">
               <div className="flex items-start gap-4">

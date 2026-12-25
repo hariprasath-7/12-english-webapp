@@ -1,4 +1,4 @@
-import { Routes, Route, Link } from 'react-router-dom';
+import { Routes, Route, Link, Navigate } from 'react-router-dom';
 import { ArrowLeft, Compass } from 'lucide-react';
 
 import { AuthProvider } from './features/auth/AuthContext';
@@ -65,7 +65,8 @@ export default function App() {
 
         <Route element={<RequireAuth />}>
           <Route element={<StudentLayout />}>
-            <Route path="/" element={<DashboardPage />} />
+            <Route path="/" element={<Navigate to="/synonyms" replace />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/lessons" element={<LessonsPage />} />
             <Route path="/lessons/:chapterId" element={<ChapterDetailPage />} />
             <Route path="/lessons/:chapterId/study" element={<StudyPage />} />

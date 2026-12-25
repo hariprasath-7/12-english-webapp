@@ -4,32 +4,33 @@
   --font-sans: 'Plus Jakarta Sans', 'Noto Sans Tamil', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-tamil: 'Noto Sans Tamil', 'Plus Jakarta Sans', sans-serif;
 
-  --color-paper: #f7f4ee;
-  --color-paper-deep: #ede7dc;
-  --color-ink: #181c27;
-  --color-ink-soft: #434a5e;
-  --color-ink-muted: #6c7387;
-  --color-line: #dfd7c9;
+  /* Premium Scholar Palette: Deep Sapphire-Indigo + Warm Gold + Emerald on Porcelain */
+  --color-paper: #f8f9fc;
+  --color-paper-deep: #eef1f6;
+  --color-ink: #0f172a;
+  --color-ink-soft: #334155;
+  --color-ink-muted: #64748b;
+  --color-line: #e2e8f0;
 
-  --color-brand-50: #eef0ff;
-  --color-brand-100: #e0e3ff;
-  --color-brand-200: #c7cbff;
-  --color-brand-300: #a5a8ff;
-  --color-brand-400: #837ffb;
-  --color-brand-500: #6a5df5;
-  --color-brand-600: #5a44e8;
-  --color-brand-700: #4c36cc;
-  --color-brand-800: #3f2fa5;
-  --color-brand-900: #362d82;
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-300: #a5b4fc;
+  --color-brand-400: #6366f1;
+  --color-brand-500: #4338ca;
+  --color-brand-600: #312e81;
+  --color-brand-700: #1e1b4b;
+  --color-brand-800: #17153b;
+  --color-brand-900: #0f0e29;
 
-  --color-sun-50: #fff8eb;
-  --color-sun-100: #ffefc6;
-  --color-sun-200: #ffdd88;
-  --color-sun-300: #ffc54a;
-  --color-sun-400: #ffac1c;
-  --color-sun-500: #f98b07;
-  --color-sun-600: #dd6702;
-  --color-sun-700: #b74906;
+  --color-sun-50: #fffbeb;
+  --color-sun-100: #fef3c7;
+  --color-sun-200: #fde68a;
+  --color-sun-300: #fcd34d;
+  --color-sun-400: #f59e0b;
+  --color-sun-500: #d97706;
+  --color-sun-600: #b45309;
+  --color-sun-700: #92400e;
 
   --color-mint-50: #ecfdf5;
   --color-mint-100: #d1fae5;
@@ -47,8 +48,8 @@
   --color-rose-700: #be123c;
   --color-rose-800: #9f1239;
 
-  --shadow-soft: 0 1px 2px rgba(24, 28, 39, 0.05), 0 6px 20px rgba(24, 28, 39, 0.06);
-  --shadow-lift: 0 3px 8px rgba(24, 28, 39, 0.06), 0 16px 36px rgba(24, 28, 39, 0.11);
+  --shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.05);
+  --shadow-lift: 0 4px 10px rgba(15, 23, 42, 0.06), 0 18px 40px rgba(15, 23, 42, 0.1);
 
   --animate-fade-up: fade-up 0.35s ease-out both;
   --animate-pop: pop 0.2s ease-out both;
@@ -114,7 +115,7 @@
     line-height: 1.8;
   }
   .bg-dots {
-    background-image: radial-gradient(rgba(90, 68, 232, 0.12) 1px, transparent 1px);
+    background-image: radial-gradient(rgba(49, 46, 129, 0.12) 1px, transparent 1px);
     background-size: 18px 18px;
   }
 }

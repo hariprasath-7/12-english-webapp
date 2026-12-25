@@ -187,7 +187,7 @@ describe('Student dashboard', () => {
       progress: { learned: 2, needs_practice: 1, learning: 0, total: 3 },
     };
     renderApp({
-      route: '/',
+      route: '/dashboard',
       token: 'student-token',
       profile: STUDENT_PROFILE,
       lessons: [lesson],

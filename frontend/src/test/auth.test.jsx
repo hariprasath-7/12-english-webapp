@@ -55,7 +55,7 @@ describe('Login flow and protected routes', () => {
     expect(screen.queryByRole('button', { name: /continue with google/i })).not.toBeInTheDocument();
   });
 
-  it('signs in with the local dev login form and opens the dashboard', async () => {
+  it('signs in with the local dev login form and opens Synonyms Practice', async () => {
     const user = userEvent.setup();
     const { fetchMock } = renderApp({
       route: '/',
@@ -69,6 +69,8 @@ describe('Login flow and protected routes', () => {
             user: { ...STUDENT_PROFILE, email: body.email, full_name: body.full_name || 'Student' },
           }),
         },
+        { method: 'GET', path: '/api/v1/practice/lessons', response: [] },
+        { method: 'GET', path: '/api/v1/practice/words', response: [] },
       ],
     });
 
@@ -76,8 +78,7 @@ describe('Login flow and protected routes', () => {
     await user.type(screen.getByLabelText(/your name/i), 'Kavya');
     await user.click(screen.getByRole('button', { name: /^sign in$/i }));
 
-    expect(await screen.findByText(/learn a little english today/i)).toBeInTheDocument();
-    expect(screen.getByText(/good (morning|afternoon|evening), kavya/i)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /synonyms \(pdf units 1–6\)/i })).toBeInTheDocument();
     expect(window.localStorage.getItem('padikkalam_token_v1')).toBe('tok-123');
     expect(callsTo(fetchMock, 'POST', '/api/v1/auth/dev-login')).toHaveLength(1);
   });
@@ -100,8 +101,16 @@ describe('Login flow and protected routes', () => {
   });
 
   it('blocks students from the admin area', async () => {
-    renderApp({ route: '/admin', token: 'student-token', profile: STUDENT_PROFILE });
-    expect(await screen.findByText(/learn a little english today/i)).toBeInTheDocument();
+    renderApp({
+      route: '/admin',
+      token: 'student-token',
+      profile: STUDENT_PROFILE,
+      routes: [
+        { method: 'GET', path: '/api/v1/practice/lessons', response: [] },
+        { method: 'GET', path: '/api/v1/practice/words', response: [] },
+      ],
+    });
+    expect(await screen.findByRole('heading', { name: /synonyms \(pdf units 1–6\)/i })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /content dashboard/i })).not.toBeInTheDocument();
   });
 
@@ -135,25 +144,32 @@ describe('Login flow and protected routes', () => {
     expect(screen.getAllByRole('link', { name: /publishing/i }).length).toBeGreaterThan(0);
   });
 
-  it('shows student navigation and opens the lessons page', async () => {
-    const user = userEvent.setup();
-    renderApp({ route: '/', token: 'student-token', profile: STUDENT_PROFILE, lessons: [LESSON] });
+  it('shows student navigation without Study Materials and opens Progress', async () => {
+    renderApp({
+      route: '/',
+      token: 'student-token',
+      profile: STUDENT_PROFILE,
+      routes: [
+        { method: 'GET', path: '/api/v1/practice/lessons', response: [] },
+        { method: 'GET', path: '/api/v1/practice/words', response: [] },
+      ],
+    });
 
-    expect(await screen.findByText(/learn a little english today/i)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /synonyms \(pdf units 1–6\)/i })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /synonyms/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /type synonym|type/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /progress/i }).length).toBeGreaterThan(0);
-
-    const lessonsLinks = screen.getAllByRole('link', { name: /study materials|materials/i });
-    expect(lessonsLinks.length).toBeGreaterThan(0);
-    await user.click(lessonsLinks[0]);
-
-    expect(await screen.findByRole('heading', { name: /your english lessons/i })).toBeInTheDocument();
-    expect(await screen.findByText('The Joy of Learning')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /study materials|materials/i })).not.toBeInTheDocument();
   });
 
-  it('shows the dashboard empty state when no lessons are published', async () => {
-    renderApp({ route: '/', token: 'student-token', profile: STUDENT_PROFILE, lessons: [] });
+  it('shows the dashboard empty state when visiting /dashboard with no lessons', async () => {
+    renderApp({ route: '/dashboard', token: 'student-token', profile: STUDENT_PROFILE, lessons: [] });
     expect(await screen.findByText(/no lessons published yet/i)).toBeInTheDocument();
+  });
+
+  it('still renders /lessons when visited directly', async () => {
+    renderApp({ route: '/lessons', token: 'student-token', profile: STUDENT_PROFILE, lessons: [LESSON] });
+    expect(await screen.findByRole('heading', { name: /your english lessons/i })).toBeInTheDocument();
+    expect(await screen.findByText('The Joy of Learning')).toBeInTheDocument();
   });
 });
