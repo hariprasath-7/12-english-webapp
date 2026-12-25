@@ -174,7 +174,7 @@ function buildMcqOptions(target, mode, allWords) {
   return distractors.length === 3 ? shuffle([correct, ...distractors]) : null;
 }
 
-export function buildLocalTestQuestions({ words, lessonNumber, count = 5, wordIds }) {
+export function buildLocalTestQuestions({ words, lessonNumber, count = 5, wordIds, forceMode }) {
   if (!Array.isArray(words) || words.length < 4) return [];
   let pool;
   if (wordIds?.length) {
@@ -189,7 +189,7 @@ export function buildLocalTestQuestions({ words, lessonNumber, count = 5, wordId
   const selected = count === 0 ? shuffled : shuffled.slice(0, count);
   return selected
     .map((word, idx) => {
-      const mode = idx % 2 === 0 ? 'choose' : 'meaning';
+      const mode = forceMode || (idx % 2 === 0 ? 'choose' : 'meaning');
       const options = buildMcqOptions(word, mode, words);
       if (!options) return null;
       return {

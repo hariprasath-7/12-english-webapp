@@ -463,18 +463,31 @@ function WrittenStudy({ question, state, setState, error }) {
   );
 }
 
+const STUDY_SET_SIZE = 5;
+
+function chunkQuestions(items, size) {
+  const out = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
 export default function StudyPage() {
   const { chapterId } = useParams();
   const questionsQuery = useStudyQuestions(chapterId);
   const lessonQuery = useLesson(chapterId);
-  const [index, setIndex] = useState(0);
+  const [setIdx, setSetIdx] = useState(0);
   const [responses, setResponses] = useState({});
-  const [repeatIds, setRepeatIds] = useState(null);
-  const [roundNumber, setRoundNumber] = useState(1);
+  const [customQueueIds, setCustomQueueIds] = useState(null);
+  const [masteredIds, setMasteredIds] = useState(() => new Set());
+  const [setDone, setSetDone] = useState(false);
+  const [requeueNotice, setRequeueNotice] = useState('');
 
   const allQuestions = questionsQuery.data || [];
-  const questions = repeatIds ? allQuestions.filter((q) => repeatIds.includes(q.id)) : allQuestions;
-  const current = questions[index];
+  const sets = chunkQuestions(allQuestions, STUDY_SET_SIZE);
+  const currentSet = sets[setIdx] || [];
+  const questionById = new Map(allQuestions.map((q) => [q.id, q]));
+  const queueIds = customQueueIds ?? currentSet.map((q) => q.id);
+  const current = queueIds.length > 0 ? questionById.get(queueIds[0]) : undefined;
   const lesson = lessonQuery.data;
 
   const updateQuestionState = (questionId, patch) => {
@@ -485,6 +498,7 @@ export default function StudyPage() {
   };
 
   const questionStatus = (question) => {
+    if (masteredIds.has(question.id)) return 'correct';
     const state = responses[question.id];
     if (!state) return 'unseen';
     if (state.mcqResult) return state.mcqResult.is_correct ? 'correct' : 'wrong';
@@ -495,33 +509,59 @@ export default function StudyPage() {
     return 'unseen';
   };
 
-  const missedInPass = questions.filter((q) => questionStatus(q) === 'wrong');
+  const setMasteredCount = currentSet.filter((q) => questionStatus(q) === 'correct').length;
   const correctCount = allQuestions.filter((q) => questionStatus(q) === 'correct').length;
   const wrongCount = allQuestions.filter((q) => questionStatus(q) === 'wrong').length;
 
-  const handleRepeatMissed = () => {
-    const nextIds = missedInPass.map((q) => q.id);
-    if (nextIds.length === 0) return;
-    setResponses((prev) => {
-      const updated = { ...prev };
-      nextIds.forEach((id) => {
-        delete updated[id];
+  const handleAdvance = () => {
+    if (!current) return;
+    const status = questionStatus(current);
+    const rest = queueIds.slice(1);
+
+    if (status === 'correct') {
+      const nextMastered = new Set([...masteredIds, current.id]);
+      setMasteredIds(nextMastered);
+      setRequeueNotice('');
+      if (rest.length === 0) {
+        setCustomQueueIds([]);
+        setSetDone(true);
+      } else {
+        setCustomQueueIds(rest);
+      }
+    } else if (status === 'wrong') {
+      // Clear previous wrong response and push back to the end of THIS Set of 5!
+      setResponses((prev) => {
+        const updated = { ...prev };
+        delete updated[current.id];
+        return updated;
       });
-      return updated;
-    });
-    setRepeatIds(nextIds);
-    setRoundNumber((r) => r + 1);
-    setIndex(0);
+      setCustomQueueIds([...rest, current.id]);
+      setRequeueNotice('That missed question will come back in this set until you answer it right!');
+    } else {
+      // Unanswered item stays in the set queue
+      setCustomQueueIds([...rest, current.id]);
+      setRequeueNotice('');
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const goTo = (nextIndex) => {
-    if (nextIndex < 0 || nextIndex >= questions.length) return;
-    setIndex(nextIndex);
+  const openNextSet = () => {
+    const nextIdx = setIdx + 1;
+    setSetIdx(nextIdx);
+    setCustomQueueIds(null);
+    setSetDone(false);
+    setRequeueNotice('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const positionPct = questions.length ? ((index + 1) / questions.length) * 100 : 0;
+  const jumpToQuestion = (targetId) => {
+    if (setDone) setSetDone(false);
+    const without = queueIds.filter((id) => id !== targetId);
+    setCustomQueueIds([targetId, ...without]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const setPct = currentSet.length ? Math.round((setMasteredCount / currentSet.length) * 100) : 0;
   const statusStyles = {
     correct: 'border-mint-500 bg-mint-50 text-mint-800',
     wrong: 'border-rose-400 bg-rose-50 text-rose-700',
@@ -530,6 +570,8 @@ export default function StudyPage() {
   };
 
   const title = lesson ? `Unit ${lesson.chapter_number}: ${lesson.title}` : 'Study Mode';
+  const hasMoreSets = setIdx < sets.length - 1;
+  const currentStatus = current ? questionStatus(current) : 'unseen';
 
   return (
     <div className="mx-auto max-w-3xl animate-fade-up">
@@ -540,9 +582,13 @@ export default function StudyPage() {
         >
           <ArrowLeft size={16} aria-hidden="true" /> Back to lesson
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ScorePill correct={correctCount} wrong={wrongCount} showLabels />
-          {roundNumber > 1 && <Badge tone="sun">Repeat round {roundNumber}</Badge>}
+          {sets.length > 1 && (
+            <Badge tone="brand">
+              Set {setIdx + 1} / {sets.length}
+            </Badge>
+          )}
           <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
             <Sparkles size={13} aria-hidden="true" /> Study Mode
           </span>
@@ -556,7 +602,7 @@ export default function StudyPage() {
         <ErrorState error={questionsQuery.error} onRetry={questionsQuery.refetch} className="mt-6" />
       )}
 
-      {!questionsQuery.isLoading && !questionsQuery.isError && questions.length === 0 && (
+      {!questionsQuery.isLoading && !questionsQuery.isError && allQuestions.length === 0 && (
         <EmptyState
           className="mt-6"
           icon={BookOpen}
@@ -570,31 +616,61 @@ export default function StudyPage() {
         />
       )}
 
-      {current && (
+      {setDone && (
+        <Card className="mt-6 p-8 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-mint-50 text-mint-700">
+            <CheckCircle2 size={30} aria-hidden="true" />
+          </div>
+          <Badge tone="mint" className="mt-3">
+            {sets.length > 1 ? `Set ${setIdx + 1} of ${sets.length} Complete` : 'All Questions Mastered'}
+          </Badge>
+          <h2 className="mt-3 text-2xl font-extrabold text-ink">
+            All {currentSet.length} questions in this set mastered!
+          </h2>
+          <p className="mt-1 text-sm text-ink-soft">Every question was answered right before finishing this set.</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {hasMoreSets ? (
+              <Button size="lg" onClick={openNextSet} className="bg-mint-600 hover:bg-mint-700">
+                Next {(sets[setIdx + 1] || []).length} questions <ArrowRight size={16} aria-hidden="true" />
+              </Button>
+            ) : (
+              <Link to={`/lessons/${chapterId}`}>
+                <Button size="lg" variant="success">
+                  Finish lesson <CheckCircle2 size={16} aria-hidden="true" />
+                </Button>
+              </Link>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {!setDone && current && (
         <>
-          {/* Progress & navigator */}
+          {/* Progress & Set-of-5 navigator */}
           <div className="mt-5 space-y-3">
             <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
               <span>
-                Question {index + 1} of {questions.length}
+                {sets.length > 1 ? `Set ${setIdx + 1} · ` : ''}
+                {setMasteredCount}/{currentSet.length} mastered
               </span>
-              <span>{Math.round(positionPct)}% through this lesson</span>
+              <span>{queueIds.length} left in this set</span>
             </div>
-            <ProgressBar value={positionPct} label="Lesson progress" />
+            <ProgressBar value={setPct} label="Set mastery progress" />
             <div className="flex flex-wrap gap-1.5" aria-label="Question navigator">
-              {questions.map((question, i) => {
+              {currentSet.map((question, i) => {
                 const status = questionStatus(question);
+                const isCurrent = question.id === current.id;
                 return (
                   <button
                     key={question.id}
                     type="button"
-                    onClick={() => goTo(i)}
+                    onClick={() => jumpToQuestion(question.id)}
                     aria-label={`Question ${i + 1} (${status})`}
-                    aria-current={i === index ? 'step' : undefined}
+                    aria-current={isCurrent ? 'step' : undefined}
                     className={cn(
                       'flex h-8 w-8 items-center justify-center rounded-lg border text-xs font-extrabold transition hover:scale-105',
                       statusStyles[status],
-                      i === index && 'ring-2 ring-brand-500 ring-offset-2 ring-offset-paper',
+                      isCurrent && 'ring-2 ring-brand-500 ring-offset-2 ring-offset-paper',
                     )}
                   >
                     {i + 1}
@@ -603,6 +679,12 @@ export default function StudyPage() {
               })}
             </div>
           </div>
+
+          {requeueNotice && (
+            <p className="mt-4 rounded-xl border border-sun-200 bg-sun-50 px-3.5 py-2 text-xs font-bold text-sun-800">
+              {requeueNotice}
+            </p>
+          )}
 
           {/* Question card */}
           <Card key={current.id} className="mt-5 overflow-hidden animate-fade-up">
@@ -659,25 +741,19 @@ export default function StudyPage() {
           </Card>
 
           {/* Footer navigation */}
-          <div className="mt-5 flex items-center justify-between gap-3">
-            <Button variant="secondary" onClick={() => goTo(index - 1)} disabled={index === 0}>
-              <ArrowLeft size={16} aria-hidden="true" /> Previous
-            </Button>
-            {index < questions.length - 1 ? (
-              <Button onClick={() => goTo(index + 1)}>
-                Next question <ArrowRight size={16} aria-hidden="true" />
+          <div className="mt-5 flex items-center justify-end gap-3">
+            {currentStatus === 'wrong' ? (
+              <Button onClick={handleAdvance} variant="sun">
+                <RotateCcw size={16} aria-hidden="true" /> Next (will come back in this set)
               </Button>
-            ) : missedInPass.length > 0 ? (
-              <Button onClick={handleRepeatMissed} variant="sun">
-                <RotateCcw size={16} aria-hidden="true" /> Repeat {missedInPass.length} missed question
-                {missedInPass.length === 1 ? '' : 's'}
+            ) : currentStatus === 'correct' && queueIds.length === 1 ? (
+              <Button onClick={handleAdvance} variant="success">
+                {hasMoreSets ? 'Finish set' : 'Finish for now'} <CheckCircle2 size={16} aria-hidden="true" />
               </Button>
             ) : (
-              <Link to={`/lessons/${chapterId}`}>
-                <Button variant="success">
-                  Finish for now <CheckCircle2 size={16} aria-hidden="true" />
-                </Button>
-              </Link>
+              <Button onClick={handleAdvance}>
+                Next question <ArrowRight size={16} aria-hidden="true" />
+              </Button>
             )}
           </div>
 

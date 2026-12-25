@@ -351,14 +351,27 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
     filtered.sort((a, b) => (a.lesson_number || 99) - (b.lesson_number || 99) || a.word.localeCompare(b.word));
     return filtered;
   });
+
   const [allDeckWords, setAllDeckWords] = useState(() => initialWords || []);
-  const [words, setWords] = useState(() => initialWords || []);
-  const [retryQueue, setRetryQueue] = useState([]);
-  const [masteredIds, setMasteredIds] = useState(() => new Set());
-  const [roundNumber, setRoundNumber] = useState(1);
-  const [index, setIndex] = useState(0);
+  const sets = chunkArray(allDeckWords, TEST_SET_SIZE);
+  const [setIdx, setSetIdx] = useState(0);
+  // phase: 'learn' | 'quiz' | 'set_done' | 'all_done'
+  const [phase, setPhase] = useState('learn');
+  const [learnQueue, setLearnQueue] = useState(() =>
+    initialWords ? chunkArray(initialWords, TEST_SET_SIZE)[0] || [] : [],
+  );
+  const [learnMasteredIds, setLearnMasteredIds] = useState(() => new Set());
   const [flipped, setFlipped] = useState(false);
-  const [done, setDone] = useState(false);
+  const [requeueNotice, setRequeueNotice] = useState('');
+
+  // Quick Quiz state for the same Set of 5 words
+  const [quizQueue, setQuizQueue] = useState([]);
+  const [quizMasteredIds, setQuizMasteredIds] = useState(() => new Set());
+  const [selectedOption, setSelectedOption] = useState(null);
+  const [quizFeedback, setQuizFeedback] = useState(null);
+  const [sessionCorrect, setSessionCorrect] = useState(0);
+  const [sessionWrong, setSessionWrong] = useState(0);
+
   const [loading, setLoading] = useState(() => initialWords === null);
   const [error, setError] = useState('');
 
@@ -373,14 +386,14 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
         });
         if (cancelled) return;
         const list = Array.isArray(data) ? data : [];
+        const firstSet = chunkArray(list, TEST_SET_SIZE)[0] || [];
         setAllDeckWords(list);
-        setWords(list);
-        setRetryQueue([]);
-        setMasteredIds(new Set());
-        setRoundNumber(1);
-        setIndex(0);
+        setSetIdx(0);
+        setPhase('learn');
+        setLearnQueue(firstSet);
+        setLearnMasteredIds(new Set());
         setFlipped(false);
-        setDone(false);
+        setRequeueNotice('');
       } catch (err) {
         if (!cancelled) setError(getErrorMessage(err));
       } finally {
@@ -392,11 +405,45 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
     };
   }, [lessonNumber, onlyWeak, initialWords]);
 
-  const handleMark = (status) => {
-    const card = words[index];
+  const currentSetWords = sets[setIdx] || [];
+  const totalSets = sets.length;
+  const poolForQuiz = cachedWords.length >= 4 ? cachedWords : allDeckWords;
+
+  const startQuizForCurrentSet = (setWords) => {
+    const wordIds = setWords.map((w) => w.word_id);
+    const qs = buildLocalTestQuestions({ words: poolForQuiz, wordIds, count: 0, forceMode: 'choose' });
+    if (qs.length === 0) {
+      // Fallback when fewer than 4 total words exist (cannot build 4 distinct options)
+      flushAttempts().then(invalidateStats);
+      setPhase(setIdx < totalSets - 1 ? 'set_done' : 'all_done');
+      return;
+    }
+    setQuizQueue(qs);
+    setQuizMasteredIds(new Set());
+    setSelectedOption(null);
+    setQuizFeedback(null);
+    setRequeueNotice('');
+    setPhase('quiz');
+    speakText(qs[0].speech_text, { speed });
+  };
+
+  const openSet = (nextIdx) => {
+    const nextWords = sets[nextIdx] || [];
+    setSetIdx(nextIdx);
+    setPhase('learn');
+    setLearnQueue(nextWords);
+    setLearnMasteredIds(new Set());
+    setFlipped(false);
+    setRequeueNotice('');
+    setQuizQueue([]);
+    setQuizMasteredIds(new Set());
+    setSelectedOption(null);
+    setQuizFeedback(null);
+  };
+
+  const handleMarkLearn = (status) => {
+    const card = learnQueue[0];
     if (!card) return;
-    // Instant UI update + background sync
-    setWords((prev) => prev.map((w, i) => (i === index ? { ...w, latest_status: status } : w)));
     setAllDeckWords((prev) => prev.map((w) => (w.word_id === card.word_id ? { ...w, latest_status: status } : w)));
     queryClient.setQueryData(['practice', 'words', 'all'], (prev) =>
       Array.isArray(prev) ? prev.map((w) => (w.word_id === card.word_id ? { ...w, latest_status: status } : w)) : prev,
@@ -407,34 +454,67 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
       submitted_answer: status,
     });
 
-    const isGotIt = status === 'got_it';
-    if (isGotIt) {
-      setMasteredIds((prev) => new Set([...prev, card.word_id]));
-    }
-    const nextRetry = isGotIt
-      ? retryQueue.filter((w) => w.word_id !== card.word_id)
-      : retryQueue.some((w) => w.word_id === card.word_id)
-        ? retryQueue
-        : [...retryQueue, { ...card, latest_status: status }];
+    const rest = learnQueue.slice(1);
+    setFlipped(false);
 
-    if (index >= words.length - 1) {
-      if (nextRetry.length > 0) {
-        // Repeat cards marked "Need Practice" until every card is marked "Got It".
-        setWords(nextRetry);
-        setRetryQueue([]);
-        setRoundNumber((r) => r + 1);
-        setIndex(0);
-        setFlipped(false);
-        flushAttempts();
+    if (status === 'got_it') {
+      const nextMastered = new Set([...learnMasteredIds, card.word_id]);
+      setLearnMasteredIds(nextMastered);
+      setRequeueNotice('');
+      if (rest.length === 0) {
+        startQuizForCurrentSet(currentSetWords);
       } else {
-        setRetryQueue([]);
-        setDone(true);
-        flushAttempts().then(invalidateStats);
+        setLearnQueue(rest);
       }
     } else {
-      setRetryQueue(nextRetry);
-      setIndex((i) => i + 1);
-      setFlipped(false);
+      // Put "Need Practice" card straight back at the end of THIS Set of 5!
+      setLearnQueue([...rest, { ...card, latest_status: 'need_practice' }]);
+      setRequeueNotice(`"${card.word}" added back to this set — we'll show it again until you tap Got It.`);
+    }
+  };
+
+  const handleSelectQuizOption = (opt) => {
+    const q = quizQueue[0];
+    if (!q || quizFeedback) return;
+    const res = gradeLocalTestQuestion({ question: q, selectedAnswer: opt, allWords: poolForQuiz });
+    setSelectedOption(opt);
+    setQuizFeedback(res);
+    enqueueAttempt({
+      word_id: q.word_id,
+      activity_type: 'synonym_mcq',
+      submitted_answer: opt,
+    });
+    if (res.is_correct) {
+      setSessionCorrect((c) => c + 1);
+    } else {
+      setSessionWrong((w) => w + 1);
+    }
+  };
+
+  const handleNextQuizQuestion = () => {
+    const q = quizQueue[0];
+    if (!q || !quizFeedback) return;
+    const rest = quizQueue.slice(1);
+    setSelectedOption(null);
+    setQuizFeedback(null);
+
+    if (quizFeedback.is_correct) {
+      const nextMastered = new Set([...quizMasteredIds, q.word_id]);
+      setQuizMasteredIds(nextMastered);
+      setRequeueNotice('');
+      if (rest.length === 0) {
+        flushAttempts().then(invalidateStats);
+        setPhase(setIdx < totalSets - 1 ? 'set_done' : 'all_done');
+      } else {
+        setQuizQueue(rest);
+        speakText(rest[0].speech_text, { speed });
+      }
+    } else {
+      // Wrong answer comes straight back at the end of THIS Set of 5 until answered right!
+      const updatedQueue = [...rest, q];
+      setQuizQueue(updatedQueue);
+      setRequeueNotice(`"${q.speech_text}" will come back in this set until you answer it right!`);
+      speakText(updatedQueue[0].speech_text, { speed });
     }
   };
 
@@ -453,17 +533,48 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
     );
   }
 
-  if (done) {
+  if (phase === 'set_done') {
+    const nextCount = (sets[setIdx + 1] || []).length;
     return (
       <Card className="mx-auto max-w-xl p-8 text-center">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-mint-50 text-mint-700">
           <CheckCircle2 size={30} aria-hidden="true" />
         </div>
-        <h2 className="mt-4 text-2xl font-extrabold text-ink">
-          Great job! You finished all {allDeckWords.length} cards.
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <Badge tone="mint">
+            Set {setIdx + 1} of {totalSets} Mastered
+          </Badge>
+          <ScorePill correct={sessionCorrect} wrong={sessionWrong} showLabels />
+        </div>
+        <h2 className="mt-3 text-2xl font-extrabold text-ink">All {currentSetWords.length} words mastered!</h2>
+        <p className="font-tamil mt-1 text-sm text-ink-soft">அருமை! இந்த செட்டில் உள்ள எல்லா சொற்களையும் சரியாக முடித்தீர்கள்.</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Button size="lg" onClick={() => openSet(setIdx + 1)} className="bg-mint-600 hover:bg-mint-700">
+            Next {nextCount} words <ChevronRight size={18} aria-hidden="true" />
+          </Button>
+          <Button size="lg" variant="secondary" onClick={() => openSet(setIdx)}>
+            <RotateCcw size={16} aria-hidden="true" /> Repeat this set
+          </Button>
+        </div>
+      </Card>
+    );
+  }
+
+  if (phase === 'all_done') {
+    return (
+      <Card className="mx-auto max-w-xl p-8 text-center">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-mint-50 text-mint-700">
+          <CheckCircle2 size={30} aria-hidden="true" />
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <Badge tone="mint">All {totalSets} Sets Complete</Badge>
+          <ScorePill correct={sessionCorrect} wrong={sessionWrong} showLabels />
+        </div>
+        <h2 className="mt-3 text-2xl font-extrabold text-ink">
+          Great job! You mastered all {allDeckWords.length} words.
         </h2>
         <p className="font-tamil mt-1 text-sm text-ink-soft">
-          எல்லா சொற்களையும் “Got It” என்று முடித்துவிட்டீர்கள். இப்போது Test Mode முயற்சிக்கலாம்!
+          எல்லா செட்களையும் வெற்றிகரமாக முடித்துவிட்டீர்கள். இப்போது Test Mode முயற்சிக்கலாம்!
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button size="lg" onClick={onStartTest}>
@@ -473,13 +584,9 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
             size="lg"
             variant="secondary"
             onClick={() => {
-              setWords(allDeckWords);
-              setRetryQueue([]);
-              setMasteredIds(new Set());
-              setRoundNumber(1);
-              setIndex(0);
-              setFlipped(false);
-              setDone(false);
+              setSessionCorrect(0);
+              setSessionWrong(0);
+              openSet(0);
             }}
           >
             <RotateCcw size={16} aria-hidden="true" /> Study Again
@@ -489,33 +596,201 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
     );
   }
 
-  const card = words[index];
+  // ==================== PHASE 2: QUICK QUIZ FOR THIS SET OF 5 ====================
+  if (phase === 'quiz') {
+    const q = quizQueue[0];
+    if (!q) return null;
+    const unitLabel = unitBadgeText(q.lesson_number, q.lesson_title);
+    const pct = currentSetWords.length ? Math.round((quizMasteredIds.size / currentSetWords.length) * 100) : 0;
+
+    return (
+      <div className="mx-auto max-w-2xl space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-ink-muted">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="brand">
+              Set {setIdx + 1} / {totalSets}
+            </Badge>
+            <Badge tone="sun">
+              Step 2: Quick Quiz · {quizMasteredIds.size}/{currentSetWords.length} right
+            </Badge>
+          </div>
+          <ScorePill correct={sessionCorrect} wrong={sessionWrong} showLabels />
+        </div>
+
+        <ProgressBar value={pct} tone="mint" label="Quick quiz mastery progress" />
+
+        {requeueNotice && !quizFeedback && (
+          <p className="rounded-xl border border-sun-200 bg-sun-50 px-3.5 py-2 text-xs font-bold text-sun-800">
+            {requeueNotice}
+          </p>
+        )}
+
+        <Card className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {unitLabel ? <Badge tone="brand">{unitLabel}</Badge> : <span />}
+            <span className="text-xs font-bold text-ink-muted">{quizQueue.length} left in this set</span>
+          </div>
+
+          <p className="mt-4 text-xs font-bold text-ink-muted">Choose the correct synonym:</p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <h2 className="text-3xl font-extrabold tracking-tight text-brand-800 sm:text-4xl">{q.speech_text}</h2>
+            <Button size="sm" onClick={() => speakText(q.speech_text, { speed })}>
+              <Volume2 size={16} aria-hidden="true" /> Listen
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => speakText(q.speech_text, { slow: true })}>
+              Very Slow
+            </Button>
+          </div>
+
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+            {q.options.map((opt, i) => {
+              const letter = ['A', 'B', 'C', 'D'][i];
+              const isSelected = selectedOption === opt;
+              const isRight = quizFeedback && opt.toLowerCase() === quizFeedback.correct_answer.toLowerCase();
+              const isWrongPick = quizFeedback && isSelected && !quizFeedback.is_correct;
+              return (
+                <div
+                  key={opt}
+                  className={cn(
+                    'flex items-center gap-2 rounded-xl border-2 px-3 py-3 transition',
+                    isRight
+                      ? 'border-mint-500 bg-mint-50 text-mint-900'
+                      : isWrongPick
+                        ? 'border-rose-400 bg-rose-50 text-rose-900'
+                        : isSelected
+                          ? 'border-brand-500 bg-brand-50 text-brand-900'
+                          : 'border-line bg-white hover:border-brand-300',
+                  )}
+                >
+                  <button
+                    type="button"
+                    disabled={Boolean(quizFeedback)}
+                    onClick={() => handleSelectQuizOption(opt)}
+                    className="flex flex-1 items-center gap-3 text-left text-sm font-bold disabled:cursor-default sm:text-base"
+                  >
+                    <span
+                      className={cn(
+                        'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold',
+                        isRight
+                          ? 'bg-mint-600 text-white'
+                          : isWrongPick
+                            ? 'bg-rose-600 text-white'
+                            : 'bg-paper-deep text-ink-soft',
+                      )}
+                    >
+                      {letter}
+                    </span>
+                    <span className="flex-1">{opt}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => speakText(opt, { speed })}
+                    className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-paper-deep hover:text-brand-700"
+                    aria-label={`Hear option ${opt}`}
+                  >
+                    <Volume2 size={16} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          {quizFeedback && (
+            <div
+              className={cn(
+                'mt-4 space-y-2 rounded-2xl border p-4',
+                quizFeedback.is_correct ? 'border-mint-200 bg-mint-50' : 'border-rose-200 bg-rose-50',
+              )}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-2 text-sm font-extrabold text-ink sm:text-base">
+                  {quizFeedback.is_correct ? (
+                    <CheckCircle2 size={20} className="shrink-0 text-mint-700" aria-hidden="true" />
+                  ) : (
+                    <XCircle size={20} className="shrink-0 text-rose-700" aria-hidden="true" />
+                  )}
+                  <span>
+                    {quizFeedback.is_correct
+                      ? `Correct! ${quizFeedback.word} = ${quizFeedback.correct_answer}`
+                      : `Wrong! Correct answer: ${quizFeedback.correct_answer}`}
+                  </span>
+                </div>
+                <Button size="sm" onClick={handleNextQuizQuestion} className="shrink-0">
+                  {quizFeedback.is_correct && quizQueue.length === 1
+                    ? setIdx < totalSets - 1
+                      ? 'Finish set'
+                      : 'Finish all'
+                    : 'Next'}
+                </Button>
+              </div>
+              {!quizFeedback.is_correct && (
+                <p className="text-xs font-bold text-amber-800">
+                  This word will come back in this set until you answer it right!
+                </p>
+              )}
+              {!quizFeedback.is_correct && quizFeedback.selected_option_note && (
+                <p className="text-xs font-semibold text-rose-800">{quizFeedback.selected_option_note}</p>
+              )}
+              <div className="grid gap-1 text-xs text-ink-soft sm:grid-cols-2">
+                <p>
+                  <strong>Meaning:</strong> {quizFeedback.meaning_en}
+                </p>
+                {quizFeedback.meaning_ta && (
+                  <p className="font-tamil font-semibold text-brand-800">
+                    <strong>தமிழ்:</strong> {quizFeedback.meaning_ta}
+                  </p>
+                )}
+              </div>
+              {quizFeedback.example_sentence && (
+                <div className="text-xs text-ink-soft">
+                  <p>
+                    <strong>Example:</strong> {quizFeedback.example_sentence}
+                  </p>
+                  {quizFeedback.example_sentence_ta && (
+                    <p className="font-tamil mt-0.5 font-medium text-brand-800">{quizFeedback.example_sentence_ta}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </Card>
+      </div>
+    );
+  }
+
+  // ==================== PHASE 1: LEARN (5 FLASHCARDS) ====================
+  const card = learnQueue[0];
+  if (!card) return null;
   const unitLabel = unitBadgeText(card.lesson_number, card.lesson_title);
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-ink-muted">
-        <span>
-          Card {index + 1} of {words.length} · {masteredIds.size}/{allDeckWords.length} Got It
-        </span>
         <div className="flex flex-wrap items-center gap-2">
-          {roundNumber > 1 && <Badge tone="sun">Repeat round {roundNumber}</Badge>}
+          <Badge tone="brand">
+            Set {setIdx + 1} / {totalSets}
+          </Badge>
+          <span>
+            Step 1: Learn · {learnMasteredIds.size}/{currentSetWords.length} Got It
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           {card.latest_status === 'got_it' && <Badge tone="mint">Got It</Badge>}
           {card.latest_status === 'need_practice' && <Badge tone="sun">Need Practice</Badge>}
           <Badge tone="neutral">{card.difficulty}</Badge>
         </div>
       </div>
 
-      {roundNumber > 1 && (
+      {requeueNotice && (
         <p className="rounded-xl border border-sun-200 bg-sun-50 px-3.5 py-2 text-xs font-bold text-sun-800">
-          Repeating {words.length} card(s) you marked “Need Practice” — click “Got It” once you know each one!
+          {requeueNotice}
         </p>
       )}
 
       <ProgressBar
-        value={allDeckWords.length ? Math.round((masteredIds.size / allDeckWords.length) * 100) : 0}
+        value={currentSetWords.length ? Math.round((learnMasteredIds.size / currentSetWords.length) * 100) : 0}
         tone="brand"
-        label="Flashcard mastery progress"
+        label="Set flashcard progress"
       />
 
       <Card
@@ -536,7 +811,9 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           {unitLabel ? <Badge tone="brand">{unitLabel}</Badge> : <span />}
-          <span className="text-xs font-bold text-ink-muted">{flipped ? 'Back · Meaning' : 'Front · Word'}</span>
+          <span className="text-xs font-bold text-ink-muted">
+            {flipped ? 'Back · Meaning' : `Front · ${learnQueue.length} left in set`}
+          </span>
         </div>
 
         <div className="mt-5 text-center">
@@ -613,38 +890,18 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
       </Card>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            disabled={index === 0}
-            onClick={() => {
-              setIndex((i) => Math.max(0, i - 1));
-              setFlipped(false);
-            }}
-          >
-            <ChevronLeft size={16} aria-hidden="true" /> Previous
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={index >= words.length - 1}
-            onClick={() => {
-              setIndex((i) => Math.min(words.length - 1, i + 1));
-              setFlipped(false);
-            }}
-          >
-            Next <ChevronRight size={16} aria-hidden="true" />
-          </Button>
-        </div>
-
+        <p className="text-xs font-semibold text-ink-muted">
+          After all {currentSetWords.length} cards, you’ll get a quick quiz on this set.
+        </p>
         <div className="flex flex-wrap gap-2">
           <Button
             variant="secondary"
-            onClick={() => handleMark('need_practice')}
+            onClick={() => handleMarkLearn('need_practice')}
             className="border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
           >
             <RotateCcw size={15} aria-hidden="true" /> Need Practice
           </Button>
-          <Button onClick={() => handleMark('got_it')} className="bg-mint-600 hover:bg-mint-700">
+          <Button onClick={() => handleMarkLearn('got_it')} className="bg-mint-600 hover:bg-mint-700">
             <ThumbsUp size={15} aria-hidden="true" /> Got It
           </Button>
         </div>

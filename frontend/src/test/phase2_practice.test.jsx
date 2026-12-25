@@ -27,8 +27,90 @@ const LESSONS = [
 ];
 
 describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-the-Synonym', () => {
-  it('opens Unit cards, flips a Study Mode flashcard showing Tamil example, and marks Got It', async () => {
+  it('runs Study Mode as Set of 5: Learn cards repeat Need Practice, then Quick Quiz repeats wrong until right', async () => {
     const user = userEvent.setup();
+    const deck = [
+      {
+        word_id: 'w1',
+        word: 'Chatter',
+        meaning_en: 'High-pitched quick talking sound',
+        meaning_ta: 'கிசுகிசு',
+        synonyms: ['babble', 'chirp'],
+        example_sentence: 'We heard the chatter of birds.',
+        example_sentence_ta: 'பறவைகளின் கீச்சொலியை நாங்கள் கேட்டோம்.',
+        difficulty: 'easy',
+        lesson_number: 1,
+        lesson_title: 'Two Gentlemen of Verona',
+        latest_status: null,
+      },
+      {
+        word_id: 'w2',
+        word: 'Scarce',
+        meaning_en: 'Very hard to find',
+        meaning_ta: 'அரிதான',
+        synonyms: ['rare'],
+        example_sentence: 'Water was scarce.',
+        example_sentence_ta: 'தண்ணீர் அரிதாக இருந்தது.',
+        difficulty: 'easy',
+        lesson_number: 1,
+        lesson_title: 'Two Gentlemen of Verona',
+        latest_status: null,
+      },
+      {
+        word_id: 'w3',
+        word: 'Brisk',
+        meaning_en: 'Quick and full of energy',
+        meaning_ta: 'சுறுசுறுப்பான',
+        synonyms: ['active'],
+        example_sentence: 'We went for a brisk walk.',
+        example_sentence_ta: 'நாங்கள் சுறுசுறுப்பான நடைப்பயிற்சிக்குச் சென்றோம்.',
+        difficulty: 'easy',
+        lesson_number: 1,
+        lesson_title: 'Two Gentlemen of Verona',
+        latest_status: null,
+      },
+      {
+        word_id: 'w4',
+        word: 'Humble',
+        meaning_en: 'Polite and not proud',
+        meaning_ta: 'பணிவான',
+        synonyms: ['polite'],
+        example_sentence: 'He remained humble.',
+        example_sentence_ta: 'அவர் பணிவாகவே இருந்தார்.',
+        difficulty: 'easy',
+        lesson_number: 1,
+        lesson_title: 'Two Gentlemen of Verona',
+        latest_status: null,
+      },
+      {
+        word_id: 'w5',
+        word: 'Rubble',
+        meaning_en: 'Broken pieces of stone',
+        meaning_ta: 'இடிபாடுகள்',
+        synonyms: ['debris'],
+        example_sentence: 'They cleared the rubble.',
+        example_sentence_ta: 'அவர்கள் இடிபாடுகளை அகற்றினர்.',
+        difficulty: 'easy',
+        lesson_number: 1,
+        lesson_title: 'Two Gentlemen of Verona',
+        latest_status: null,
+      },
+      {
+        word_id: 'w6',
+        word: 'Hawk',
+        meaning_en: 'Sell things loudly',
+        meaning_ta: 'கூவி விற்றல்',
+        synonyms: ['peddle'],
+        example_sentence: 'Boys hawk papers.',
+        example_sentence_ta: 'சிறுவர்கள் செய்தித்தாள்களை விற்கிறார்கள்.',
+        difficulty: 'easy',
+        lesson_number: 1,
+        lesson_title: 'Two Gentlemen of Verona',
+        latest_status: null,
+      },
+    ];
+    const synMap = Object.fromEntries(deck.map((w) => [w.word, w.synonyms[0]]));
+
     const { fetchMock } = renderApp({
       route: '/synonyms',
       token: 'student-token',
@@ -40,51 +122,55 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
           path: '/api/v1/practice/attempts/batch',
           response: ({ body }) => ({ saved: (body?.attempts || []).length }),
         },
-        {
-          method: 'GET',
-          path: '/api/v1/practice/words',
-          response: [
-            {
-              word_id: '11111111-1111-1111-1111-111111111111',
-              word: 'Chatter',
-              meaning_en: 'High-pitched quick talking sound',
-              meaning_ta: 'கிசுகிசு',
-              synonyms: ['babble', 'chirp'],
-              example_sentence: 'We heard the chatter of birds.',
-              example_sentence_ta: 'பறவைகளின் கீச்சொலியை நாங்கள் கேட்டோம்.',
-              difficulty: 'easy',
-              lesson_number: 1,
-              lesson_title: 'Two Gentlemen of Verona',
-              latest_status: null,
-            },
-          ],
-        },
-        {
-          method: 'POST',
-          path: '/api/v1/practice/flashcard',
-          response: ({ body }) => ({ word_id: body.word_id, status: body.status }),
-        },
+        { method: 'GET', path: '/api/v1/practice/words', response: deck },
       ],
     });
 
     expect(await screen.findByText('Two Gentlemen of Verona')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: /^study$/i }));
 
-    expect(await screen.findByRole('heading', { name: 'Chatter' })).toBeInTheDocument();
-    expect(screen.queryByText('பறவைகளின் கீச்சொலியை நாங்கள் கேட்டோம்.')).not.toBeInTheDocument();
+    // Step 1: Learn Set 1 of 2 (first 5 alphabetically: Brisk, Chatter, Humble, Rubble, Scarce)
+    expect(await screen.findByText(/Set 1 \/ 2/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Brisk' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /tap to flip flashcard/i }));
-    expect(await screen.findByText('babble, chirp')).toBeInTheDocument();
-    expect(screen.getByText('பறவைகளின் கீச்சொலியை நாங்கள் கேட்டோம்.')).toBeInTheDocument();
-
-    // Clicking "Need Practice" repeats the card in Repeat round 2 until "Got It"
+    // Flip and verify Tamil example, then mark Need Practice -> comes right back in Set 1!
+    await user.click(screen.getByText(/Tap card to see meaning/i));
+    expect(await screen.findByText('நாங்கள் சுறுசுறுப்பான நடைப்பயிற்சிக்குச் சென்றோம்.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /need practice/i }));
-    expect(await screen.findByText(/Repeat round 2/i)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Chatter' })).toBeInTheDocument();
+    expect(await screen.findByText(/added back to this set/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /got it/i }));
-    expect(await screen.findByText(/finished all 1 cards/i)).toBeInTheDocument();
-    expect(callsTo(fetchMock, 'POST', '/api/v1/practice/attempts/batch')).toHaveLength(2);
+    // Mark remaining 4 cards + the re-queued Brisk as Got It -> automatically enters Step 2: Quick Quiz!
+    for (let i = 0; i < 5; i += 1) {
+      await user.click(screen.getByRole('button', { name: /got it/i }));
+    }
+
+    expect(await screen.findByText(/Step 2: Quick Quiz/i)).toBeInTheDocument();
+
+    // Deliberately answer Q1 WRONG -> must come back in this SAME Set 1!
+    const getOptionButtons = () => screen.getAllByRole('button').filter((b) => Boolean(b.querySelector('span.flex-1')));
+    const firstQuizWord = (await screen.findByRole('heading', { level: 2 })).textContent.trim();
+    const wrongBtn = getOptionButtons().find(
+      (b) => b.querySelector('span.flex-1').textContent.trim().toLowerCase() !== synMap[firstQuizWord],
+    );
+    await user.click(wrongBtn);
+    expect(await screen.findByText(/will come back in this set/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Next$/i }));
+
+    // Now answer every remaining question (including the repeated Q1) RIGHT!
+    for (let step = 0; step < 5; step += 1) {
+      const qWord = screen.getByRole('heading', { level: 2 }).textContent.trim();
+      const rightSyn = synMap[qWord];
+      const rightBtn = getOptionButtons().find(
+        (b) => b.querySelector('span.flex-1').textContent.trim().toLowerCase() === rightSyn,
+      );
+      await user.click(rightBtn);
+      await user.click(screen.getByRole('button', { name: /^(Next|Finish set)$/i }));
+    }
+
+    // Set 1 Mastered unlocks Next 1 words (Set 2)!
+    expect(await screen.findByText(/Set 1 of 2 Mastered/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Next 1 words/i })).toBeInTheDocument();
+    expect(callsTo(fetchMock, 'POST', '/api/v1/practice/attempts/batch').length).toBeGreaterThanOrEqual(1);
   });
 
   it('requires repeating wrong words before unlocking next set of 5 in Test Mode', async () => {
