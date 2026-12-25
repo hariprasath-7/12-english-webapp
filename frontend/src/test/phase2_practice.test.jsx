@@ -77,9 +77,14 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
     expect(await screen.findByText('babble, chirp')).toBeInTheDocument();
     expect(screen.getByText('பறவைகளின் கீச்சொலியை நாங்கள் கேட்டோம்.')).toBeInTheDocument();
 
+    // Clicking "Need Practice" repeats the card in Repeat round 2 until "Got It"
+    await user.click(screen.getByRole('button', { name: /need practice/i }));
+    expect(await screen.findByText(/Repeat round 2/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Chatter' })).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: /got it/i }));
     expect(await screen.findByText(/finished all 1 cards/i)).toBeInTheDocument();
-    expect(callsTo(fetchMock, 'POST', '/api/v1/practice/attempts/batch')).toHaveLength(1);
+    expect(callsTo(fetchMock, 'POST', '/api/v1/practice/attempts/batch')).toHaveLength(2);
   });
 
   it('requires repeating wrong words before unlocking next set of 5 in Test Mode', async () => {
@@ -228,7 +233,7 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
     // Matched word card is disabled and struck through
     const scarceCard = screen.getByRole('button', { name: /^Scarce/i });
     expect(scarceCard).toBeDisabled();
-    expect(scarceCard.className).toContain('line-through');
+    expect(scarceCard.querySelector('.line-through')?.textContent).toBe('Scarce');
   });
 
   it('runs Type-the-Synonym with hint, case-insensitive check, show answer & repeat round', async () => {

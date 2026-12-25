@@ -29,6 +29,7 @@ import {
   ProgressBar,
 } from '../../components/ui';
 import { BilingualBlock, DifficultyBadge, FeedbackBanner, QuestionTypeBadge } from '../../components/learning';
+import ScorePill from '../../components/ScorePill';
 import { cn } from '../../utils/cn';
 import { QUESTION_TYPE_LABELS } from '../../utils/format';
 import { getErrorMessage } from '../../services/apiClient';
@@ -468,8 +469,11 @@ export default function StudyPage() {
   const lessonQuery = useLesson(chapterId);
   const [index, setIndex] = useState(0);
   const [responses, setResponses] = useState({});
+  const [repeatIds, setRepeatIds] = useState(null);
+  const [roundNumber, setRoundNumber] = useState(1);
 
-  const questions = questionsQuery.data || [];
+  const allQuestions = questionsQuery.data || [];
+  const questions = repeatIds ? allQuestions.filter((q) => repeatIds.includes(q.id)) : allQuestions;
   const current = questions[index];
   const lesson = lessonQuery.data;
 
@@ -489,6 +493,26 @@ export default function StudyPage() {
     if (state.selfAssessment === 'need_practice') return 'wrong';
     if (state.writtenResult?.recorded_result === 'revealed') return 'seen';
     return 'unseen';
+  };
+
+  const missedInPass = questions.filter((q) => questionStatus(q) === 'wrong');
+  const correctCount = allQuestions.filter((q) => questionStatus(q) === 'correct').length;
+  const wrongCount = allQuestions.filter((q) => questionStatus(q) === 'wrong').length;
+
+  const handleRepeatMissed = () => {
+    const nextIds = missedInPass.map((q) => q.id);
+    if (nextIds.length === 0) return;
+    setResponses((prev) => {
+      const updated = { ...prev };
+      nextIds.forEach((id) => {
+        delete updated[id];
+      });
+      return updated;
+    });
+    setRepeatIds(nextIds);
+    setRoundNumber((r) => r + 1);
+    setIndex(0);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const goTo = (nextIndex) => {
@@ -516,9 +540,13 @@ export default function StudyPage() {
         >
           <ArrowLeft size={16} aria-hidden="true" /> Back to lesson
         </Link>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
-          <Sparkles size={13} aria-hidden="true" /> Study Mode
-        </span>
+        <div className="flex items-center gap-2">
+          <ScorePill correct={correctCount} wrong={wrongCount} showLabels />
+          {roundNumber > 1 && <Badge tone="sun">Repeat round {roundNumber}</Badge>}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
+            <Sparkles size={13} aria-hidden="true" /> Study Mode
+          </span>
+        </div>
       </div>
 
       <h1 className="text-xl leading-tight font-extrabold tracking-tight text-ink text-balance sm:text-2xl">{title}</h1>
@@ -638,6 +666,11 @@ export default function StudyPage() {
             {index < questions.length - 1 ? (
               <Button onClick={() => goTo(index + 1)}>
                 Next question <ArrowRight size={16} aria-hidden="true" />
+              </Button>
+            ) : missedInPass.length > 0 ? (
+              <Button onClick={handleRepeatMissed} variant="sun">
+                <RotateCcw size={16} aria-hidden="true" /> Repeat {missedInPass.length} missed question
+                {missedInPass.length === 1 ? '' : 's'}
               </Button>
             ) : (
               <Link to={`/lessons/${chapterId}`}>

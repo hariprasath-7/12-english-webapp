@@ -351,7 +351,11 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
     filtered.sort((a, b) => (a.lesson_number || 99) - (b.lesson_number || 99) || a.word.localeCompare(b.word));
     return filtered;
   });
+  const [allDeckWords, setAllDeckWords] = useState(() => initialWords || []);
   const [words, setWords] = useState(() => initialWords || []);
+  const [retryQueue, setRetryQueue] = useState([]);
+  const [masteredIds, setMasteredIds] = useState(() => new Set());
+  const [roundNumber, setRoundNumber] = useState(1);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [done, setDone] = useState(false);
@@ -368,7 +372,12 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
           onlyWeak,
         });
         if (cancelled) return;
-        setWords(Array.isArray(data) ? data : []);
+        const list = Array.isArray(data) ? data : [];
+        setAllDeckWords(list);
+        setWords(list);
+        setRetryQueue([]);
+        setMasteredIds(new Set());
+        setRoundNumber(1);
         setIndex(0);
         setFlipped(false);
         setDone(false);
@@ -388,6 +397,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
     if (!card) return;
     // Instant UI update + background sync
     setWords((prev) => prev.map((w, i) => (i === index ? { ...w, latest_status: status } : w)));
+    setAllDeckWords((prev) => prev.map((w) => (w.word_id === card.word_id ? { ...w, latest_status: status } : w)));
     queryClient.setQueryData(['practice', 'words', 'all'], (prev) =>
       Array.isArray(prev) ? prev.map((w) => (w.word_id === card.word_id ? { ...w, latest_status: status } : w)) : prev,
     );
@@ -396,10 +406,33 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
       activity_type: status === 'got_it' ? 'flashcard_got_it' : 'flashcard_need_practice',
       submitted_answer: status,
     });
+
+    const isGotIt = status === 'got_it';
+    if (isGotIt) {
+      setMasteredIds((prev) => new Set([...prev, card.word_id]));
+    }
+    const nextRetry = isGotIt
+      ? retryQueue.filter((w) => w.word_id !== card.word_id)
+      : retryQueue.some((w) => w.word_id === card.word_id)
+        ? retryQueue
+        : [...retryQueue, { ...card, latest_status: status }];
+
     if (index >= words.length - 1) {
-      setDone(true);
-      flushAttempts().then(invalidateStats);
+      if (nextRetry.length > 0) {
+        // Repeat cards marked "Need Practice" until every card is marked "Got It".
+        setWords(nextRetry);
+        setRetryQueue([]);
+        setRoundNumber((r) => r + 1);
+        setIndex(0);
+        setFlipped(false);
+        flushAttempts();
+      } else {
+        setRetryQueue([]);
+        setDone(true);
+        flushAttempts().then(invalidateStats);
+      }
     } else {
+      setRetryQueue(nextRetry);
       setIndex((i) => i + 1);
       setFlipped(false);
     }
@@ -407,7 +440,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
 
   if (loading) return <PageLoader label="Loading flashcards…" />;
   if (error) return <Alert tone="error">{error}</Alert>;
-  if (words.length === 0) {
+  if (allDeckWords.length === 0) {
     return (
       <EmptyState
         icon={CheckCircle2}
@@ -426,8 +459,12 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-mint-50 text-mint-700">
           <CheckCircle2 size={30} aria-hidden="true" />
         </div>
-        <h2 className="mt-4 text-2xl font-extrabold text-ink">Great job! You finished all {words.length} cards.</h2>
-        <p className="font-tamil mt-1 text-sm text-ink-soft">இப்போது Test Mode மூலம் சரிபார்க்கலாம்.</p>
+        <h2 className="mt-4 text-2xl font-extrabold text-ink">
+          Great job! You finished all {allDeckWords.length} cards.
+        </h2>
+        <p className="font-tamil mt-1 text-sm text-ink-soft">
+          எல்லா சொற்களையும் “Got It” என்று முடித்துவிட்டீர்கள். இப்போது Test Mode முயற்சிக்கலாம்!
+        </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button size="lg" onClick={onStartTest}>
             <ClipboardList size={18} aria-hidden="true" /> Start Test Mode
@@ -436,6 +473,10 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
             size="lg"
             variant="secondary"
             onClick={() => {
+              setWords(allDeckWords);
+              setRetryQueue([]);
+              setMasteredIds(new Set());
+              setRoundNumber(1);
               setIndex(0);
               setFlipped(false);
               setDone(false);
@@ -453,18 +494,29 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <div className="flex items-center justify-between gap-2 text-xs font-bold text-ink-muted">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-ink-muted">
         <span>
-          Card {index + 1} of {words.length}
+          Card {index + 1} of {words.length} · {masteredIds.size}/{allDeckWords.length} Got It
         </span>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {roundNumber > 1 && <Badge tone="sun">Repeat round {roundNumber}</Badge>}
           {card.latest_status === 'got_it' && <Badge tone="mint">Got It</Badge>}
           {card.latest_status === 'need_practice' && <Badge tone="sun">Need Practice</Badge>}
           <Badge tone="neutral">{card.difficulty}</Badge>
         </div>
       </div>
 
-      <ProgressBar value={Math.round(((index + 1) / words.length) * 100)} tone="brand" label="Flashcard progress" />
+      {roundNumber > 1 && (
+        <p className="rounded-xl border border-sun-200 bg-sun-50 px-3.5 py-2 text-xs font-bold text-sun-800">
+          Repeating {words.length} card(s) you marked “Need Practice” — click “Got It” once you know each one!
+        </p>
+      )}
+
+      <ProgressBar
+        value={allDeckWords.length ? Math.round((masteredIds.size / allDeckWords.length) * 100) : 0}
+        tone="brand"
+        label="Flashcard mastery progress"
+      />
 
       <Card
         className={cn(
@@ -845,9 +897,11 @@ function SynonymsTestMode({ lessonNumber, initialWordIds, cachedWords, speed, on
                 <p className="mt-1 text-xs font-semibold text-rose-800">{r.selected_option_note}</p>
               )}
               <div className="mt-1.5 grid gap-1 text-xs text-ink-soft sm:grid-cols-2">
-                <p>
-                  <strong>Meaning:</strong> {r.meaning_en}
-                </p>
+                {r.mode === 'choose' && (
+                  <p>
+                    <strong>Meaning:</strong> {r.meaning_en}
+                  </p>
+                )}
                 {r.meaning_ta && (
                   <p className="font-tamil text-brand-800">
                     <strong>தமிழ்:</strong> {r.meaning_ta}
@@ -1265,9 +1319,9 @@ function ListenAndMatch({ lessonNumber, cachedWords, speed }) {
                 disabled={isMatched || checkingPair}
                 onClick={() => handleSelectWord(item)}
                 className={cn(
-                  'flex w-full items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-3 text-left text-base font-bold transition',
+                  'flex min-h-[54px] w-full items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2.5 text-left text-base font-bold transition',
                   isMatched
-                    ? 'cursor-not-allowed border-mint-200 bg-mint-50/60 text-mint-800/70 line-through'
+                    ? 'cursor-not-allowed border-mint-200 bg-mint-50/60 text-mint-800/70'
                     : selected
                       ? 'border-brand-500 bg-brand-50 text-brand-900'
                       : 'border-line bg-white text-ink hover:border-brand-300',
@@ -1279,9 +1333,9 @@ function ListenAndMatch({ lessonNumber, cachedWords, speed }) {
                     className={cn('shrink-0', isMatched ? 'text-mint-500' : 'text-brand-600')}
                     aria-hidden="true"
                   />
-                  <span>{item.word}</span>
+                  <span className={cn(isMatched && 'line-through')}>{item.word}</span>
                   {item.lesson_number && (
-                    <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-700 no-underline">
+                    <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">
                       U{item.lesson_number}
                     </span>
                   )}
@@ -1299,7 +1353,7 @@ function ListenAndMatch({ lessonNumber, cachedWords, speed }) {
               <div
                 key={item.synonym}
                 className={cn(
-                  'flex items-center gap-2 rounded-xl border-2 px-3 py-2.5 transition',
+                  'flex min-h-[54px] items-center gap-2 rounded-xl border-2 px-3 py-2.5 transition',
                   isMatched
                     ? 'border-mint-200 bg-mint-50/60 text-mint-800/70'
                     : activeWordId

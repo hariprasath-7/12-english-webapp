@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   BookOpen,
@@ -14,6 +16,7 @@ import {
 
 import { useProgress } from '../../features/progress/hooks';
 import { usePracticeSummary } from '../../features/practice/hooks';
+import { flushAttempts } from '../../utils/practiceSync';
 import {
   Badge,
   Button,
@@ -88,8 +91,16 @@ function ActivityRow({ activity }) {
 }
 
 export default function ProgressPage() {
+  const queryClient = useQueryClient();
   const query = useProgress();
   const practiceQuery = usePracticeSummary();
+
+  useEffect(() => {
+    flushAttempts().then(() => {
+      queryClient.invalidateQueries({ queryKey: ['practice', 'summary'] });
+      queryClient.invalidateQueries({ queryKey: ['practice', 'lessons'] });
+    });
+  }, [queryClient]);
 
   if (query.isLoading) return <PageLoader label="Calculating your progress…" />;
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;

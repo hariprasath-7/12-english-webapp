@@ -1,7 +1,6 @@
-import { apiFetch } from '../services/apiClient';
+import { API_BASE, apiFetch } from '../services/apiClient';
 import { getToken } from '../services/authStore';
 
-const API_BASE = (import.meta.env.VITE_API_URL || '/api/v1').replace(/\/+$/, '');
 const FLUSH_DELAY_MS = 2000;
 
 let queue = [];
@@ -69,7 +68,7 @@ export async function flushAttempts({ keepalive = false } = {}) {
   if (keepalive && typeof fetch === 'function') {
     const token = getToken();
     try {
-      await fetch(`${API_BASE}/practice/attempts/batch`, {
+      await fetch(`${API_BASE}/api/v1/practice/attempts/batch`, {
         method: 'POST',
         keepalive: true,
         headers: {

@@ -609,17 +609,17 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, cachedWords, speed, onBack
             result.is_correct ? 'border-mint-200 bg-mint-50' : 'border-rose-200 bg-rose-50',
           )}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-extrabold text-ink sm:text-base">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2 text-sm font-extrabold text-ink sm:text-base">
               {result.is_correct ? (
-                <CheckCircle2 size={20} className="text-mint-700" aria-hidden="true" />
+                <CheckCircle2 size={20} className="shrink-0 text-mint-700" aria-hidden="true" />
               ) : (
-                <XCircle size={20} className="text-rose-700" aria-hidden="true" />
+                <XCircle size={20} className="shrink-0 text-rose-700" aria-hidden="true" />
               )}
-              <span>{result.message}</span>
+              <span className="min-w-0">{result.message}</span>
             </div>
             {wordDone && (
-              <Button size="sm" onClick={handleNext}>
+              <Button size="sm" onClick={handleNext} className="shrink-0">
                 {isLastInRound
                   ? willRepeatCount > 0
                     ? `Repeat ${willRepeatCount} word(s)`

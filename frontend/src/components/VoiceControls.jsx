@@ -32,7 +32,7 @@ export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoice
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
       <div
         className="inline-flex items-center gap-1 rounded-xl border border-line bg-white p-1"
         role="group"
