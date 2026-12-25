@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import CheckConstraint, String, Uuid
+from sqlalchemy import Boolean, CheckConstraint, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
@@ -21,5 +21,6 @@ class Profile(Base, TimestampMixin):
     full_name: Mapped[str | None] = mapped_column(String(200))
     avatar_url: Mapped[str | None] = mapped_column(String(1000))
     role: Mapped[str] = mapped_column(String(20), nullable=False, default=ProfileRole.STUDENT, server_default="student")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
 
     __table_args__ = (CheckConstraint("role IN ('student', 'admin')", name="ck_profiles_role"),)

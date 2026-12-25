@@ -1,5 +1,16 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookMarked, BookOpen, ClipboardCheck, FileStack, FileUp, Send } from 'lucide-react';
+import {
+  ArrowRight,
+  BookMarked,
+  BookOpen,
+  ClipboardCheck,
+  FileStack,
+  FileUp,
+  Languages,
+  Send,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 
 import { useAdminDashboard } from '../../features/admin/hooks';
 import { Card, ErrorState, PageHeader, PageLoader, StatCard } from '../../components/ui';
@@ -52,6 +63,30 @@ export default function AdminDashboardPage() {
           hint={`${data.jobs_failed} failed`}
           icon={FileStack}
           tone={data.jobs_failed > 0 ? 'rose' : 'neutral'}
+        />
+      </div>
+
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:mt-4 sm:grid-cols-3 sm:gap-4">
+        <StatCard
+          label="Total students"
+          value={data.students_total ?? 0}
+          hint="Registered Google accounts"
+          icon={Users}
+          tone="brand"
+        />
+        <StatCard
+          label="Active students"
+          value={data.students_active ?? 0}
+          hint="Can sign in and practice"
+          icon={UserCheck}
+          tone="mint"
+        />
+        <StatCard
+          label="Published words"
+          value={data.vocabulary_published ?? 0}
+          hint="Ready for Synonyms & Spelling"
+          icon={Languages}
+          tone="sun"
         />
       </div>
 

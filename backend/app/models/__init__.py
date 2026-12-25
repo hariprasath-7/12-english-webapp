@@ -5,6 +5,7 @@ from app.models.progress import StudentProgress, StudyRecord
 from app.models.question import Question, QuestionAnswer, QuestionOption
 from app.models.test import TestResponse, TestSession
 from app.models.textbook import Chapter, ChapterContent, Textbook
+from app.models.vocabulary import PreRegisteredStudent, VocabularyAttempt, VocabularyWord
 
 __all__ = [
     "Base",
@@ -20,4 +21,7 @@ __all__ = [
     "TestResponse",
     "StudentProgress",
     "StudyRecord",
+    "PreRegisteredStudent",
+    "VocabularyWord",
+    "VocabularyAttempt",
 ]

@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.core.exceptions import ForbiddenError, UnauthorizedError
 from app.core.security import TokenClaims, verify_token
 from app.models.profile import Profile, ProfileRole
+from app.models.vocabulary import PreRegisteredStudent
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -31,14 +32,19 @@ def resolve_profile(db: Session, claims: TokenClaims, settings: Settings) -> Pro
     desired_role = ProfileRole.ADMIN if claims.email in settings.admin_email_set else None
 
     if profile is None:
+        pre = db.scalar(select(PreRegisteredStudent).where(PreRegisteredStudent.email == claims.email))
         profile = Profile(
             id=user_id,
             email=claims.email,
-            full_name=claims.full_name,
+            full_name=claims.full_name or (pre.full_name if pre else None),
             avatar_url=claims.avatar_url,
             role=desired_role or ProfileRole.STUDENT,
+            is_active=True if desired_role == ProfileRole.ADMIN else (pre.is_active if pre else True),
         )
         db.add(profile)
+        db.flush()
+        if pre is not None and pre.linked_profile_id is None:
+            pre.linked_profile_id = profile.id
         db.commit()
         db.refresh(profile)
         return profile
@@ -52,6 +58,9 @@ def resolve_profile(db: Session, claims: TokenClaims, settings: Settings) -> Pro
         changed = True
     if desired_role and profile.role != desired_role:
         profile.role = desired_role
+        changed = True
+    if desired_role == ProfileRole.ADMIN and not profile.is_active:
+        profile.is_active = True
         changed = True
     if changed:
         db.commit()
@@ -67,7 +76,10 @@ def get_current_user(
     if credentials is None or not credentials.credentials:
         raise UnauthorizedError("Authentication required")
     claims = verify_token(credentials.credentials, settings)
-    return resolve_profile(db, claims, settings)
+    profile = resolve_profile(db, claims, settings)
+    if not profile.is_active and profile.role != ProfileRole.ADMIN:
+        raise ForbiddenError("Your account has been deactivated. Please contact your teacher.")
+    return profile
 
 
 def require_admin(user: Profile = Depends(get_current_user)) -> Profile:

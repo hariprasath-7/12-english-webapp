@@ -18,6 +18,8 @@ import ProgressPage from './pages/student/ProgressPage';
 import ProfilePage from './pages/student/ProfilePage';
 
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
+import StudentsPage from './pages/admin/StudentsPage';
+import VocabularyPage from './pages/admin/VocabularyPage';
 import TextbooksPage from './pages/admin/TextbooksPage';
 import JobsPage from './pages/admin/JobsPage';
 import ChaptersPage from './pages/admin/ChaptersPage';
@@ -75,6 +77,8 @@ export default function App() {
         <Route element={<RequireAdmin />}>
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminDashboardPage />} />
+            <Route path="students" element={<StudentsPage />} />
+            <Route path="vocabulary" element={<VocabularyPage />} />
             <Route path="textbooks" element={<TextbooksPage />} />
             <Route path="jobs" element={<JobsPage />} />
             <Route path="chapters" element={<ChaptersPage />} />

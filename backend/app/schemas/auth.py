@@ -13,6 +13,7 @@ class ProfileOut(ORMModel):
     full_name: str | None = None
     avatar_url: str | None = None
     role: Literal["student", "admin"]
+    is_active: bool = True
     created_at: datetime
 
 

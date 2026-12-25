@@ -6,10 +6,12 @@ import {
   ClipboardCheck,
   FileStack,
   FileUp,
+  Languages,
   LayoutDashboard,
   LogOut,
   Menu,
   Send,
+  Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '../features/auth/AuthContext';
@@ -18,6 +20,8 @@ import { initials } from '../utils/format';
 
 const ADMIN_NAV = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/admin/students', label: 'Students', icon: Users },
+  { to: '/admin/vocabulary', label: 'Vocabulary', icon: Languages },
   { to: '/admin/textbooks', label: 'Textbooks', icon: FileUp },
   { to: '/admin/jobs', label: 'Processing jobs', icon: FileStack },
   { to: '/admin/chapters', label: 'Chapters', icon: BookMarked },

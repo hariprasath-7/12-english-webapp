@@ -33,4 +33,21 @@ export const adminService = {
   updateQuestion: (id, payload) => apiFetch(`/admin/questions/${id}`, { method: 'PATCH', body: payload }),
   deleteQuestion: (id) => apiFetch(`/admin/questions/${id}`, { method: 'DELETE' }),
   questionAction: (id, action) => apiFetch(`/admin/questions/${id}/status`, { method: 'POST', body: { action } }),
+
+  // Students
+  listStudents: (params) => apiFetch('/admin/students', { params }),
+  getStudent: (id) => apiFetch(`/admin/students/${id}`),
+  preRegisterStudent: (payload) => apiFetch('/admin/students/pre-register', { method: 'POST', body: payload }),
+  deletePreRegistered: (id) => apiFetch(`/admin/students/pre-register/${id}`, { method: 'DELETE' }),
+  updateStudentStatus: (id, is_active) =>
+    apiFetch(`/admin/students/${id}/status`, { method: 'PATCH', body: { is_active } }),
+  deleteStudent: (id) => apiFetch(`/admin/students/${id}`, { method: 'DELETE' }),
+
+  // Vocabulary
+  listVocabulary: (params) => apiFetch('/admin/vocabulary', { params }),
+  createVocabulary: (payload) => apiFetch('/admin/vocabulary', { method: 'POST', body: payload }),
+  updateVocabulary: (id, payload) => apiFetch(`/admin/vocabulary/${id}`, { method: 'PATCH', body: payload }),
+  updateVocabularyStatus: (id, status) =>
+    apiFetch(`/admin/vocabulary/${id}/status`, { method: 'POST', body: { status } }),
+  deleteVocabulary: (id) => apiFetch(`/admin/vocabulary/${id}`, { method: 'DELETE' }),
 };

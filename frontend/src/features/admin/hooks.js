@@ -184,3 +184,78 @@ export function useQuestionAction() {
     onSuccess: () => invalidateAdmin(queryClient),
   });
 }
+
+// ---- Students ----
+export function useAdminStudents(params) {
+  return useQuery({
+    queryKey: ['admin', 'students', params || {}],
+    queryFn: () => adminService.listStudents(params),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useAdminStudent(studentId) {
+  return useQuery({
+    queryKey: ['admin', 'student', studentId],
+    queryFn: () => adminService.getStudent(studentId),
+    enabled: Boolean(studentId),
+  });
+}
+
+export function usePreRegisterStudent() {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: adminService.preRegisterStudent, onSuccess: () => invalidateAdmin(queryClient) });
+}
+
+export function useDeletePreRegistered() {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: adminService.deletePreRegistered, onSuccess: () => invalidateAdmin(queryClient) });
+}
+
+export function useUpdateStudentStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, is_active }) => adminService.updateStudentStatus(id, is_active),
+    onSuccess: () => invalidateAdmin(queryClient),
+  });
+}
+
+export function useDeleteStudent() {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: adminService.deleteStudent, onSuccess: () => invalidateAdmin(queryClient) });
+}
+
+// ---- Vocabulary ----
+export function useAdminVocabulary(params) {
+  return useQuery({
+    queryKey: ['admin', 'vocabulary', params || {}],
+    queryFn: () => adminService.listVocabulary(params),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useCreateVocabulary() {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: adminService.createVocabulary, onSuccess: () => invalidateAdmin(queryClient) });
+}
+
+export function useUpdateVocabulary() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }) => adminService.updateVocabulary(id, payload),
+    onSuccess: () => invalidateAdmin(queryClient),
+  });
+}
+
+export function useUpdateVocabularyStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }) => adminService.updateVocabularyStatus(id, status),
+    onSuccess: () => invalidateAdmin(queryClient),
+  });
+}
+
+export function useDeleteVocabulary() {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn: adminService.deleteVocabulary, onSuccess: () => invalidateAdmin(queryClient) });
+}

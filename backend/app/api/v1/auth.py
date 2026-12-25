@@ -41,10 +41,12 @@ def dev_login(
     claims = TokenClaims(
         sub=str(user_id),
         email=payload.email,
-        full_name=payload.full_name or payload.email.split("@")[0],
+        full_name=payload.full_name,
         is_dev=True,
     )
     profile = resolve_profile(db, claims, settings)
+    if not profile.is_active and profile.role != "admin":
+        raise ForbiddenError("Your account has been deactivated. Please contact your teacher.")
     token = create_dev_token(claims, settings)
     return DevLoginResponse(access_token=token, user=ProfileOut.model_validate(profile))
 

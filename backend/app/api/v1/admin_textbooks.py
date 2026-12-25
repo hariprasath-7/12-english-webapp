@@ -11,9 +11,10 @@ from app.core.database import get_db
 from app.core.deps import require_admin
 from app.core.exceptions import NotFoundError, ValidationAppError
 from app.models.job import GenerationJob, JobStatus
-from app.models.profile import Profile
+from app.models.profile import Profile, ProfileRole
 from app.models.question import Question, QuestionStatus
 from app.models.textbook import Chapter, ChapterStatus, Textbook, TextbookStatus
+from app.models.vocabulary import VocabularyStatus, VocabularyWord
 from app.repositories import job_repo, textbook_repo
 from app.schemas.common import MessageOut
 from app.schemas.job import AdminDashboardOut, JobOut
@@ -53,6 +54,13 @@ def admin_dashboard(user: Profile = Depends(require_admin), db: Session = Depend
             select(func.count(GenerationJob.id)).where(GenerationJob.status.in_([JobStatus.RUNNING, JobStatus.QUEUED])),
         ),
         jobs_failed=_count(db, select(func.count(GenerationJob.id)).where(GenerationJob.status == JobStatus.FAILED)),
+        students_total=_count(db, select(func.count(Profile.id)).where(Profile.role == ProfileRole.STUDENT)),
+        students_active=_count(
+            db, select(func.count(Profile.id)).where(Profile.role == ProfileRole.STUDENT, Profile.is_active.is_(True))
+        ),
+        vocabulary_published=_count(
+            db, select(func.count(VocabularyWord.id)).where(VocabularyWord.status == VocabularyStatus.PUBLISHED)
+        ),
         recent_jobs=[JobOut.model_validate(j) for j in recent_jobs],
     )
 
