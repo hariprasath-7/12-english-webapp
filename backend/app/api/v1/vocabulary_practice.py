@@ -1,0 +1,444 @@
+"""Student practice routes: Synonyms Practice (3 types) and Listen & Spell (case-sensitive)."""
+
+import random
+import uuid
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.deps import get_current_user
+from app.core.exceptions import NotFoundError, ValidationAppError
+from app.models.profile import Profile
+from app.models.vocabulary import VocabularyActivityType, VocabularyAttempt, VocabularyStatus, VocabularyWord
+from app.schemas.vocabulary_practice import (
+    MatchCheckOut,
+    MatchCheckRequest,
+    MatchPairResult,
+    MatchRoundOut,
+    MatchSynonymItem,
+    MatchWordItem,
+    PracticeSummaryOut,
+    SpellingCheckOut,
+    SpellingCheckRequest,
+    SpellingNextOut,
+    SynonymCheckOut,
+    SynonymCheckRequest,
+    SynonymQuestionOut,
+    WeakWordOut,
+)
+
+router = APIRouter(prefix="/practice", tags=["practice"])
+
+SYNONYM_TYPES = (
+    VocabularyActivityType.SYNONYM_MCQ,
+    VocabularyActivityType.SYNONYM_MATCH,
+    VocabularyActivityType.MEANING_MCQ,
+)
+
+
+def _percent(part: int, whole: int) -> float | None:
+    if not whole:
+        return None
+    return round((part / whole) * 100, 1)
+
+
+def _published_words(db: Session, *, difficulty: str | None = None) -> list[VocabularyWord]:
+    stmt = select(VocabularyWord).where(VocabularyWord.status == VocabularyStatus.PUBLISHED)
+    if difficulty:
+        if difficulty not in ("easy", "medium", "hard"):
+            raise ValidationAppError("Invalid difficulty filter")
+        stmt = stmt.where(VocabularyWord.difficulty == difficulty)
+    return list(db.scalars(stmt))
+
+
+def _get_published_word_or_404(db: Session, word_id: uuid.UUID) -> VocabularyWord:
+    word = db.get(VocabularyWord, word_id)
+    if word is None or word.status != VocabularyStatus.PUBLISHED:
+        raise NotFoundError("Vocabulary word not found")
+    return word
+
+
+def _primary_synonym(word: VocabularyWord) -> str:
+    syns = [s.strip() for s in (word.synonyms or []) if (s or "").strip()]
+    return syns[0] if syns else word.meaning_en
+
+
+@router.get("/summary", response_model=PracticeSummaryOut)
+def practice_summary(user: Profile = Depends(get_current_user), db: Session = Depends(get_db)):
+    published_count = int(
+        db.scalar(select(func.count(VocabularyWord.id)).where(VocabularyWord.status == VocabularyStatus.PUBLISHED)) or 0
+    )
+    syn_total = int(
+        db.scalar(
+            select(func.count(VocabularyAttempt.id)).where(
+                VocabularyAttempt.student_id == user.id,
+                VocabularyAttempt.activity_type.in_(SYNONYM_TYPES),
+            )
+        )
+        or 0
+    )
+    syn_correct = int(
+        db.scalar(
+            select(func.count(VocabularyAttempt.id)).where(
+                VocabularyAttempt.student_id == user.id,
+                VocabularyAttempt.activity_type.in_(SYNONYM_TYPES),
+                VocabularyAttempt.is_correct.is_(True),
+            )
+        )
+        or 0
+    )
+    sp_total = int(
+        db.scalar(
+            select(func.count(VocabularyAttempt.id)).where(
+                VocabularyAttempt.student_id == user.id,
+                VocabularyAttempt.activity_type == VocabularyActivityType.SPELLING,
+            )
+        )
+        or 0
+    )
+    sp_correct = int(
+        db.scalar(
+            select(func.count(VocabularyAttempt.id)).where(
+                VocabularyAttempt.student_id == user.id,
+                VocabularyAttempt.activity_type == VocabularyActivityType.SPELLING,
+                VocabularyAttempt.is_correct.is_(True),
+            )
+        )
+        or 0
+    )
+
+    wrong_rows = db.execute(
+        select(
+            VocabularyAttempt.word_id,
+            VocabularyWord.word,
+            VocabularyWord.meaning_ta,
+            func.count(VocabularyAttempt.id).label("wrong_count"),
+            func.max(VocabularyAttempt.activity_type).label("last_type"),
+        )
+        .join(VocabularyWord, VocabularyWord.id == VocabularyAttempt.word_id)
+        .where(
+            VocabularyAttempt.student_id == user.id,
+            VocabularyAttempt.is_correct.is_(False),
+            VocabularyWord.status == VocabularyStatus.PUBLISHED,
+        )
+        .group_by(VocabularyAttempt.word_id, VocabularyWord.word, VocabularyWord.meaning_ta)
+        .order_by(func.count(VocabularyAttempt.id).desc())
+        .limit(8)
+    ).all()
+
+    return PracticeSummaryOut(
+        published_words_count=published_count,
+        can_practice_synonyms=published_count >= 4,
+        synonyms_attempts=syn_total,
+        synonyms_correct=syn_correct,
+        synonyms_accuracy_percent=_percent(syn_correct, syn_total),
+        spelling_attempts=sp_total,
+        spelling_correct=sp_correct,
+        spelling_accuracy_percent=_percent(sp_correct, sp_total),
+        weak_words=[
+            WeakWordOut(
+                word_id=row[0],
+                word=row[1],
+                meaning_ta=row[2],
+                wrong_count=int(row[3]),
+                last_activity_type=str(row[4]),
+            )
+            for row in wrong_rows
+        ],
+    )
+
+
+@router.get("/synonyms/question", response_model=SynonymQuestionOut)
+def get_synonym_question(
+    mode: str = Query(default="choose", pattern="^(choose|meaning)$"),
+    difficulty: str | None = None,
+    exclude_id: uuid.UUID | None = None,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    all_words = _published_words(db)
+    if len(all_words) < 4:
+        raise ValidationAppError("At least 4 published vocabulary words are needed to start Synonyms Practice.")
+
+    candidates = _published_words(db, difficulty=difficulty) if difficulty else all_words
+    if not candidates:
+        candidates = all_words
+    pool = [w for w in candidates if w.id != exclude_id] or candidates
+    target = random.choice(pool)
+
+    if mode == "choose":
+        correct = _primary_synonym(target)
+        target_syns_lower = {s.strip().lower() for s in (target.synonyms or []) if (s or "").strip()}
+        target_syns_lower.add(correct.lower())
+        distractor_pool: list[str] = []
+        seen = set(target_syns_lower)
+        others = [w for w in all_words if w.id != target.id]
+        random.shuffle(others)
+        for other in others:
+            opt = _primary_synonym(other)
+            if opt.lower() not in seen:
+                seen.add(opt.lower())
+                distractor_pool.append(opt)
+            if len(distractor_pool) == 3:
+                break
+    else:
+        correct = target.meaning_en
+        distractor_pool = []
+        seen = {correct.strip().lower()}
+        others = [w for w in all_words if w.id != target.id]
+        random.shuffle(others)
+        for other in others:
+            opt = other.meaning_en.strip()
+            if opt.lower() not in seen:
+                seen.add(opt.lower())
+                distractor_pool.append(opt)
+            if len(distractor_pool) == 3:
+                break
+
+    if len(distractor_pool) < 3:
+        raise ValidationAppError("Need more unique published vocabulary meanings or synonyms to build options.")
+
+    options = [correct, *distractor_pool]
+    random.shuffle(options)
+    return SynonymQuestionOut(
+        word_id=target.id,
+        mode=mode,
+        difficulty=target.difficulty,
+        speech_text=target.word,
+        options=options,
+    )
+
+
+@router.post("/synonyms/check", response_model=SynonymCheckOut)
+def check_synonym_question(
+    payload: SynonymCheckRequest,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    word = _get_published_word_or_404(db, payload.word_id)
+    selected = payload.selected_answer.strip()
+
+    if payload.mode == "choose":
+        valid_syns = [s.strip() for s in (word.synonyms or []) if (s or "").strip()]
+        correct_display = _primary_synonym(word)
+        is_correct = selected.lower() in {s.lower() for s in valid_syns}
+        activity_type = VocabularyActivityType.SYNONYM_MCQ
+    else:
+        correct_display = word.meaning_en
+        is_correct = selected.lower() == word.meaning_en.strip().lower()
+        activity_type = VocabularyActivityType.MEANING_MCQ
+
+    db.add(
+        VocabularyAttempt(
+            student_id=user.id,
+            word_id=word.id,
+            activity_type=activity_type,
+            submitted_answer=selected,
+            is_correct=is_correct,
+        )
+    )
+    db.commit()
+
+    return SynonymCheckOut(
+        is_correct=is_correct,
+        correct_answer=correct_display,
+        selected_answer=selected,
+        word=word.word,
+        meaning_en=word.meaning_en,
+        meaning_ta=word.meaning_ta,
+        synonyms=list(word.synonyms or []),
+        example_sentence=word.example_sentence,
+    )
+
+
+@router.get("/synonyms/match", response_model=MatchRoundOut)
+def get_match_round(
+    difficulty: str | None = None,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    all_words = _published_words(db)
+    if len(all_words) < 4:
+        raise ValidationAppError("At least 4 published vocabulary words are needed for Listen & Match.")
+
+    candidates = _published_words(db, difficulty=difficulty) if difficulty else all_words
+    if len(candidates) < 4:
+        candidates = all_words
+
+    random.shuffle(candidates)
+    chosen: list[VocabularyWord] = []
+    used_syns: set[str] = set()
+    for w in candidates:
+        syn = _primary_synonym(w)
+        if syn.lower() in used_syns:
+            continue
+        used_syns.add(syn.lower())
+        chosen.append(w)
+        if len(chosen) == 4:
+            break
+
+    if len(chosen) < 4:
+        raise ValidationAppError("Need at least 4 published words with distinct synonyms for Listen & Match.")
+
+    left = [MatchWordItem(id=w.id, word=w.word) for w in chosen]
+    right = [MatchSynonymItem(synonym=_primary_synonym(w)) for w in chosen]
+    random.shuffle(right)
+    return MatchRoundOut(words=left, synonyms=right)
+
+
+@router.post("/synonyms/match/check", response_model=MatchCheckOut)
+def check_match_round(
+    payload: MatchCheckRequest,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    results: list[MatchPairResult] = []
+    score = 0
+    for pair in payload.pairs:
+        word = _get_published_word_or_404(db, pair.word_id)
+        correct_syn = _primary_synonym(word)
+        selected_syn = pair.synonym.strip()
+        valid_lower = {s.strip().lower() for s in (word.synonyms or []) if (s or "").strip()}
+        is_correct = selected_syn.lower() in valid_lower or selected_syn.lower() == correct_syn.lower()
+        if is_correct:
+            score += 1
+        db.add(
+            VocabularyAttempt(
+                student_id=user.id,
+                word_id=word.id,
+                activity_type=VocabularyActivityType.SYNONYM_MATCH,
+                submitted_answer=selected_syn,
+                is_correct=is_correct,
+            )
+        )
+        results.append(
+            MatchPairResult(
+                word_id=word.id,
+                word=word.word,
+                selected_synonym=selected_syn,
+                correct_synonym=correct_syn,
+                is_correct=is_correct,
+                meaning_en=word.meaning_en,
+                meaning_ta=word.meaning_ta,
+                synonyms=list(word.synonyms or []),
+                example_sentence=word.example_sentence,
+            )
+        )
+    db.commit()
+    return MatchCheckOut(score=score, total=len(results), results=results)
+
+
+@router.get("/spelling/next", response_model=SpellingNextOut)
+def get_next_spelling_word(
+    difficulty: str | None = None,
+    only_wrong: bool = False,
+    exclude_id: uuid.UUID | None = None,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if only_wrong:
+        wrong_word_ids = list(
+            db.scalars(
+                select(VocabularyAttempt.word_id)
+                .join(VocabularyWord, VocabularyWord.id == VocabularyAttempt.word_id)
+                .where(
+                    VocabularyAttempt.student_id == user.id,
+                    VocabularyAttempt.activity_type == VocabularyActivityType.SPELLING,
+                    VocabularyAttempt.is_correct.is_(False),
+                    VocabularyWord.status == VocabularyStatus.PUBLISHED,
+                )
+                .distinct()
+            )
+        )
+        if not wrong_word_ids:
+            raise ValidationAppError("You have no misspelled words to retry right now.")
+        words = list(db.scalars(select(VocabularyWord).where(VocabularyWord.id.in_(wrong_word_ids))))
+    else:
+        all_words = _published_words(db)
+        if not all_words:
+            raise ValidationAppError("No published vocabulary words are available yet.")
+        words = _published_words(db, difficulty=difficulty) if difficulty else all_words
+        if not words:
+            words = all_words
+
+    pool = [w for w in words if w.id != exclude_id] or words
+    target = random.choice(pool)
+    return SpellingNextOut(
+        word_id=target.id,
+        difficulty=target.difficulty,
+        speech_text=target.word,
+        hint_meaning_ta=target.meaning_ta,
+    )
+
+
+@router.post("/spelling/check", response_model=SpellingCheckOut)
+def check_spelling(
+    payload: SpellingCheckRequest,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    word = _get_published_word_or_404(db, payload.word_id)
+    submitted = (payload.answer or "").strip()
+
+    if payload.reveal:
+        return SpellingCheckOut(
+            is_correct=False,
+            case_mismatch_only=False,
+            submitted_answer=submitted,
+            expected_word=word.word,
+            meaning_en=word.meaning_en,
+            meaning_ta=word.meaning_ta,
+            synonyms=list(word.synonyms or []),
+            example_sentence=word.example_sentence,
+            message=f'The correct spelling is "{word.word}".',
+        )
+
+    if not submitted:
+        raise ValidationAppError("Type the spelling before checking.")
+
+    # Strict case-sensitive exact comparison after trimming outer whitespace.
+    is_correct = submitted == word.word
+    case_mismatch_only = (not is_correct) and (submitted.lower() == word.word.lower())
+
+    db.add(
+        VocabularyAttempt(
+            student_id=user.id,
+            word_id=word.id,
+            activity_type=VocabularyActivityType.SPELLING,
+            submitted_answer=submitted,
+            is_correct=is_correct,
+        )
+    )
+    db.commit()
+
+    if is_correct:
+        return SpellingCheckOut(
+            is_correct=True,
+            case_mismatch_only=False,
+            submitted_answer=submitted,
+            expected_word=word.word,
+            meaning_en=word.meaning_en,
+            meaning_ta=word.meaning_ta,
+            synonyms=list(word.synonyms or []),
+            example_sentence=word.example_sentence,
+            message="Correct! Exact spelling and capital letters match.",
+        )
+
+    msg = (
+        "The letters are right, but check capital and small letters!"
+        if case_mismatch_only
+        else "Not quite right. Listen carefully and try again, or click Show answer."
+    )
+    return SpellingCheckOut(
+        is_correct=False,
+        case_mismatch_only=case_mismatch_only,
+        submitted_answer=submitted,
+        expected_word=None,
+        meaning_en=None,
+        meaning_ta=None,
+        synonyms=[],
+        example_sentence=None,
+        message=msg,
+    )

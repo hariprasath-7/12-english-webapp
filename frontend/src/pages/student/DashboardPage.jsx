@@ -5,9 +5,10 @@ import {
   CheckCircle2,
   ClipboardList,
   Flame,
+  Headphones,
+  Keyboard,
   LineChart,
   PlayCircle,
-  Sparkles,
   Target,
 } from 'lucide-react';
 
@@ -150,50 +151,72 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Quick actions */}
+      {/* 4 Main Sections */}
       <section aria-labelledby="modes-heading">
         <h2 id="modes-heading" className="mb-3 text-base font-extrabold tracking-tight text-ink sm:text-lg">
-          Two simple ways to study
+          Choose what to practise
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-          <Card className="group relative overflow-hidden p-5">
-            <div className="flex items-start gap-4">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
-                <Sparkles size={22} aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-base font-bold text-ink">Study Mode</h3>
-                <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-                  Try each question, then see why every answer is right or wrong — in simple English and Tamil.
-                </p>
-                <Link
-                  to={continueLesson ? `/lessons/${continueLesson.id}/study` : '/lessons'}
-                  className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:underline"
-                >
-                  Open Study Mode <ArrowRight size={15} aria-hidden="true" />
-                </Link>
+          <Link to="/lessons" className="block">
+            <Card className="h-full p-5 transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-lift">
+              <div className="flex items-start gap-4">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+                  <BookOpen size={24} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-lg font-extrabold text-ink">Study Materials</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+                    Read lessons and learn answers in simple English and Tamil.
+                  </p>
+                </div>
               </div>
-            </div>
-          </Card>
-          <Card className="p-5">
-            <div className="flex items-start gap-4">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-sun-50 text-sun-600">
-                <ClipboardList size={22} aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-base font-bold text-ink">Test Mode</h3>
-                <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-                  Practice like an exam. Answers stay hidden until you submit, then you get clear feedback.
-                </p>
-                <Link
-                  to={continueLesson ? `/lessons/${continueLesson.id}` : '/lessons'}
-                  className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:underline"
-                >
-                  Start a practice test <ArrowRight size={15} aria-hidden="true" />
-                </Link>
+            </Card>
+          </Link>
+          <Link to="/synonyms" className="block">
+            <Card className="h-full p-5 transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-lift">
+              <div className="flex items-start gap-4">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-mint-50 text-mint-700">
+                  <Headphones size={24} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-lg font-extrabold text-ink">Synonyms Practice</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+                    Listen to words, match synonyms, and learn meanings.
+                  </p>
+                </div>
               </div>
-            </div>
-          </Card>
+            </Card>
+          </Link>
+          <Link to="/spelling" className="block">
+            <Card className="h-full p-5 transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-lift">
+              <div className="flex items-start gap-4">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sun-50 text-sun-700">
+                  <Keyboard size={24} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-lg font-extrabold text-ink">Listen &amp; Spell</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+                    Hear a word and type its exact spelling (case-sensitive).
+                  </p>
+                </div>
+              </div>
+            </Card>
+          </Link>
+          <Link to={continueLesson ? `/lessons/${continueLesson.id}` : '/lessons'} className="block">
+            <Card className="h-full p-5 transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-lift">
+              <div className="flex items-start gap-4">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+                  <ClipboardList size={24} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-lg font-extrabold text-ink">Tests</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+                    Answer questions prepared by your teacher and check your score.
+                  </p>
+                </div>
+              </div>
+            </Card>
+          </Link>
         </div>
       </section>
 

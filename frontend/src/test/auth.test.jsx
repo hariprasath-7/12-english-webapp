@@ -140,11 +140,11 @@ describe('Login flow and protected routes', () => {
     renderApp({ route: '/', token: 'student-token', profile: STUDENT_PROFILE, lessons: [LESSON] });
 
     expect(await screen.findByText(/learn a little english today/i)).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: /^home$/i }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('link', { name: /^my progress$/i }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('link', { name: /^profile$/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: /synonyms/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: /listen & spell|spell/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: /progress/i }).length).toBeGreaterThan(0);
 
-    const lessonsLinks = screen.getAllByRole('link', { name: /^lessons$/i });
+    const lessonsLinks = screen.getAllByRole('link', { name: /study materials|materials/i });
     expect(lessonsLinks.length).toBeGreaterThan(0);
     await user.click(lessonsLinks[0]);
 

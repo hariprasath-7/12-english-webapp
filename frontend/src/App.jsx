@@ -16,6 +16,8 @@ import TestPage from './pages/student/TestPage';
 import TestResultPage from './pages/student/TestResultPage';
 import ProgressPage from './pages/student/ProgressPage';
 import ProfilePage from './pages/student/ProfilePage';
+import SynonymsPracticePage from './pages/student/SynonymsPracticePage';
+import SpellingPracticePage from './pages/student/SpellingPracticePage';
 
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import StudentsPage from './pages/admin/StudentsPage';
@@ -69,6 +71,8 @@ export default function App() {
             <Route path="/lessons/:chapterId/study" element={<StudyPage />} />
             <Route path="/tests/:testId" element={<TestPage />} />
             <Route path="/tests/:testId/result" element={<TestResultPage />} />
+            <Route path="/synonyms" element={<SynonymsPracticePage />} />
+            <Route path="/spelling" element={<SpellingPracticePage />} />
             <Route path="/progress" element={<ProgressPage />} />
             <Route path="/profile" element={<ProfilePage />} />
           </Route>

@@ -1,14 +1,14 @@
 import { NavLink, Link, Outlet, useNavigate } from 'react-router-dom';
-import { BookOpen, Home, LineChart, LogOut, ShieldCheck, UserRound } from 'lucide-react';
+import { BookOpen, Headphones, Keyboard, LineChart, LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../features/auth/AuthContext';
 import { cn } from '../utils/cn';
 import { initials } from '../utils/format';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Home', icon: Home, end: true },
-  { to: '/lessons', label: 'Lessons', icon: BookOpen },
-  { to: '/progress', label: 'My Progress', icon: LineChart, shortLabel: 'Progress' },
-  { to: '/profile', label: 'Profile', icon: UserRound },
+  { to: '/lessons', label: 'Study Materials', shortLabel: 'Materials', icon: BookOpen },
+  { to: '/synonyms', label: 'Synonyms Practice', shortLabel: 'Synonyms', icon: Headphones },
+  { to: '/spelling', label: 'Listen & Spell', shortLabel: 'Spell', icon: Keyboard },
+  { to: '/progress', label: 'Tests & Progress', shortLabel: 'Progress', icon: LineChart },
 ];
 
 export function BrandMark({ tone = 'light' }) {
@@ -46,19 +46,19 @@ export default function StudentLayout() {
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
           <BrandMark />
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
-            {NAV_ITEMS.slice(0, 3).map((item) => (
+            {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
                   cn(
-                    'rounded-xl px-4 py-2 text-sm font-semibold transition-colors',
+                    'rounded-xl px-3 py-2 text-sm font-semibold transition-colors',
                     isActive ? 'bg-brand-50 text-brand-700' : 'text-ink-soft hover:bg-paper-deep hover:text-ink',
                   )
                 }
               >
-                {item.label}
+                {item.shortLabel === 'Progress' ? 'Progress' : item.label}
               </NavLink>
             ))}
           </nav>

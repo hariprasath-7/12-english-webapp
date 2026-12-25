@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 
 import { useProgress } from '../../features/progress/hooks';
+import { usePracticeSummary } from '../../features/practice/hooks';
 import {
   Badge,
   Button,
@@ -88,11 +89,13 @@ function ActivityRow({ activity }) {
 
 export default function ProgressPage() {
   const query = useProgress();
+  const practiceQuery = usePracticeSummary();
 
   if (query.isLoading) return <PageLoader label="Calculating your progress…" />;
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
 
   const progress = query.data;
+  const practice = practiceQuery.data;
   const hasActivity =
     progress.chapters_studied > 0 ||
     progress.questions_learned > 0 ||
@@ -108,6 +111,58 @@ export default function ProgressPage() {
         title="Look how far you’ve come"
         description="Your learning is tracked question by question. Objective scores and written self-checks are always shown separately."
       />
+
+      {practice && (practice.synonyms_attempts > 0 || practice.spelling_attempts > 0) && (
+        <Card className="p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-extrabold text-ink">Synonyms &amp; Spelling Practice</h2>
+            <div className="flex gap-2">
+              <Link to="/synonyms">
+                <Button size="sm" variant="secondary">
+                  Practise Synonyms
+                </Button>
+              </Link>
+              <Link to="/spelling">
+                <Button size="sm" variant="secondary">
+                  Practise Spelling
+                </Button>
+              </Link>
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl bg-paper p-3.5">
+              <p className="text-xs font-semibold text-ink-muted">Synonyms Practice</p>
+              <p className="mt-1 text-xl font-extrabold text-ink">
+                {practice.synonyms_accuracy_percent !== null ? `${practice.synonyms_accuracy_percent}%` : '—'}
+              </p>
+              <p className="text-xs text-ink-soft">
+                {practice.synonyms_correct}/{practice.synonyms_attempts} correct
+              </p>
+            </div>
+            <div className="rounded-2xl bg-paper p-3.5">
+              <p className="text-xs font-semibold text-ink-muted">Listen &amp; Spell (case-sensitive)</p>
+              <p className="mt-1 text-xl font-extrabold text-ink">
+                {practice.spelling_accuracy_percent !== null ? `${practice.spelling_accuracy_percent}%` : '—'}
+              </p>
+              <p className="text-xs text-ink-soft">
+                {practice.spelling_correct}/{practice.spelling_attempts} correct
+              </p>
+            </div>
+          </div>
+          {practice.weak_words?.length > 0 && (
+            <div className="mt-3">
+              <p className="text-xs font-bold text-ink-muted">Words to practise again:</p>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                {practice.weak_words.map((w) => (
+                  <Badge key={w.word_id} tone="rose">
+                    {w.word} ({w.wrong_count}×)
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
 
       {progress.chapters_available === 0 ? (
         <EmptyState
