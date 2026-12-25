@@ -96,7 +96,7 @@ export default function StudentLayout() {
         <nav className="mt-8 flex-1 space-y-6 overflow-y-auto" aria-label="Main navigation">
           <div className="space-y-1">
             <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">Synonyms</p>
-            <SidebarLink to="/synonyms" icon={Headphones} label="Synonyms Practice" />
+            <SidebarLink to="/synonyms" icon={Headphones} label="Synonyms" />
             <SidebarLink to="/spelling" icon={Keyboard} label="Type Synonym" />
           </div>
 
