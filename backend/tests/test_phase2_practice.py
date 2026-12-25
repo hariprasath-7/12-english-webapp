@@ -71,6 +71,12 @@ def test_synonyms_choose_meaning_and_match_flows(client, admin_headers, student_
     ).json()
     assert res2["is_correct"] is False
     assert res2["correct_answer"] == by_id[body2["word_id"]]["meaning_en"]
+    assert res2["selected_option_note"] is not None
+
+    # Learn Words flashcards endpoint
+    cards = client.get("/api/v1/practice/words?difficulty=easy", headers=student_headers)
+    assert cards.status_code == 200
+    assert len(cards.json()) == 2
 
     # Mode 3: Listen & Match (4 pairs)
     m = client.get("/api/v1/practice/synonyms/match", headers=student_headers).json()
@@ -89,6 +95,9 @@ def test_spelling_is_strictly_case_sensitive_and_tracks_wrong_words(client, admi
 
     nxt = client.get("/api/v1/practice/spelling/next", headers=student_hdrs).json()
     assert nxt["word_id"] == word_id
+    assert nxt["letter_count"] == len("Vacation")
+    assert nxt["first_letter"] == "V"
+    assert nxt["masked_sentence"] == "We went on ______."
 
     # Lowercase fails (case mismatch hint, answer NOT leaked yet)
     r_lower = client.post(

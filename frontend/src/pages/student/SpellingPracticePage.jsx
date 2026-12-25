@@ -1,27 +1,46 @@
-import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Eye, Headphones, RotateCcw, Volume2, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Eye, Headphones, Lightbulb, RotateCcw, Volume2, XCircle } from 'lucide-react';
 
 import { useCheckSpelling, usePracticeSummary } from '../../features/practice/hooks';
 import { practiceService } from '../../services/practiceService';
-import { Alert, Badge, Button, Card, EmptyState, Input, PageHeader, PageLoader, Select } from '../../components/ui';
+import { Alert, Badge, Button, Card, EmptyState, Input, PageLoader } from '../../components/ui';
 import { getErrorMessage } from '../../services/apiClient';
-import { speakText, stopSpeaking } from '../../utils/tts';
+import { VOICE_SPEEDS, getSavedVoiceSpeed, setSavedVoiceSpeed, speakText, stopSpeaking } from '../../utils/tts';
 import { cn } from '../../utils/cn';
 
+const LEVELS = [
+  { id: 'easy', label: 'Easy' },
+  { id: 'medium', label: 'Medium' },
+  { id: 'hard', label: 'Hard' },
+  { id: '', label: 'All' },
+];
+
 export default function SpellingPracticePage() {
-  const [difficulty, setDifficulty] = useState('');
+  const [difficulty, setDifficulty] = useState('easy');
+  const [speed, setSpeed] = useState(() => getSavedVoiceSpeed());
   const [onlyWrong, setOnlyWrong] = useState(false);
   const [current, setCurrent] = useState(null);
   const [answer, setAnswer] = useState('');
   const [attemptsOnWord, setAttemptsOnWord] = useState(0);
+  const [showFirstLetter, setShowFirstLetter] = useState(false);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const summaryQuery = usePracticeSummary();
   const checkMutation = useCheckSpelling();
+  const hasPublishedWords = (summaryQuery.data?.published_words_count ?? 0) > 0;
+  const speedRef = useRef(speed);
+  useEffect(() => {
+    speedRef.current = speed;
+  }, [speed]);
 
   useEffect(() => () => stopSpeaking(), []);
+
+  const handleSpeedChange = (next) => {
+    setSpeed(next);
+    setSavedVoiceSpeed(next);
+  };
 
   const loadNext = useCallback(
     async (excludeId) => {
@@ -29,6 +48,7 @@ export default function SpellingPracticePage() {
       setError('');
       setAnswer('');
       setAttemptsOnWord(0);
+      setShowFirstLetter(false);
       setResult(null);
       try {
         const data = await practiceService.getSpellingNext({
@@ -37,7 +57,7 @@ export default function SpellingPracticePage() {
           excludeId,
         });
         setCurrent(data);
-        speakText(data.speech_text);
+        speakText(data.speech_text, { speed: speedRef.current });
       } catch (err) {
         setCurrent(null);
         setError(getErrorMessage(err));
@@ -47,8 +67,6 @@ export default function SpellingPracticePage() {
     },
     [difficulty, onlyWrong],
   );
-
-  const hasPublishedWords = (summaryQuery.data?.published_words_count ?? 0) > 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -63,9 +81,10 @@ export default function SpellingPracticePage() {
         setError('');
         setAnswer('');
         setAttemptsOnWord(0);
+        setShowFirstLetter(false);
         setResult(null);
         setCurrent(data);
-        speakText(data.speech_text);
+        speakText(data.speech_text, { speed: speedRef.current });
       } catch (err) {
         if (cancelled) return;
         setCurrent(null);
@@ -113,33 +132,58 @@ export default function SpellingPracticePage() {
 
   if (summaryQuery.isLoading) return <PageLoader label="Loading Listen & Spell…" />;
 
-  const summary = summaryQuery.data;
-  const hasWords = (summary?.published_words_count || 0) > 0;
   const revealed = Boolean(result?.expected_word);
 
   return (
-    <div className="space-y-6 animate-fade-up">
-      <PageHeader
-        eyebrow="Listen and Spell"
-        title="Hear the word and type it"
-        description="Spelling is case-sensitive. Check capital and small letters carefully (for example: Holiday ≠ holiday)."
-        actions={
-          <Select
-            value={difficulty}
-            onChange={(e) => setDifficulty(e.target.value)}
-            className="w-40"
-            aria-label="Filter by difficulty"
+    <div className="space-y-4 animate-fade-up">
+      {/* Compact header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-xl font-extrabold tracking-tight text-ink sm:text-2xl">Listen &amp; Spell</h1>
+          <p className="font-tamil mt-0.5 text-xs text-ink-soft">
+            சொல்லைக் கேட்டு சரியான எழுத்துக்கூட்டலை (Capital/small letter) தட்டச்சு செய்யுங்கள்.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex rounded-xl border border-line bg-white p-1"
+            role="group"
+            aria-label="Difficulty level"
           >
-            <option value="">All levels</option>
-            <option value="easy">Easy</option>
-            <option value="medium">Medium</option>
-            <option value="hard">Hard</option>
-          </Select>
-        }
-      />
+            {LEVELS.map((lvl) => (
+              <button
+                key={lvl.label}
+                type="button"
+                onClick={() => setDifficulty(lvl.id)}
+                className={cn(
+                  'rounded-lg px-3 py-1 text-xs font-bold transition',
+                  difficulty === lvl.id ? 'bg-ink text-white' : 'text-ink-soft hover:bg-paper-deep',
+                )}
+              >
+                {lvl.label}
+              </button>
+            ))}
+          </div>
+          <div className="inline-flex rounded-xl border border-line bg-white p-1" role="group" aria-label="Voice speed">
+            {VOICE_SPEEDS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => handleSpeedChange(opt.id)}
+                className={cn(
+                  'rounded-lg px-2.5 py-1 text-xs font-bold transition',
+                  speed === opt.id ? 'bg-brand-600 text-white' : 'text-ink-soft hover:bg-paper-deep',
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
 
       {/* Mode switch */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button variant={!onlyWrong ? 'primary' : 'secondary'} size="sm" onClick={() => setOnlyWrong(false)}>
           All words
         </Button>
@@ -148,7 +192,7 @@ export default function SpellingPracticePage() {
         </Button>
       </div>
 
-      {!hasWords ? (
+      {!hasPublishedWords ? (
         <EmptyState
           icon={Headphones}
           title="No vocabulary words yet"
@@ -159,28 +203,54 @@ export default function SpellingPracticePage() {
       ) : error && !current ? (
         <Alert tone="info">{error}</Alert>
       ) : current ? (
-        <Card className="mx-auto max-w-xl p-6 sm:p-8">
+        <Card className="mx-auto max-w-xl p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Badge tone="brand">Case-sensitive spelling</Badge>
+            <div className="flex flex-wrap gap-2">
+              <Badge tone="brand">Case-sensitive (Capital / small)</Badge>
+              {current.letter_count > 0 && <Badge tone="sun">{current.letter_count} letters</Badge>}
+            </div>
             <Badge tone="neutral">{current.difficulty}</Badge>
           </div>
 
-          <p className="mt-5 text-lg font-extrabold text-ink">Listen carefully. The spelling is hidden.</p>
           {current.hint_meaning_ta && (
-            <p className="font-tamil mt-1 text-sm text-ink-soft">Tamil hint: {current.hint_meaning_ta}</p>
+            <p className="font-tamil mt-3 rounded-xl bg-paper px-3 py-2 text-sm font-semibold text-brand-800">
+              தமிழ் பொருள்: {current.hint_meaning_ta}
+            </p>
           )}
 
-          {/* Speaker buttons */}
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Button size="lg" onClick={() => speakText(current.speech_text)} className="px-6">
-              <Volume2 size={20} aria-hidden="true" /> Play word
+          {current.masked_sentence && (
+            <p className="mt-2 text-xs text-ink-soft">
+              <strong>Sentence:</strong> {current.masked_sentence}
+            </p>
+          )}
+
+          {/* Big speaker buttons */}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button size="md" onClick={() => speakText(current.speech_text, { speed })}>
+              <Volume2 size={18} aria-hidden="true" /> Play word
             </Button>
-            <Button size="lg" variant="secondary" onClick={() => speakText(current.speech_text, { slow: true })}>
-              <Headphones size={18} aria-hidden="true" /> Slow
+            <Button size="md" variant="secondary" onClick={() => speakText(current.speech_text, { slow: true })}>
+              <Headphones size={16} aria-hidden="true" /> Very Slow
             </Button>
+            {current.speech_sentence && (
+              <Button size="md" variant="secondary" onClick={() => speakText(current.speech_sentence, { speed })}>
+                Hear sentence
+              </Button>
+            )}
+            {current.first_letter && !revealed && (
+              <Button size="md" variant="secondary" onClick={() => setShowFirstLetter(true)}>
+                <Lightbulb size={16} aria-hidden="true" /> First letter
+              </Button>
+            )}
           </div>
 
-          <form onSubmit={handleCheck} className="mt-6 space-y-4">
+          {showFirstLetter && current.first_letter && !revealed && (
+            <p className="mt-2.5 text-sm font-bold text-amber-800">
+              Hint: Starts with <code className="rounded bg-amber-100 px-1.5 py-0.5">{current.first_letter}</code>
+            </p>
+          )}
+
+          <form onSubmit={handleCheck} className="mt-4 space-y-3">
             <label htmlFor="spelling-input" className="block text-sm font-bold text-ink">
               Type the spelling:
             </label>
@@ -194,12 +264,12 @@ export default function SpellingPracticePage() {
               autoComplete="off"
               spellCheck={false}
               disabled={revealed}
-              className="py-3.5 text-lg font-bold tracking-wide"
+              className="py-3 text-lg font-bold tracking-wide"
             />
             {error && <Alert tone="error">{error}</Alert>}
 
             {!revealed && (
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-2">
                 <Button type="submit" size="lg" loading={checkMutation.isPending}>
                   Check spelling
                 </Button>
@@ -215,7 +285,7 @@ export default function SpellingPracticePage() {
           {result && (
             <div
               className={cn(
-                'mt-6 rounded-2xl border p-5',
+                'mt-4 rounded-2xl border p-4',
                 result.is_correct
                   ? 'border-mint-200 bg-mint-50'
                   : result.case_mismatch_only
@@ -223,21 +293,28 @@ export default function SpellingPracticePage() {
                     : 'border-rose-200 bg-rose-50',
               )}
             >
-              <div className="flex items-center gap-2 text-base font-extrabold text-ink">
-                {result.is_correct ? (
-                  <CheckCircle2 size={22} className="text-mint-700" aria-hidden="true" />
-                ) : (
-                  <XCircle
-                    size={22}
-                    className={result.case_mismatch_only ? 'text-amber-700' : 'text-rose-700'}
-                    aria-hidden="true"
-                  />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-extrabold text-ink sm:text-base">
+                  {result.is_correct ? (
+                    <CheckCircle2 size={20} className="text-mint-700" aria-hidden="true" />
+                  ) : (
+                    <XCircle
+                      size={20}
+                      className={result.case_mismatch_only ? 'text-amber-700' : 'text-rose-700'}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{result.message}</span>
+                </div>
+                {revealed && (
+                  <Button size="sm" onClick={() => loadNext(current.word_id)}>
+                    Next word
+                  </Button>
                 )}
-                <span>{result.message}</span>
               </div>
 
               {revealed && (
-                <div className="mt-3 space-y-1.5 text-sm text-ink">
+                <div className="mt-2.5 space-y-1 text-sm text-ink">
                   <p className="text-lg font-extrabold text-brand-800">{result.expected_word}</p>
                   {result.meaning_en && (
                     <p>
@@ -246,7 +323,7 @@ export default function SpellingPracticePage() {
                   )}
                   {result.meaning_ta && (
                     <p className="font-tamil">
-                      <strong>Tamil:</strong> {result.meaning_ta}
+                      <strong>தமிழ்:</strong> {result.meaning_ta}
                     </p>
                   )}
                   {result.synonyms?.length > 0 && (
@@ -254,21 +331,8 @@ export default function SpellingPracticePage() {
                       <strong>Synonyms:</strong> {result.synonyms.join(', ')}
                     </p>
                   )}
-                  {result.example_sentence && (
-                    <p>
-                      <strong>Example:</strong> {result.example_sentence}
-                    </p>
-                  )}
                 </div>
               )}
-            </div>
-          )}
-
-          {revealed && (
-            <div className="mt-5">
-              <Button size="lg" onClick={() => loadNext(current.word_id)}>
-                Next word
-              </Button>
             </div>
           )}
         </Card>

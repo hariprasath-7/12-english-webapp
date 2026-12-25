@@ -16,8 +16,8 @@ const SUMMARY = {
   weak_words: [],
 };
 
-describe('Phase 2 Student Practice: Synonyms and Listen & Spell', () => {
-  it('runs Listen & Choose synonym exercise and displays Tamil feedback', async () => {
+describe('Phase 2 Student Practice: Beginner-friendly Synonyms & Listen & Spell', () => {
+  it('opens Learn Words flashcards first, then runs Synonym Quiz with Tamil hint and feedback', async () => {
     const user = userEvent.setup();
     const { fetchMock } = renderApp({
       route: '/synonyms',
@@ -27,12 +27,28 @@ describe('Phase 2 Student Practice: Synonyms and Listen & Spell', () => {
         { method: 'GET', path: '/api/v1/practice/summary', response: SUMMARY },
         {
           method: 'GET',
+          path: '/api/v1/practice/words',
+          response: [
+            {
+              word_id: '11111111-1111-1111-1111-111111111111',
+              word: 'Vacation',
+              meaning_en: 'A period spent away from work or school',
+              meaning_ta: 'விடுமுறை',
+              synonyms: ['Holiday', 'Break'],
+              example_sentence: 'We went on vacation.',
+              difficulty: 'easy',
+            },
+          ],
+        },
+        {
+          method: 'GET',
           path: '/api/v1/practice/synonyms/question',
           response: {
             word_id: '11111111-1111-1111-1111-111111111111',
             mode: 'choose',
             difficulty: 'easy',
             speech_text: 'Vacation',
+            hint_meaning_ta: 'விடுமுறை',
             options: ['Holiday', 'Danger', 'Anger', 'Difficulty'],
           },
         },
@@ -48,20 +64,32 @@ describe('Phase 2 Student Practice: Synonyms and Listen & Spell', () => {
             meaning_ta: 'விடுமுறை',
             synonyms: ['Holiday', 'Break'],
             example_sentence: 'We went on vacation.',
+            selected_option_note: null,
           },
         },
       ],
     });
 
-    await user.click(await screen.findByRole('button', { name: /Holiday/i }));
+    // Starts on Learn Words flashcard
+    expect(await screen.findByText('Vacation')).toBeInTheDocument();
+    expect(screen.getByText('விடுமுறை')).toBeInTheDocument();
+
+    // Move to quiz
+    await user.click(screen.getByRole('button', { name: /start synonym quiz/i }));
+    expect(await screen.findByRole('heading', { name: 'Vacation' })).toBeInTheDocument();
+
+    // Toggle Tamil hint before answering
+    await user.click(screen.getByRole('button', { name: /tamil hint/i }));
+    expect(await screen.findByText(/தமிழ் குறிப்பு: விடுமுறை/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^A\s*Holiday$/i }));
     await user.click(screen.getByRole('button', { name: /check answer/i }));
 
     expect(await screen.findByText(/correct! well done/i)).toBeInTheDocument();
-    expect(screen.getByText('விடுமுறை')).toBeInTheDocument();
     expect(callsTo(fetchMock, 'POST', '/api/v1/practice/synonyms/check')).toHaveLength(1);
   });
 
-  it('checks case-sensitive spelling without showing word early', async () => {
+  it('shows letter count, masked sentence, first letter hint and checks case-sensitive spelling', async () => {
     const user = userEvent.setup();
     renderApp({
       route: '/spelling',
@@ -77,6 +105,10 @@ describe('Phase 2 Student Practice: Synonyms and Listen & Spell', () => {
             difficulty: 'easy',
             speech_text: 'Vacation',
             hint_meaning_ta: 'விடுமுறை',
+            letter_count: 8,
+            first_letter: 'V',
+            speech_sentence: 'We went on vacation.',
+            masked_sentence: 'We went on ______.',
           },
         },
         {
@@ -112,6 +144,11 @@ describe('Phase 2 Student Practice: Synonyms and Listen & Spell', () => {
 
     const input = await screen.findByLabelText(/type the spelling/i);
     expect(screen.queryByText('Vacation')).not.toBeInTheDocument();
+    expect(screen.getByText('8 letters')).toBeInTheDocument();
+    expect(screen.getByText(/We went on ______\./)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /first letter/i }));
+    expect(await screen.findByText(/starts with/i)).toBeInTheDocument();
 
     await user.type(input, 'vacation');
     await user.click(screen.getByRole('button', { name: /check spelling/i }));

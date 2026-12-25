@@ -1,6 +1,7 @@
 """Student practice routes: Synonyms Practice (3 types) and Listen & Spell (case-sensitive)."""
 
 import random
+import re
 import uuid
 
 from fastapi import APIRouter, Depends, Query
@@ -27,6 +28,7 @@ from app.schemas.vocabulary_practice import (
     SynonymCheckRequest,
     SynonymQuestionOut,
     WeakWordOut,
+    WordCardOut,
 )
 
 router = APIRouter(prefix="/practice", tags=["practice"])
@@ -63,6 +65,62 @@ def _get_published_word_or_404(db: Session, word_id: uuid.UUID) -> VocabularyWor
 def _primary_synonym(word: VocabularyWord) -> str:
     syns = [s.strip() for s in (word.synonyms or []) if (s or "").strip()]
     return syns[0] if syns else word.meaning_en
+
+
+def _mask_word_in_sentence(sentence: str | None, word: str) -> str | None:
+    if not sentence or not word:
+        return None
+    pattern = re.compile(re.escape(word), flags=re.IGNORECASE)
+    if pattern.search(sentence):
+        return pattern.sub("______", sentence)
+    return None
+
+
+def _lookup_wrong_option_note(
+    db: Session,
+    *,
+    mode: str,
+    selected: str,
+    target_word_id: uuid.UUID,
+) -> str | None:
+    needle = selected.strip().lower()
+    if not needle:
+        return None
+    for other in _published_words(db):
+        if other.id == target_word_id:
+            continue
+        if mode == "choose":
+            syns_lower = {s.strip().lower() for s in (other.synonyms or []) if (s or "").strip()}
+            if needle in syns_lower:
+                ta = f" · {other.meaning_ta}" if other.meaning_ta else ""
+                return f'"{selected}" belongs to {other.word} ({other.meaning_en}){ta}'
+        else:
+            if other.meaning_en.strip().lower() == needle:
+                ta = f" · {other.meaning_ta}" if other.meaning_ta else ""
+                return f"That meaning is for {other.word}{ta}"
+    return None
+
+
+@router.get("/words", response_model=list[WordCardOut])
+def list_practice_words(
+    difficulty: str | None = None,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    words = _published_words(db, difficulty=difficulty)
+    words.sort(key=lambda w: w.word.lower())
+    return [
+        WordCardOut(
+            word_id=w.id,
+            word=w.word,
+            meaning_en=w.meaning_en,
+            meaning_ta=w.meaning_ta,
+            synonyms=list(w.synonyms or []),
+            example_sentence=w.example_sentence,
+            difficulty=w.difficulty,
+        )
+        for w in words
+    ]
 
 
 @router.get("/summary", response_model=PracticeSummaryOut)
@@ -207,6 +265,7 @@ def get_synonym_question(
         mode=mode,
         difficulty=target.difficulty,
         speech_text=target.word,
+        hint_meaning_ta=target.meaning_ta,
         options=options,
     )
 
@@ -241,6 +300,12 @@ def check_synonym_question(
     )
     db.commit()
 
+    wrong_note = (
+        None
+        if is_correct
+        else _lookup_wrong_option_note(db, mode=payload.mode, selected=selected, target_word_id=word.id)
+    )
+
     return SynonymCheckOut(
         is_correct=is_correct,
         correct_answer=correct_display,
@@ -250,6 +315,7 @@ def check_synonym_question(
         meaning_ta=word.meaning_ta,
         synonyms=list(word.synonyms or []),
         example_sentence=word.example_sentence,
+        selected_option_note=wrong_note,
     )
 
 
@@ -365,11 +431,16 @@ def get_next_spelling_word(
 
     pool = [w for w in words if w.id != exclude_id] or words
     target = random.choice(pool)
+    letters_only = len(target.word.replace(" ", ""))
     return SpellingNextOut(
         word_id=target.id,
         difficulty=target.difficulty,
         speech_text=target.word,
         hint_meaning_ta=target.meaning_ta,
+        letter_count=letters_only,
+        first_letter=target.word[0] if target.word else None,
+        speech_sentence=target.example_sentence,
+        masked_sentence=_mask_word_in_sentence(target.example_sentence, target.word),
     )
 
 

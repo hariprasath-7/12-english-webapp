@@ -26,11 +26,22 @@ class PracticeSummaryOut(BaseModel):
     weak_words: list[WeakWordOut] = []
 
 
+class WordCardOut(BaseModel):
+    word_id: UUID
+    word: str
+    meaning_en: str
+    meaning_ta: str | None = None
+    synonyms: list[str] = []
+    example_sentence: str | None = None
+    difficulty: Literal["easy", "medium", "hard"]
+
+
 class SynonymQuestionOut(BaseModel):
     word_id: UUID
     mode: Literal["choose", "meaning"]
     difficulty: Literal["easy", "medium", "hard"]
     speech_text: str
+    hint_meaning_ta: str | None = None
     options: list[str]
 
 
@@ -49,6 +60,7 @@ class SynonymCheckOut(BaseModel):
     meaning_ta: str | None = None
     synonyms: list[str] = []
     example_sentence: str | None = None
+    selected_option_note: str | None = None
 
 
 class MatchWordItem(BaseModel):
@@ -97,6 +109,10 @@ class SpellingNextOut(BaseModel):
     difficulty: Literal["easy", "medium", "hard"]
     speech_text: str
     hint_meaning_ta: str | None = None
+    letter_count: int = 0
+    first_letter: str | None = None
+    speech_sentence: str | None = None
+    masked_sentence: str | None = None
 
 
 class SpellingCheckRequest(BaseModel):

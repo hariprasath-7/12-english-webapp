@@ -2,6 +2,7 @@ import { apiFetch } from './apiClient';
 
 export const practiceService = {
   summary: () => apiFetch('/practice/summary'),
+  listWords: ({ difficulty } = {}) => apiFetch('/practice/words', { params: { difficulty } }),
   getSynonymQuestion: ({ mode = 'choose', difficulty, excludeId } = {}) =>
     apiFetch('/practice/synonyms/question', {
       params: { mode, difficulty, exclude_id: excludeId },
