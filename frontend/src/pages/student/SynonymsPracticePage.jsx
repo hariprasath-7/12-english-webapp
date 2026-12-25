@@ -848,18 +848,18 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
           </div>
         ) : (
           <div className="mt-6 space-y-2.5 rounded-2xl bg-white p-4 text-left text-sm shadow-sm sm:text-base">
+            {card.synonyms?.length > 0 && (
+              <p className="text-base text-ink sm:text-lg">
+                <strong className="text-ink-soft">Synonyms:</strong>{' '}
+                <span className="font-extrabold text-mint-700">{card.synonyms.join(', ')}</span>
+              </p>
+            )}
             <p className="text-ink">
               <strong className="text-ink-soft">Meaning:</strong> {card.meaning_en}
             </p>
             {card.meaning_ta && (
-              <p className="font-tamil font-semibold text-brand-800">
+              <p className="font-tamil font-semibold text-brand-700">
                 <strong>தமிழ்:</strong> {card.meaning_ta}
-              </p>
-            )}
-            {card.synonyms?.length > 0 && (
-              <p className="text-ink">
-                <strong className="text-ink-soft">Synonyms:</strong>{' '}
-                <span className="font-extrabold text-mint-800">{card.synonyms.join(', ')}</span>
               </p>
             )}
             {card.example_sentence && (
