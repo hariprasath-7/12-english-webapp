@@ -44,7 +44,14 @@ import {
   readAntonymProgress,
   recordAntonymActivity,
 } from '../../utils/antonymSync';
+import { getTamilPronunciation } from '../../utils/pronunciationTa';
 import { cn } from '../../utils/cn';
+
+function TamilReadHint({ word, className }) {
+  const ta = getTamilPronunciation(word);
+  if (!ta) return null;
+  return <span className={cn('font-tamil font-bold text-ink-soft', className)}>({ta})</span>;
+}
 
 const SET_ACCENTS = ['bg-brand-500', 'bg-mint-500', 'bg-sun-400', 'bg-rose-500'];
 
@@ -618,6 +625,7 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
           <p className="text-xs font-bold text-ink-muted">Choose the correct OPPOSITE (எதிர்ச்சொல்):</p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <h2 className="text-3xl font-extrabold tracking-tight text-brand-800 sm:text-4xl">{q.word}</h2>
+            <TamilReadHint word={q.word} className="text-lg sm:text-xl" />
             <Button size="sm" onClick={() => speakText(q.word, { speed })}>
               <Volume2 size={16} aria-hidden="true" /> Listen
             </Button>
@@ -811,7 +819,10 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
 
         {!flipped ? (
           <div className="mt-6 text-center">
-            <h2 className="text-4xl font-extrabold tracking-tight text-ink sm:text-5xl">{card.word}</h2>
+            <div className="flex flex-wrap items-baseline justify-center gap-2">
+              <h2 className="text-4xl font-extrabold tracking-tight text-ink sm:text-5xl">{card.word}</h2>
+              <TamilReadHint word={card.word} className="text-xl sm:text-2xl" />
+            </div>
             {card.meaning_ta && (
               <div className="mt-2 inline-flex items-center gap-1.5">
                 <p className="font-tamil text-lg font-bold text-brand-700">{card.meaning_ta}</p>
@@ -860,7 +871,9 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
             {/* Side-by-side kid-friendly Word ↔ Opposite contrast */}
             <div className="grid items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
               <div className="rounded-2xl border border-brand-200 bg-brand-50/70 p-4 text-center">
-                <p className="text-2xl font-extrabold text-brand-900">{card.word}</p>
+                <p className="text-2xl font-extrabold text-brand-900">
+                  {card.word} <TamilReadHint word={card.word} className="text-sm font-bold text-brand-700" />
+                </p>
                 {card.meaning_ta && (
                   <button
                     type="button"
@@ -1121,6 +1134,11 @@ function AntonymMatchGame({ setNumber, setWords, totalWordsCount, speed, onGoTes
                       aria-hidden="true"
                     />
                     <span className={cn(isMatched && 'line-through')}>{item.word}</span>
+                    {!isMatched && getTamilPronunciation(item.word) && (
+                      <span className="font-tamil text-xs font-semibold text-ink-soft">
+                        ({getTamilPronunciation(item.word)})
+                      </span>
+                    )}
                   </span>
                   {showHints && !isMatched && item.hint_meaning_ta && (
                     <span className="font-tamil pl-6 text-[11px] font-semibold text-sun-800">
@@ -1364,6 +1382,7 @@ function AntonymTestMode({ setNumber, setWords, allWords, totalWordsCount, speed
       <p className="mt-4 text-xs font-bold text-ink-muted">Choose the correct OPPOSITE (எதிர்ச்சொல்):</p>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <h2 className="text-3xl font-extrabold tracking-tight text-brand-700 sm:text-4xl">{q.word}</h2>
+        <TamilReadHint word={q.word} className="text-lg sm:text-xl" />
         <Button size="sm" onClick={() => speakText(q.word, { speed })}>
           <Volume2 size={16} aria-hidden="true" /> Listen
         </Button>

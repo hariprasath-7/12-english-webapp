@@ -57,7 +57,14 @@ import {
   readStudyProgress,
   recordLastActivity,
 } from '../../utils/studyProgress';
+import { getTamilPronunciation } from '../../utils/pronunciationTa';
 import { cn } from '../../utils/cn';
+
+function TamilReadHint({ word, className }) {
+  const ta = getTamilPronunciation(word);
+  if (!ta) return null;
+  return <span className={cn('font-tamil font-bold text-ink-soft', className)}>({ta})</span>;
+}
 
 const TEST_SET_SIZE = 5;
 
@@ -895,6 +902,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
           <p className="mt-4 text-xs font-bold text-ink-muted">Choose the correct synonym:</p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <h2 className="text-3xl font-extrabold tracking-tight text-brand-800 sm:text-4xl">{q.speech_text}</h2>
+            <TamilReadHint word={q.speech_text} className="text-lg sm:text-xl" />
             <Button size="sm" onClick={() => speakText(q.speech_text, { speed })}>
               <Volume2 size={16} aria-hidden="true" /> Listen
             </Button>
@@ -1120,7 +1128,10 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
         </div>
 
         <div className="mt-5 text-center">
-          <h2 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{card.word}</h2>
+          <div className="flex flex-wrap items-baseline justify-center gap-2">
+            <h2 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{card.word}</h2>
+            <TamilReadHint word={card.word} className="text-lg sm:text-2xl" />
+          </div>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <Button
               size="sm"
@@ -1152,10 +1163,24 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
         ) : (
           <div className="mt-6 space-y-2.5 rounded-2xl bg-white p-4 text-left text-sm shadow-sm sm:text-base">
             {card.synonyms?.length > 0 && (
-              <p className="text-base text-ink sm:text-lg">
-                <strong className="text-ink-soft">Synonyms:</strong>{' '}
-                <span className="font-extrabold text-mint-700">{card.synonyms.join(', ')}</span>
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-base text-ink sm:text-lg">
+                  <strong className="text-ink-soft">Synonyms:</strong>{' '}
+                  <span className="font-extrabold text-mint-700">{card.synonyms.join(', ')}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    speakText(card.synonyms[0], { speed });
+                  }}
+                  className="shrink-0 rounded-lg p-1.5 text-mint-700 hover:bg-mint-50"
+                  aria-label={`Hear synonym ${card.synonyms[0]}`}
+                  title={`Hear ${card.synonyms[0]}`}
+                >
+                  <Volume2 size={17} />
+                </button>
+              </div>
             )}
             <p className="text-ink">
               <strong className="text-ink-soft">Meaning:</strong> {card.meaning_en}
@@ -1596,6 +1621,7 @@ function SynonymsTestMode({ lessonNumber, unitTotalWords = 0, initialWordIds, ca
 
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <h2 className="text-3xl font-extrabold tracking-tight text-brand-700 sm:text-4xl">{q.speech_text}</h2>
+        <TamilReadHint word={q.speech_text} className="text-lg sm:text-xl" />
         <Button size="sm" onClick={() => speakText(q.speech_text, { speed })}>
           <Volume2 size={16} aria-hidden="true" /> Listen
         </Button>
@@ -1973,6 +1999,11 @@ function ListenAndMatch({ lessonNumber, unitTotalWords = 0, cachedWords, speed }
                       aria-hidden="true"
                     />
                     <span className={cn(isMatched && 'line-through')}>{item.word}</span>
+                    {!isMatched && getTamilPronunciation(item.word) && (
+                      <span className="font-tamil text-xs font-semibold text-ink-soft">
+                        ({getTamilPronunciation(item.word)})
+                      </span>
+                    )}
                     {item.lesson_number && (
                       <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">
                         U{item.lesson_number}

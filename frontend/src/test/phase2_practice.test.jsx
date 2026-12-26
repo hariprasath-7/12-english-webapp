@@ -143,9 +143,11 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
     expect(screen.getByText('Marked Hard')).toBeInTheDocument();
     expect(screen.getAllByText(/^hard$/i)).toHaveLength(1);
 
-    // Flip and verify Tamil example, then mark Need Practice -> comes right back in Set 1!
+    // Flip and verify Tamil example, pronunciation bracket, and synonym answer speaker button
+    expect(screen.getByText('(பிரிஸ்க்)')).toBeInTheDocument();
     await user.click(screen.getByText(/Tap card to see meaning/i));
     expect(await screen.findByText('நாங்கள் சுறுசுறுப்பான நடைப்பயிற்சிக்குச் சென்றோம்.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Hear synonym active/i })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^hard$/i }));
     expect(await screen.findByText(/added back to this set/i)).toBeInTheDocument();
 

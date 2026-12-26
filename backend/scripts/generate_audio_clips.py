@@ -70,17 +70,19 @@ def collect_texts() -> tuple[dict[str, str], dict[str, str]]:
         if key not in ta_items:
             ta_items[key] = clean
 
-    for word, _meaning_en, meaning_ta, syns, _ex_en, _ex_ta, _diff in WORDS:
+    for word, _meaning_en, meaning_ta, syns, ex_en, _ex_ta, _diff in WORDS:
         add_en(word)
         for syn in syns:
             add_en(syn)
+        add_en(ex_en)
         add_ta(meaning_ta)
 
-    for word, ant_list, ant_display, _m_en, m_ta, _a_en, a_ta, _ex_en, _ex_ta, _pt, _pn in ANTONYMS:
+    for word, ant_list, ant_display, _m_en, m_ta, _a_en, a_ta, ex_en, _ex_ta, _pt, _pn in ANTONYMS:
         add_en(word)
         add_en(ant_display.replace("/", " or "))
         for a in ant_list:
             add_en(a)
+        add_en(ex_en)
         add_ta(m_ta)
         add_ta(a_ta)
 

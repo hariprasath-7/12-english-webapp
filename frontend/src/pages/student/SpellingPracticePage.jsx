@@ -33,6 +33,7 @@ import {
   revealLocalSynonymAnswer,
 } from '../../utils/practiceSync';
 import { formatPhraseHint, markUnitActivityDone, recordLastActivity } from '../../utils/studyProgress';
+import { getTamilPronunciation } from '../../utils/pronunciationTa';
 import { cn } from '../../utils/cn';
 
 const SET_SIZE = 5;
@@ -628,7 +629,14 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, unitTotalWords, cachedWord
 
       <div className="mt-4">
         <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">Type a synonym for:</p>
-        <h2 className="mt-1 text-3xl font-extrabold tracking-tight text-brand-800 sm:text-4xl">{questionText}</h2>
+        <div className="mt-1 flex flex-wrap items-baseline gap-2">
+          <h2 className="text-3xl font-extrabold tracking-tight text-brand-800 sm:text-4xl">{questionText}</h2>
+          {getTamilPronunciation(questionText) && (
+            <span className="font-tamil text-lg font-bold text-ink-soft sm:text-xl">
+              ({getTamilPronunciation(questionText)})
+            </span>
+          )}
+        </div>
       </div>
 
       {current.hint_meaning_ta && (

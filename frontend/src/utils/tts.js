@@ -313,28 +313,37 @@ async function loadDecodedBuffer(url, timeoutMs = FETCH_TIMEOUT_MS) {
 function playDecodedBuffer(buffer, rate, labelText, reqId) {
   const ctx = getAudioContext();
   if (!ctx || reqId !== playRequestId) return false;
-  try {
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+  const start = () => {
+    if (reqId !== playRequestId) return;
+    try {
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.playbackRate.value = rate;
+      source.connect(ctx.destination);
+      activeSource = source;
+      source.onended = () => {
+        if (activeSource === source) {
+          activeSource = null;
+          notifyState('idle');
+        }
+      };
+      notifyState('playing', labelText);
+      source.start(0);
+    } catch {
+      if (reqId === playRequestId) notifyState('idle');
     }
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.playbackRate.value = rate;
-    source.connect(ctx.destination);
-    activeSource = source;
-    source.onended = () => {
-      if (activeSource === source) {
-        activeSource = null;
-        notifyState('idle');
-      }
-    };
-    notifyState('playing', labelText);
-    source.start(0);
+  };
+  if (ctx.state === 'suspended') {
+    ctx
+      .resume()
+      .then(start)
+      .catch(() => {
+        if (reqId === playRequestId) notifyState('idle');
+      });
     return true;
-  } catch {
-    if (reqId === playRequestId) notifyState('idle');
-    return false;
   }
+  start();
+  return true;
 }
 
 function fallbackBrowserSpeak(text, { speed, slow = false, lang = 'en' } = {}, reqId) {
@@ -359,15 +368,22 @@ function fallbackBrowserSpeak(text, { speed, slow = false, lang = 'en' } = {}, r
       utterance.voice = chosen;
       utterance.lang = chosen.lang || utterance.lang;
     }
+    let safetyTimer = null;
+    const finish = () => {
+      if (safetyTimer) {
+        clearTimeout(safetyTimer);
+        safetyTimer = null;
+      }
+      if (reqId === playRequestId) notifyState('idle');
+    };
     utterance.onstart = () => {
       if (reqId === playRequestId) notifyState('playing', String(text));
     };
-    utterance.onend = () => {
-      if (reqId === playRequestId) notifyState('idle');
-    };
-    utterance.onerror = () => {
-      if (reqId === playRequestId) notifyState('idle');
-    };
+    utterance.onend = finish;
+    utterance.onerror = finish;
+    // Safety net: clear stuck 'Playing...' pill if Chrome drops onend silently.
+    const maxMs = Math.min(12000, Math.max(3500, String(text).length * 140));
+    safetyTimer = setTimeout(finish, maxMs);
     notifyState('playing', String(text));
     setTimeout(() => {
       if (reqId !== playRequestId) return;
