@@ -34,6 +34,7 @@ import {
   getSavedAutoPlay,
   getSavedVoiceName,
   getSavedVoiceSpeed,
+  preloadAudioBatch,
   preloadAudioClip,
   setSavedVoiceSpeed,
   speakTamil,
@@ -578,6 +579,20 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
   const currentSetWords = sets[setIdx] || [];
   const totalSets = sets.length;
   const poolForQuiz = cachedWords.length >= 4 ? cachedWords : allDeckWords;
+
+  // Preload all 5 words (+ synonyms & Tamil meanings) in the current set for 0ms instant playback.
+  const currentSetKey = currentSetWords.map((w) => w.word_id).join(',');
+  useEffect(() => {
+    if (currentSetWords.length === 0) return;
+    const batch = [];
+    for (const w of currentSetWords) {
+      batch.push({ text: w.word, lang: 'en' });
+      if (w.meaning_ta) batch.push({ text: w.meaning_ta, lang: 'ta' });
+      for (const s of w.synonyms || []) batch.push({ text: s, lang: 'en' });
+    }
+    preloadAudioBatch(batch);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentSetKey]);
 
   const startQuizForCurrentSet = (setWords) => {
     const wordIds = setWords.map((w) => w.word_id);

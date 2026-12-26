@@ -26,6 +26,7 @@ import {
   getSavedAutoPlay,
   getSavedVoiceName,
   getSavedVoiceSpeed,
+  preloadAudioBatch,
   preloadAudioClip,
   setSavedVoiceSpeed,
   speakTamil,
@@ -390,6 +391,19 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
   const [selectedOpt, setSelectedOpt] = useState(null);
   const [quizFeedback, setQuizFeedback] = useState(null);
   const [showHint, setShowHint] = useState(false);
+
+  // Preload all 5 words, opposites, and Tamil meanings in this set for 0ms instant playback.
+  useEffect(() => {
+    if (!Array.isArray(setWords) || setWords.length === 0) return;
+    const batch = [];
+    for (const w of setWords) {
+      batch.push({ text: w.word, lang: 'en' });
+      if (w.antonym_display) batch.push({ text: w.antonym_display, lang: 'en' });
+      if (w.meaning_ta) batch.push({ text: w.meaning_ta, lang: 'ta' });
+      if (w.antonym_meaning_ta) batch.push({ text: w.antonym_meaning_ta, lang: 'ta' });
+    }
+    preloadAudioBatch(batch);
+  }, [setWords]);
 
   if (setWords.length === 0) {
     return (
@@ -1203,6 +1217,19 @@ function AntonymTestMode({ setNumber, setWords, allWords, totalWordsCount, speed
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState({});
   const [showHint, setShowHint] = useState(false);
+
+  // Preload all 5 words, opposites, and Tamil meanings in this set for 0ms instant playback.
+  useEffect(() => {
+    if (!Array.isArray(setWords) || setWords.length === 0) return;
+    const batch = [];
+    for (const w of setWords) {
+      batch.push({ text: w.word, lang: 'en' });
+      if (w.antonym_display) batch.push({ text: w.antonym_display, lang: 'en' });
+      if (w.meaning_ta) batch.push({ text: w.meaning_ta, lang: 'ta' });
+      if (w.antonym_meaning_ta) batch.push({ text: w.antonym_meaning_ta, lang: 'ta' });
+    }
+    preloadAudioBatch(batch);
+  }, [setWords]);
   const [result, setResult] = useState(null);
   const [isRepeat, setIsRepeat] = useState(false);
   const [sessionCorrect, setSessionCorrect] = useState(0);

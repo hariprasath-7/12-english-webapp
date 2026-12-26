@@ -1,24 +1,46 @@
 """Database engine and session management."""
 
+import os
 from collections.abc import Generator
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 
 
 def _build_engine(database_url: str):
-    connect_args = {}
     is_sqlite = database_url.startswith("sqlite")
     if is_sqlite:
-        connect_args["check_same_thread"] = False
+        return create_engine(
+            database_url,
+            connect_args={"check_same_thread": False},
+            pool_pre_ping=True,
+            future=True,
+        )
+
+    connect_args: dict = {"connect_timeout": 5}
+    if database_url.startswith("postgresql+psycopg"):
+        # Disable server-side prepared statements for Supabase PgBouncer transaction mode (:6543).
+        connect_args["prepare_threshold"] = None
+
+    if os.environ.get("VERCEL"):
+        # Avoid stale pooled TCP sockets freezing across serverless Lambda invocations.
+        return create_engine(
+            database_url,
+            connect_args=connect_args,
+            poolclass=NullPool,
+            future=True,
+        )
+
     return create_engine(
         database_url,
         connect_args=connect_args,
-        # Avoid an extra SELECT 1 round-trip per call against remote poolers.
-        pool_pre_ping=is_sqlite,
-        pool_recycle=180,
+        pool_pre_ping=True,
+        pool_recycle=60,
+        pool_size=2,
+        max_overflow=2,
         future=True,
     )
 

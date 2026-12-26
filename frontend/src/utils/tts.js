@@ -8,14 +8,14 @@
 
 import audioManifest from './audioManifest.json';
 
-const SPEED_STORAGE_KEY = 'padikkalam_tts_speed_v1';
+const SPEED_STORAGE_KEY = 'padikkalam_tts_speed_v2';
 const VOICE_STORAGE_KEY = 'padikkalam_tts_voice_v2';
 const AUTOPLAY_STORAGE_KEY = 'padikkalam_tts_autoplay_v1';
 
 export const VOICE_SPEEDS = [
-  { id: 'very_slow', label: 'Very Slow', rate: 0.65, synthRate: 0.55 },
-  { id: 'slow', label: 'Slow', rate: 0.85, synthRate: 0.78 },
+  { id: 'slow', label: 'Slow', rate: 0.78, synthRate: 0.72 },
   { id: 'normal', label: 'Normal', rate: 1.0, synthRate: 0.96 },
+  { id: 'fast', label: 'Fast', rate: 1.15, synthRate: 1.1 },
 ];
 
 export const NEURAL_VOICES = [
@@ -63,14 +63,14 @@ function normKey(text) {
 }
 
 export function getSavedVoiceSpeed() {
-  if (typeof window === 'undefined') return 'slow';
+  if (typeof window === 'undefined') return 'normal';
   try {
     const val = window.localStorage.getItem(SPEED_STORAGE_KEY);
     if (VOICE_SPEEDS.some((s) => s.id === val)) return val;
   } catch {
     // Ignore storage access errors.
   }
-  return 'slow';
+  return 'normal';
 }
 
 export function setSavedVoiceSpeed(speedId) {
@@ -228,7 +228,7 @@ function fallbackBrowserSpeak(text, { speed, slow = false, lang = 'en' } = {}) {
   }
   try {
     window.speechSynthesis.cancel();
-    const chosenId = slow ? 'very_slow' : speed || getSavedVoiceSpeed();
+    const chosenId = slow ? 'slow' : speed || getSavedVoiceSpeed();
     const speedObj = VOICE_SPEEDS.find((s) => s.id === chosenId) || VOICE_SPEEDS[1];
     const utterance = new SpeechSynthesisUtterance(String(text));
     utterance.lang = lang === 'ta' ? 'ta-IN' : 'en-IN';
@@ -262,7 +262,7 @@ export function speakText(text, { speed, slow = false, voiceName, lang = 'en' } 
   if (!text || typeof window === 'undefined') return false;
   stopSpeaking();
 
-  const chosenId = slow ? 'very_slow' : speed || getSavedVoiceSpeed();
+  const chosenId = slow ? 'slow' : speed || getSavedVoiceSpeed();
   const speedObj = VOICE_SPEEDS.find((s) => s.id === chosenId) || VOICE_SPEEDS[1];
   const resolvedVoice = voiceName || getSavedVoiceName();
   const clipUrl = getClipUrl(text, lang, resolvedVoice);
@@ -324,4 +324,18 @@ export function preloadAudioClip(text, { voiceName, lang = 'en' } = {}) {
   const url = getClipUrl(text, lang, voiceName || getSavedVoiceName());
   if (!url) return;
   getOrCreateAudio(url);
+}
+
+/** Preload all clips (English + Tamil) for the active set of 5 words in the background. */
+export function preloadAudioBatch(items, { voiceName } = {}) {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined' || !Array.isArray(items)) return;
+  const resolvedVoice = voiceName || getSavedVoiceName();
+  for (const item of items) {
+    if (!item) continue;
+    if (typeof item === 'string') {
+      preloadAudioClip(item, { voiceName: resolvedVoice, lang: 'en' });
+    } else if (item.text) {
+      preloadAudioClip(item.text, { voiceName: resolvedVoice, lang: item.lang || 'en' });
+    }
+  }
 }
