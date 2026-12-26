@@ -1,3 +1,4 @@
+from app.models.antonym import AntonymAttempt, AntonymWord
 from app.models.base import Base
 from app.models.job import GenerationJob
 from app.models.profile import Profile
@@ -24,4 +25,6 @@ __all__ = [
     "PreRegisteredStudent",
     "VocabularyWord",
     "VocabularyAttempt",
+    "AntonymWord",
+    "AntonymAttempt",
 ]

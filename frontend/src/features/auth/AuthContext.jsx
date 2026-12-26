@@ -6,6 +6,7 @@ import { clearToken, getToken, setToken } from '../../services/authStore';
 import { supabase, isSupabaseConfigured } from '../../services/supabase';
 import { clearPersistedQueryCache } from '../../utils/queryCache';
 import { clearStudyProgress } from '../../utils/studyProgress';
+import { clearAntonymProgress } from '../../utils/antonymSync';
 
 const AuthContext = createContext(null);
 
@@ -116,6 +117,7 @@ export function AuthProvider({ children }) {
     clearToken();
     clearPersistedQueryCache();
     clearStudyProgress();
+    clearAntonymProgress();
     setUser(null);
     queryClient.clear();
   }, [queryClient]);

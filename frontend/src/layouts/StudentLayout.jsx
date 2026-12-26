@@ -1,14 +1,24 @@
 import { useState } from 'react';
 import { NavLink, Link, Outlet, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Headphones, Keyboard, LineChart, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  BookOpen,
+  Headphones,
+  Keyboard,
+  LineChart,
+  LogOut,
+  RefreshCw,
+  ShieldCheck,
+} from 'lucide-react';
 import { useAuth } from '../features/auth/AuthContext';
 import { clearPersistedQueryCache } from '../utils/queryCache';
 import { cn } from '../utils/cn';
 import { initials } from '../utils/format';
 
 const NAV_ITEMS = [
-  { to: '/synonyms', label: 'Synonyms Practice', shortLabel: 'Synonyms', icon: Headphones },
+  { to: '/synonyms', label: 'Synonyms', shortLabel: 'Synonyms', icon: Headphones },
+  { to: '/antonyms', label: 'Antonyms', shortLabel: 'Antonyms', icon: ArrowLeftRight },
   { to: '/spelling', label: 'Type Synonym', shortLabel: 'Type', icon: Keyboard },
   { to: '/progress', label: 'Progress', shortLabel: 'Progress', icon: LineChart },
 ];
@@ -95,8 +105,9 @@ export default function StudentLayout() {
 
         <nav className="mt-8 flex-1 space-y-6 overflow-y-auto" aria-label="Main navigation">
           <div className="space-y-1">
-            <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">Synonyms</p>
+            <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">Vocabulary</p>
             <SidebarLink to="/synonyms" icon={Headphones} label="Synonyms" />
+            <SidebarLink to="/antonyms" icon={ArrowLeftRight} label="Antonyms" />
             <SidebarLink to="/spelling" icon={Keyboard} label="Type Synonym" />
           </div>
 
@@ -181,7 +192,7 @@ export default function StudentLayout() {
         className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink/98 backdrop-blur-md md:hidden"
         aria-label="Mobile navigation"
       >
-        <div className="mx-auto grid max-w-md grid-cols-3 px-2 py-1.5">
+        <div className="mx-auto grid max-w-md grid-cols-4 px-2 py-1.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
