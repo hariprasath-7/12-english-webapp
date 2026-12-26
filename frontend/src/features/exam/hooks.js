@@ -18,3 +18,19 @@ export function useInvalidateExamParagraphs() {
     queryClient.invalidateQueries({ queryKey: ['exam', 'paragraphs'] });
   }, [queryClient]);
 }
+
+export function usePoetryItems() {
+  return useQuery({
+    queryKey: ['exam', 'poetry'],
+    queryFn: examService.listPoetry,
+    staleTime: 15 * 60 * 1000,
+    gcTime: 24 * 60 * 60 * 1000,
+  });
+}
+
+export function useInvalidatePoetryItems() {
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['exam', 'poetry'] });
+  }, [queryClient]);
+}

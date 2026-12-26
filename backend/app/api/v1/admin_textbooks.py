@@ -12,7 +12,7 @@ from app.core.database import get_db
 from app.core.deps import require_admin
 from app.core.exceptions import NotFoundError, ValidationAppError
 from app.models.antonym import AntonymWord
-from app.models.exam import ExamParagraph
+from app.models.exam import ExamParagraph, PoetryItem
 from app.models.job import GenerationJob, JobStatus
 from app.models.profile import Profile, ProfileRole
 from app.models.question import Question, QuestionStatus
@@ -75,6 +75,7 @@ def admin_dashboard(response: Response, user: Profile = Depends(require_admin), 
         paragraphs_published=_count(
             db, select(func.count(ExamParagraph.id)).where(ExamParagraph.status == "published")
         ),
+        poetry_published=_count(db, select(func.count(PoetryItem.id)).where(PoetryItem.status == "published")),
         recent_jobs=[JobOut.model_validate(j) for j in recent_jobs],
     )
     cache_set(ADMIN_DASHBOARD_CACHE_KEY, payload, ttl_seconds=60.0)

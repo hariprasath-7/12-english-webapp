@@ -1,27 +1,44 @@
 import { useState } from 'react';
-import { NavLink, Link, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
   BookOpen,
   FileText,
+  GraduationCap,
   Headphones,
   Keyboard,
   LineChart,
   LogOut,
   RefreshCw,
   ShieldCheck,
+  Sparkles,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../features/auth/AuthContext';
 import { clearPersistedQueryCache } from '../utils/queryCache';
 import { cn } from '../utils/cn';
 import { initials } from '../utils/format';
 
-const NAV_ITEMS = [
-  { to: '/synonyms', label: 'Synonyms', shortLabel: 'Synonyms', icon: Headphones },
-  { to: '/antonyms', label: 'Antonyms', shortLabel: 'Antonyms', icon: ArrowLeftRight },
-  { to: '/spelling', label: 'Type Synonym', shortLabel: 'Type', icon: Keyboard },
-  { to: '/progress', label: 'Progress', shortLabel: 'Progress', icon: LineChart },
+const EXAM_DRAWER_ITEMS = [
+  {
+    to: '/poetry',
+    label: 'Poem Q&A, Figures & ERC',
+    desc: '6 Poems · Q.21–26 & Q.31–33',
+    icon: Sparkles,
+  },
+  {
+    to: '/paragraphs',
+    label: '5-Mark Paragraphs',
+    desc: 'Prose · Poem · Supplementary',
+    icon: FileText,
+  },
+  {
+    to: '/spelling',
+    label: 'Type Synonym',
+    desc: 'Spelling practice for Units 1–6',
+    icon: Keyboard,
+  },
 ];
 
 export function BrandMark({ tone = 'dark' }) {
@@ -68,9 +85,12 @@ function SidebarLink({ to, icon: Icon, label }) {
 export default function StudentLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
+  const [examDrawerOpen, setExamDrawerOpen] = useState(false);
+  const isExamActive = ['/poetry', '/paragraphs', '/spelling'].some((p) => location.pathname.startsWith(p));
 
   const handleLogout = async () => {
     await logout();
@@ -122,6 +142,7 @@ export default function StudentLayout() {
             <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">
               Exam Practice
             </p>
+            <SidebarLink to="/poetry" icon={Sparkles} label="Poem Q&A" />
             <SidebarLink to="/paragraphs" icon={FileText} label="5-Mark Paragraphs" />
           </div>
 
@@ -201,18 +222,74 @@ export default function StudentLayout() {
         </main>
       </div>
 
+      {/* Mobile Exam Drawer */}
+      {examDrawerOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-ink/50 backdrop-blur-[2px] md:hidden"
+          onClick={() => setExamDrawerOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Exam Practice menu"
+        >
+          <div
+            className="safe-bottom w-full rounded-t-3xl bg-white p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-extrabold tracking-wider text-brand-700 uppercase">Exam Practice</p>
+                <h2 className="text-lg font-extrabold text-ink">Choose what to study</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExamDrawerOpen(false)}
+                className="rounded-xl p-2 text-ink-soft hover:bg-paper hover:text-ink"
+                aria-label="Close Exam menu"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="mt-4 space-y-2.5">
+              {EXAM_DRAWER_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => setExamDrawerOpen(false)}
+                    className="flex items-center gap-3.5 rounded-2xl border border-line bg-paper/60 p-3.5 transition hover:border-brand-300 hover:bg-brand-50/40"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ink text-sun-400">
+                      <Icon size={20} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-extrabold text-ink">{item.label}</p>
+                      <p className="text-xs font-medium text-ink-soft">{item.desc}</p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Mobile Bottom Nav */}
       <nav
         className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-ink/98 backdrop-blur-md md:hidden"
         aria-label="Mobile navigation"
       >
         <div className="mx-auto grid max-w-md grid-cols-4 px-2 py-1.5">
-          {NAV_ITEMS.map((item) => {
+          {[
+            { to: '/synonyms', label: 'Synonyms', icon: Headphones },
+            { to: '/antonyms', label: 'Antonyms', icon: ArrowLeftRight },
+          ].map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
                 key={item.to}
                 to={item.to}
+                onClick={() => setExamDrawerOpen(false)}
                 className={({ isActive }) =>
                   cn(
                     'flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-semibold transition-colors',
@@ -230,12 +307,56 @@ export default function StudentLayout() {
                     >
                       <Icon size={19} aria-hidden="true" />
                     </span>
-                    <span className={cn(isActive && 'font-bold text-white')}>{item.shortLabel || item.label}</span>
+                    <span className={cn(isActive && 'font-bold text-white')}>{item.label}</span>
                   </>
                 )}
               </NavLink>
             );
           })}
+
+          <button
+            type="button"
+            onClick={() => setExamDrawerOpen((o) => !o)}
+            className={cn(
+              'flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-semibold transition-colors',
+              isExamActive || examDrawerOpen ? 'text-sun-400' : 'text-white/60 hover:text-white',
+            )}
+          >
+            <span
+              className={cn(
+                'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+                (isExamActive || examDrawerOpen) && 'bg-white/12',
+              )}
+            >
+              <GraduationCap size={19} aria-hidden="true" />
+            </span>
+            <span className={cn((isExamActive || examDrawerOpen) && 'font-bold text-white')}>Exam</span>
+          </button>
+
+          <NavLink
+            to="/progress"
+            onClick={() => setExamDrawerOpen(false)}
+            className={({ isActive }) =>
+              cn(
+                'flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-semibold transition-colors',
+                isActive ? 'text-sun-400' : 'text-white/60 hover:text-white',
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <span
+                  className={cn(
+                    'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+                    isActive && 'bg-white/12',
+                  )}
+                >
+                  <LineChart size={19} aria-hidden="true" />
+                </span>
+                <span className={cn(isActive && 'font-bold text-white')}>Progress</span>
+              </>
+            )}
+          </NavLink>
         </div>
       </nav>
     </div>

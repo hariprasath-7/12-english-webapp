@@ -55,3 +55,32 @@ class ExamAttempt(Base, UUIDMixin):
         CheckConstraint("item_kind IN ('paragraph', 'poetry_qa', 'grammar')", name="ck_exam_attempts_item_kind"),
         Index("ix_exam_attempts_student_kind", "student_id", "item_kind"),
     )
+
+
+class PoetryItem(Base, UUIDMixin, TimestampMixin):
+    __tablename__ = "poetry_items"
+
+    slug: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
+    poem_number: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    poem_title: Mapped[str] = mapped_column(String(160), nullable=False)
+    poet: Mapped[str] = mapped_column(String(160), nullable=False)
+    # 'qa' (Q.21-26) | 'figure' (Figures of speech) | 'erc' (Q.31-33)
+    item_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    order_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    stanza_label: Mapped[str | None] = mapped_column(String(20))
+    prompt_line: Mapped[str] = mapped_column(Text, nullable=False)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    answer_ta: Mapped[str | None] = mapped_column(Text)
+    keywords: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    options: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    answer_chunks: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    clue_tip: Mapped[str | None] = mapped_column(Text)
+    clue_tip_ta: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="published", server_default="published")
+
+    __table_args__ = (
+        CheckConstraint("item_type IN ('qa', 'figure', 'erc')", name="ck_poetry_items_item_type"),
+        CheckConstraint("status IN ('draft', 'published')", name="ck_poetry_items_status"),
+        Index("ix_poetry_items_status_poem_type", "status", "poem_number", "item_type"),
+    )

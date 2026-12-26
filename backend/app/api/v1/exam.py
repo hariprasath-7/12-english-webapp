@@ -10,13 +10,14 @@ from sqlalchemy.orm import Session
 from app.core.cache import cache_get, cache_set
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.models.exam import ExamAttempt, ExamParagraph
+from app.models.exam import ExamAttempt, ExamParagraph, PoetryItem
 from app.models.profile import Profile
-from app.schemas.exam import ExamBatchAttemptsIn, ExamBatchAttemptsOut, ExamParagraphOut
+from app.schemas.exam import ExamBatchAttemptsIn, ExamBatchAttemptsOut, ExamParagraphOut, PoetryItemOut
 
 router = APIRouter(prefix="/exam", tags=["exam"])
 
 PUBLISHED_PARAGRAPHS_CACHE_KEY = "exam:published_paragraphs"
+PUBLISHED_POETRY_CACHE_KEY = "exam:published_poetry"
 
 
 def _published_paragraph_dicts(db: Session) -> list[dict]:
@@ -113,3 +114,79 @@ def record_exam_attempts_batch(
 
     db.commit()
     return ExamBatchAttemptsOut(saved=created)
+
+
+def _published_poetry_dicts(db: Session) -> list[dict]:
+    cached = cache_get(PUBLISHED_POETRY_CACHE_KEY)
+    if cached is not None:
+        return cached
+    rows = (
+        db.scalars(
+            select(PoetryItem)
+            .where(PoetryItem.status == "published")
+            .order_by(PoetryItem.poem_number.asc(), PoetryItem.order_index.asc())
+        )
+        .unique()
+        .all()
+    )
+    items = [
+        {
+            "poetry_id": r.id,
+            "slug": r.slug,
+            "poem_number": r.poem_number,
+            "poem_title": r.poem_title,
+            "poet": r.poet,
+            "item_type": r.item_type,
+            "order_index": r.order_index,
+            "stanza_label": r.stanza_label,
+            "prompt_line": r.prompt_line,
+            "question": r.question,
+            "answer": r.answer,
+            "answer_ta": r.answer_ta,
+            "keywords": list(r.keywords or []),
+            "options": list(r.options or []),
+            "answer_chunks": list(r.answer_chunks or []),
+            "clue_tip": r.clue_tip,
+            "clue_tip_ta": r.clue_tip_ta,
+        }
+        for r in rows
+    ]
+    cache_set(PUBLISHED_POETRY_CACHE_KEY, items, ttl_seconds=300.0)
+    return items
+
+
+@router.get("/poetry", response_model=list[PoetryItemOut])
+def list_poetry_items(
+    response: Response,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[PoetryItemOut]:
+    response.headers["Cache-Control"] = "private, max-age=30"
+    items = _published_poetry_dicts(db)
+
+    attempts = db.execute(
+        select(ExamAttempt.item_id, ExamAttempt.activity_type, ExamAttempt.is_correct).where(
+            ExamAttempt.student_id == user.id,
+            ExamAttempt.item_kind == "poetry_qa",
+        )
+    ).all()
+
+    steps_by_id: dict[uuid.UUID, set[str]] = defaultdict(set)
+    correct_by_id: dict[uuid.UUID, int] = defaultdict(int)
+    wrong_by_id: dict[uuid.UUID, int] = defaultdict(int)
+    for item_id, act_type, is_correct in attempts:
+        if is_correct:
+            steps_by_id[item_id].add(act_type)
+            correct_by_id[item_id] += 1
+        else:
+            wrong_by_id[item_id] += 1
+
+    return [
+        PoetryItemOut(
+            **item,
+            completed_steps=sorted(steps_by_id.get(item["poetry_id"], set())),
+            correct_count=correct_by_id.get(item["poetry_id"], 0),
+            wrong_count=wrong_by_id.get(item["poetry_id"], 0),
+        )
+        for item in items
+    ]

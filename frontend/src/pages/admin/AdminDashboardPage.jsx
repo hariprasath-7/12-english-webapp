@@ -28,14 +28,17 @@ export default function AdminDashboardPage() {
 
   const data = query.data;
   const totalPublishedItems =
-    (data.vocabulary_published ?? 0) + (data.antonyms_published ?? 0) + (data.paragraphs_published ?? 0);
+    (data.vocabulary_published ?? 0) +
+    (data.antonyms_published ?? 0) +
+    (data.paragraphs_published ?? 0) +
+    (data.poetry_published ?? 0);
 
   return (
     <div className="animate-fade-up">
       <PageHeader
         eyebrow="Admin"
         title="Content dashboard"
-        description={`${totalPublishedItems} published learning items ready for students across Synonyms, Antonyms, and 5-Mark Paragraphs.`}
+        description={`${totalPublishedItems} published learning items ready for students across Synonyms, Antonyms, Poem Q&A/Figures/ERC, and 5-Mark Paragraphs.`}
       />
 
       {/* Primary live student content metrics */}
@@ -73,17 +76,17 @@ export default function AdminDashboardPage() {
       {/* Compact secondary row for textbooks & extraction workflow */}
       <div className="mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:gap-4 xl:grid-cols-4">
         <StatCard
+          label="Poem Q&A / ERC"
+          value={data.poetry_published ?? 0}
+          hint="6 Poems · Q.21–26 & 31–33"
+          icon={BookMarked}
+          tone="mint"
+        />
+        <StatCard
           label="Textbooks"
           value={data.textbooks_total}
           hint={data.textbooks_processing > 0 ? `${data.textbooks_processing} processing` : 'All processed'}
           icon={BookOpen}
-          tone="neutral"
-        />
-        <StatCard
-          label="Chapters"
-          value={data.chapters_total}
-          hint={`${data.chapters_published} published`}
-          icon={BookMarked}
           tone="neutral"
         />
         <StatCard

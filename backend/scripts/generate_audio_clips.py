@@ -25,6 +25,7 @@ if str(BACKEND_ROOT) not in sys.path:
 import edge_tts  # noqa: E402
 
 from scripts.seed_pdf_antonyms import ANTONYMS  # noqa: E402
+from scripts.seed_pdf_poetry import build_records as build_poetry_records  # noqa: E402
 from scripts.seed_pdf_vocabulary import WORDS  # noqa: E402
 
 AUDIO_ROOT = REPO_ROOT / "frontend" / "public" / "audio"
@@ -86,6 +87,21 @@ def collect_texts() -> tuple[dict[str, str], dict[str, str]]:
         add_ta(m_ta)
         add_ta(a_ta)
 
+    for rec in build_poetry_records():
+        if rec["item_type"] == "qa":
+            add_en(rec["question"])
+            add_en(rec["answer"])
+            add_en(rec["prompt_line"].replace(" / ", ". "))
+            add_ta(rec["answer_ta"])
+        elif rec["item_type"] == "figure":
+            add_en(rec["prompt_line"].replace(" / ", ". "))
+            add_ta(rec["answer_ta"])
+        elif rec["item_type"] == "erc":
+            add_en(f"ERC: {rec['poem_title']}")
+            add_en(f"{rec['poem_title']} by {rec['poet']}")
+            add_en(rec["clue_tip"])
+            add_ta(rec["answer_ta"])
+
     return en_items, ta_items
 
 
@@ -113,7 +129,7 @@ async def main() -> None:
     en_items, ta_items = collect_texts()
     print(f"Unique EN texts: {len(en_items)} | Unique TA texts: {len(ta_items)}", flush=True)
 
-    sem = asyncio.Semaphore(8)
+    sem = asyncio.Semaphore(4)
     tasks: list = []
 
     en_manifest: dict[str, str] = {}

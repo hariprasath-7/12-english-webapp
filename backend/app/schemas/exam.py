@@ -44,3 +44,26 @@ class ExamBatchAttemptsIn(BaseModel):
 
 class ExamBatchAttemptsOut(BaseModel):
     saved: int
+
+
+class PoetryItemOut(BaseModel):
+    poetry_id: uuid.UUID
+    slug: str
+    poem_number: int
+    poem_title: str
+    poet: str
+    item_type: str
+    order_index: int
+    stanza_label: str | None = None
+    prompt_line: str
+    question: str
+    answer: str
+    answer_ta: str | None = None
+    keywords: list[str] = Field(default_factory=list)
+    options: list[str] = Field(default_factory=list)
+    answer_chunks: list[str] = Field(default_factory=list)
+    clue_tip: str | None = None
+    clue_tip_ta: str | None = None
+    completed_steps: list[str] = Field(default_factory=list)
+    correct_count: int = 0
+    wrong_count: int = 0
