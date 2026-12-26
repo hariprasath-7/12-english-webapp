@@ -33,8 +33,11 @@ const TA_FOLDER = 'ta-in-pallavi';
 
 // Web Audio state
 let audioCtx = null;
+let gainNode = null;
 let activeSource = null;
 let playRequestId = 0;
+let activeResolve = null;
+const VOICE_GAIN = 1.25; // Gentle loudness boost for travelling / phone speakers
 const bufferCache = new Map(); // url -> AudioBuffer (LRU)
 const inFlight = new Map(); // url -> Promise<AudioBuffer | null>
 
@@ -159,11 +162,24 @@ function getAudioContext() {
   if (!audioCtx) {
     try {
       audioCtx = new Ctx();
+      if (typeof audioCtx.createGain === 'function') {
+        gainNode = audioCtx.createGain();
+        gainNode.gain.value = VOICE_GAIN;
+        gainNode.connect(audioCtx.destination);
+      }
     } catch {
       return null;
     }
   }
   return audioCtx;
+}
+
+function settleActivePromise(finished = false) {
+  if (activeResolve) {
+    const resolve = activeResolve;
+    activeResolve = null;
+    resolve(finished);
+  }
 }
 
 export function stopSpeaking() {
@@ -186,6 +202,7 @@ export function stopSpeaking() {
     }
   }
   notifyState('idle');
+  settleActivePromise(false);
 }
 
 function voiceScore(v) {
@@ -319,18 +336,22 @@ function playDecodedBuffer(buffer, rate, labelText, reqId) {
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.playbackRate.value = rate;
-      source.connect(ctx.destination);
+      source.connect(gainNode || ctx.destination);
       activeSource = source;
       source.onended = () => {
         if (activeSource === source) {
           activeSource = null;
           notifyState('idle');
+          settleActivePromise(true);
         }
       };
       notifyState('playing', labelText);
       source.start(0);
     } catch {
-      if (reqId === playRequestId) notifyState('idle');
+      if (reqId === playRequestId) {
+        notifyState('idle');
+        settleActivePromise(false);
+      }
     }
   };
   if (ctx.state === 'suspended') {
@@ -338,7 +359,10 @@ function playDecodedBuffer(buffer, rate, labelText, reqId) {
       .resume()
       .then(start)
       .catch(() => {
-        if (reqId === playRequestId) notifyState('idle');
+        if (reqId === playRequestId) {
+          notifyState('idle');
+          settleActivePromise(false);
+        }
       });
     return true;
   }
@@ -374,7 +398,10 @@ function fallbackBrowserSpeak(text, { speed, slow = false, lang = 'en' } = {}, r
         clearTimeout(safetyTimer);
         safetyTimer = null;
       }
-      if (reqId === playRequestId) notifyState('idle');
+      if (reqId === playRequestId) {
+        notifyState('idle');
+        settleActivePromise(true);
+      }
     };
     utterance.onstart = () => {
       if (reqId === playRequestId) notifyState('playing', String(text));
@@ -440,6 +467,22 @@ export function speakText(text, { speed, slow = false, voiceName, lang = 'en' } 
 
 export function speakTamil(text, opts = {}) {
   return speakText(text, { ...opts, lang: 'ta' });
+}
+
+/**
+ * Plays a clip and resolves with `true` when it finishes naturally, or `false` if cancelled/interrupted.
+ * Ideal for sequential hands-free Travel / Listen-All mode.
+ */
+export function speakTextAsync(text, opts = {}) {
+  if (!text || typeof window === 'undefined') return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const started = speakText(text, opts);
+    if (!started) {
+      resolve(false);
+      return;
+    }
+    activeResolve = resolve;
+  });
 }
 
 export function warmupVoices() {

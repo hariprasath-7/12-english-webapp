@@ -22,6 +22,7 @@ import { useAntonymSets, useAntonymWords, useInvalidateAntonymStats } from '../.
 import { Alert, Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../components/ui';
 import ScorePill from '../../components/ScorePill';
 import VoiceControls from '../../components/VoiceControls';
+import TravelAudioPlayer from '../../components/TravelAudioPlayer';
 import {
   getSavedAutoPlay,
   getSavedVoiceName,
@@ -59,6 +60,7 @@ export default function AntonymsPracticePage() {
   const [speed, setSpeed] = useState(() => getSavedVoiceSpeed());
   const [voiceName, setVoiceName] = useState(() => getSavedVoiceName());
   const [view, setView] = useState({ type: 'home' });
+  const [travelOpen, setTravelOpen] = useState(false);
   const [progress, setProgress] = useState(() => readAntonymProgress());
 
   const setsQuery = useAntonymSets();
@@ -208,6 +210,13 @@ export default function AntonymsPracticePage() {
               <div className="flex flex-wrap gap-2">
                 <Button onClick={() => launchView({ type: 'study', setNumber: 1, title: 'Set 1', onlyWeak: false })}>
                   <BookOpen size={16} aria-hidden="true" /> Start Set 1
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => setTravelOpen(true)}
+                  className="border-sun-300 bg-sun-50 text-sun-900 hover:bg-sun-100"
+                >
+                  <Headphones size={16} aria-hidden="true" /> Listen All (Travel)
                 </Button>
                 {totalWeak > 0 && (
                   <Button
@@ -376,6 +385,21 @@ export default function AntonymsPracticePage() {
             refreshProgress();
             setView({ type: 'home' });
           }}
+        />
+      )}
+      {travelOpen && (
+        <TravelAudioPlayer
+          title="All Antonyms"
+          items={allWords.map((w) => ({
+            key: w.antonym_id,
+            word: w.word,
+            answerLabel: w.antonym_display,
+            answerList: [w.antonym_display],
+            meaningTa: w.meaning_ta && w.antonym_meaning_ta ? `${w.meaning_ta}` : w.meaning_ta || '',
+            exampleEn: w.example_sentence || '',
+          }))}
+          speed={speed}
+          onClose={() => setTravelOpen(false)}
         />
       )}
     </div>

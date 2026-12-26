@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -29,6 +29,7 @@ import { practiceService } from '../../services/practiceService';
 import { Alert, Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../components/ui';
 import ScorePill from '../../components/ScorePill';
 import VoiceControls from '../../components/VoiceControls';
+import TravelAudioPlayer from '../../components/TravelAudioPlayer';
 import { getErrorMessage } from '../../services/apiClient';
 import {
   getSavedAutoPlay,
@@ -94,6 +95,7 @@ export default function SynonymsPracticePage() {
   const [speed, setSpeed] = useState(() => getSavedVoiceSpeed());
   const [voiceName, setVoiceName] = useState(() => getSavedVoiceName());
   const [view, setView] = useState({ type: 'home' });
+  const [travelPlaylist, setTravelPlaylist] = useState(null); // { title, items }
   const [studyProgress, setStudyProgress] = useState(() => readStudyProgress());
   const lessonsQuery = usePracticeLessons();
   const wordsQuery = usePracticeWords();
@@ -119,10 +121,36 @@ export default function SynonymsPracticePage() {
     setSavedVoiceSpeed(next);
   };
 
+  const cachedWords = useMemo(() => (Array.isArray(wordsQuery.data) ? wordsQuery.data : []), [wordsQuery.data]);
+
+  const openTravel = useCallback(
+    (lessonNumber, title) => {
+      const source =
+        lessonNumber !== null && lessonNumber !== undefined
+          ? cachedWords.filter((w) => w.lesson_number === lessonNumber)
+          : cachedWords;
+      const ordered = [...source].sort(
+        (a, b) => (a.lesson_number || 99) - (b.lesson_number || 99) || a.word.localeCompare(b.word),
+      );
+      if (ordered.length === 0) return;
+      setTravelPlaylist({
+        title,
+        items: ordered.map((w) => ({
+          key: w.word_id,
+          word: w.word,
+          answerLabel: (w.synonyms || []).join(', '),
+          answerList: w.synonyms || [],
+          meaningTa: w.meaning_ta || '',
+          exampleEn: w.example_sentence || '',
+        })),
+      });
+    },
+    [cachedWords],
+  );
+
   if (lessonsQuery.isLoading) return <PageLoader label="Loading PDF Synonyms…" />;
 
   const lessons = lessonsQuery.data || [];
-  const cachedWords = Array.isArray(wordsQuery.data) ? wordsQuery.data : [];
   const totalWords = lessons.reduce((acc, l) => acc + l.total_words, 0);
   const totalLearned = lessons.reduce((acc, l) => acc + l.learned_count, 0);
   const totalWeak = lessons.reduce((acc, l) => acc + l.need_practice_count, 0);
@@ -261,6 +289,15 @@ export default function SynonymsPracticePage() {
                 >
                   <BookOpen size={16} aria-hidden="true" /> Study All
                 </Button>
+                {cachedWords.length > 0 && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => openTravel(null, 'All Units')}
+                    className="border-sun-300 bg-sun-50 text-sun-900 hover:bg-sun-100"
+                  >
+                    <Headphones size={16} aria-hidden="true" /> Listen All (Travel)
+                  </Button>
+                )}
                 <Button
                   variant="secondary"
                   onClick={() => launchView({ type: 'match', lessonNumber: null, title: 'All Units' })}
@@ -431,6 +468,15 @@ export default function SynonymsPracticePage() {
                       </Button>
                     </Link>
                   </div>
+                  {cachedWords.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => openTravel(unit.lesson_number, `Unit ${unit.lesson_number}: ${unit.title}`)}
+                      className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-sun-200 bg-sun-50/70 px-3 py-1.5 text-xs font-bold text-sun-900 transition hover:bg-sun-100"
+                    >
+                      <Headphones size={13} aria-hidden="true" /> Listen All ({unit.total_words})
+                    </button>
+                  )}
                   {unit.need_practice_count > 0 && (
                     <button
                       type="button"
@@ -500,6 +546,14 @@ export default function SynonymsPracticePage() {
             refreshProgress();
             setView({ type: 'home' });
           }}
+        />
+      )}
+      {travelPlaylist && (
+        <TravelAudioPlayer
+          title={travelPlaylist.title}
+          items={travelPlaylist.items}
+          speed={speed}
+          onClose={() => setTravelPlaylist(null)}
         />
       )}
     </div>
@@ -1163,23 +1217,30 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
         ) : (
           <div className="mt-6 space-y-2.5 rounded-2xl bg-white p-4 text-left text-sm shadow-sm sm:text-base">
             {card.synonyms?.length > 0 && (
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-base text-ink sm:text-lg">
-                  <strong className="text-ink-soft">Synonyms:</strong>{' '}
-                  <span className="font-extrabold text-mint-700">{card.synonyms.join(', ')}</span>
-                </p>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    speakText(card.synonyms[0], { speed });
-                  }}
-                  className="shrink-0 rounded-lg p-1.5 text-mint-700 hover:bg-mint-50"
-                  aria-label={`Hear synonym ${card.synonyms[0]}`}
-                  title={`Hear ${card.synonyms[0]}`}
-                >
-                  <Volume2 size={17} />
-                </button>
+              <div className="space-y-1.5">
+                <p className="text-xs font-extrabold uppercase tracking-wide text-ink-soft">Synonyms:</p>
+                <div className="flex flex-wrap gap-2">
+                  {card.synonyms.map((syn) => {
+                    const synTa = getTamilPronunciation(syn);
+                    return (
+                      <button
+                        key={syn}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          speakText(syn, { speed });
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-mint-200 bg-mint-50 px-3 py-1.5 text-sm font-extrabold text-mint-800 transition hover:border-mint-400 hover:bg-mint-100 sm:text-base"
+                        aria-label={`Hear synonym ${syn}`}
+                        title={`Hear ${syn}`}
+                      >
+                        <span>{syn}</span>
+                        {synTa && <span className="font-tamil text-xs font-semibold text-mint-700">({synTa})</span>}
+                        <Volume2 size={15} className="shrink-0 text-mint-700" aria-hidden="true" />
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
             <p className="text-ink">
