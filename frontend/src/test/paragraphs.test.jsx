@@ -90,5 +90,6 @@ describe('Phase 1 Exam Practice: 5-Mark Paragraphs', () => {
     await user.click(screen.getByText('துரோகம் வீழ்ச்சிக்குக் காரணம்.'));
     await user.click(screen.getByRole('button', { name: /Save my score \(5\/5\)/i }));
     expect(await screen.findByText(/Saved! You scored 5 \/ 5 marks!/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Done · Back to list/i })).toBeInTheDocument();
   });
 });

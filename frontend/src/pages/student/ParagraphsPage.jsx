@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   BookOpen,
@@ -16,7 +17,7 @@ import {
   XCircle,
 } from 'lucide-react';
 
-import { useExamParagraphs, useInvalidateExamParagraphs } from '../../features/exam/hooks';
+import { useExamParagraphs } from '../../features/exam/hooks';
 import { examService } from '../../services/examService';
 import { Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../components/ui';
 import VoiceControls from '../../components/VoiceControls';
@@ -92,14 +93,37 @@ function recordParagraphStep(paragraphId, activityType, { score = null, maxScore
     .catch(() => {});
 }
 
+function updateCachedParagraphProgress(
+  queryClient,
+  paragraphId,
+  activityType,
+  { score = null, isCorrect = true } = {},
+) {
+  queryClient.setQueryData(['exam', 'paragraphs'], (prev) => {
+    if (!Array.isArray(prev)) return prev;
+    return prev.map((p) => {
+      if (p.paragraph_id !== paragraphId) return p;
+      const nextSteps = new Set(p.completed_steps || []);
+      if (isCorrect) nextSteps.add(activityType);
+      const nextBest =
+        activityType === 'self_check' && score !== null
+          ? p.best_score === null || p.best_score === undefined
+            ? score
+            : Math.max(p.best_score, score)
+          : p.best_score;
+      return { ...p, completed_steps: [...nextSteps], best_score: nextBest };
+    });
+  });
+}
+
 export default function ParagraphsPage() {
+  const queryClient = useQueryClient();
   const [speed, setSpeed] = useState(() => getSavedVoiceSpeed());
   const [voiceName, setVoiceName] = useState(() => getSavedVoiceName());
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [active, setActive] = useState(null); // { paragraph, mode }
 
   const paragraphsQuery = useExamParagraphs();
-  const invalidate = useInvalidateExamParagraphs();
 
   useEffect(() => () => stopSpeaking(), []);
 
@@ -117,13 +141,23 @@ export default function ParagraphsPage() {
   const openStep = (paragraph, mode) => {
     stopSpeaking();
     setActive({ paragraph, mode });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const goHome = () => {
     stopSpeaking();
-    invalidate();
     setActive(null);
   };
+
+  const markComplete = (paragraphId, activityType, meta) => {
+    // 0ms instant optimistic cache update — zero waiting on remote refetch!
+    updateCachedParagraphProgress(queryClient, paragraphId, activityType, meta);
+    // Background persist to Supabase
+    recordParagraphStep(paragraphId, activityType, meta);
+  };
+
+  const activeIdx = active ? allParagraphs.findIndex((p) => p.paragraph_id === active.paragraph.paragraph_id) : -1;
+  const nextParagraph = activeIdx >= 0 && activeIdx < allParagraphs.length - 1 ? allParagraphs[activeIdx + 1] : null;
 
   return (
     <div className="space-y-4 animate-fade-up">
@@ -274,6 +308,7 @@ export default function ParagraphsPage() {
           key={`story-${active.paragraph.paragraph_id}`}
           paragraph={active.paragraph}
           speed={speed}
+          onComplete={markComplete}
           onNext={() => openStep(active.paragraph, 'fill')}
           onBack={goHome}
         />
@@ -282,6 +317,7 @@ export default function ParagraphsPage() {
           key={`fill-${active.paragraph.paragraph_id}`}
           paragraph={active.paragraph}
           speed={speed}
+          onComplete={markComplete}
           onNext={() => openStep(active.paragraph, 'order')}
           onBack={goHome}
         />
@@ -289,6 +325,7 @@ export default function ParagraphsPage() {
         <PutInOrderStep
           key={`order-${active.paragraph.paragraph_id}`}
           paragraph={active.paragraph}
+          onComplete={markComplete}
           onNext={() => openStep(active.paragraph, 'check')}
           onBack={goHome}
         />
@@ -296,7 +333,10 @@ export default function ParagraphsPage() {
         <SelfCheckStep
           key={`check-${active.paragraph.paragraph_id}`}
           paragraph={active.paragraph}
+          nextParagraph={nextParagraph}
           speed={speed}
+          onComplete={markComplete}
+          onNextParagraph={nextParagraph ? () => openStep(nextParagraph, 'story') : null}
           onBack={goHome}
         />
       )}
@@ -304,7 +344,7 @@ export default function ParagraphsPage() {
   );
 }
 
-function StoryCardsStep({ paragraph, speed, onNext, onBack }) {
+function StoryCardsStep({ paragraph, speed, onComplete, onNext, onBack }) {
   const [queue, setQueue] = useState(() => paragraph.bullets.map((b, i) => ({ ...b, idx: i })));
   const [gotCount, setGotCount] = useState(0);
   const [notice, setNotice] = useState('');
@@ -319,7 +359,7 @@ function StoryCardsStep({ paragraph, speed, onNext, onBack }) {
       setGotCount((c) => c + 1);
       setNotice('');
       if (rest.length === 0) {
-        recordParagraphStep(paragraph.paragraph_id, 'story_card', { score: total, maxScore: total, isCorrect: true });
+        onComplete(paragraph.paragraph_id, 'story_card', { score: total, maxScore: total, isCorrect: true });
         setDone(true);
       } else {
         setQueue(rest);
@@ -420,7 +460,7 @@ function StoryCardsStep({ paragraph, speed, onNext, onBack }) {
   );
 }
 
-function FillKeywordStep({ paragraph, speed, onNext, onBack }) {
+function FillKeywordStep({ paragraph, speed, onComplete, onNext, onBack }) {
   const initialQueue = useMemo(
     () =>
       paragraph.bullets.map((b, i) => ({
@@ -459,7 +499,7 @@ function FillKeywordStep({ paragraph, speed, onNext, onBack }) {
     setShowHint(false);
     if (ok) {
       if (rest.length === 0) {
-        recordParagraphStep(paragraph.paragraph_id, 'fill_keyword', {
+        onComplete(paragraph.paragraph_id, 'fill_keyword', {
           score: total - firstMiss.size,
           maxScore: total,
           isCorrect: true,
@@ -602,7 +642,7 @@ function FillKeywordStep({ paragraph, speed, onNext, onBack }) {
   );
 }
 
-function PutInOrderStep({ paragraph, onNext, onBack }) {
+function PutInOrderStep({ paragraph, onComplete, onNext, onBack }) {
   // Pick 5 evenly spaced bullets so the order game is always bite-sized for a 10-year-old
   const selectedBullets = useMemo(() => {
     const all = paragraph.bullets.map((b, i) => ({ ...b, order: i }));
@@ -638,7 +678,7 @@ function PutInOrderStep({ paragraph, onNext, onBack }) {
     const ok = wrongSet.size === 0;
     setChecked({ ok, wrongSet });
     if (ok) {
-      recordParagraphStep(paragraph.paragraph_id, 'put_in_order', {
+      onComplete(paragraph.paragraph_id, 'put_in_order', {
         score: selectedBullets.length,
         maxScore: selectedBullets.length,
         isCorrect: true,
@@ -742,7 +782,7 @@ function PutInOrderStep({ paragraph, onNext, onBack }) {
   );
 }
 
-function SelfCheckStep({ paragraph, speed, onBack }) {
+function SelfCheckStep({ paragraph, nextParagraph, speed, onComplete, onNextParagraph, onBack }) {
   const [checkedIdx, setCheckedIdx] = useState(() => new Set());
   const [moralRemembered, setMoralRemembered] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -764,7 +804,7 @@ function SelfCheckStep({ paragraph, speed, onBack }) {
 
   const handleSave = () => {
     setSavedScore(scoreOutOf5);
-    recordParagraphStep(paragraph.paragraph_id, 'self_check', {
+    onComplete(paragraph.paragraph_id, 'self_check', {
       score: scoreOutOf5,
       maxScore: 5,
       isCorrect: scoreOutOf5 >= 4,
@@ -875,9 +915,21 @@ function SelfCheckStep({ paragraph, speed, onBack }) {
             <Button variant="secondary" onClick={onBack}>
               Back to Paragraphs
             </Button>
-            <Button onClick={handleSave} className="bg-mint-600 hover:bg-mint-700">
-              <ClipboardCheck size={16} aria-hidden="true" /> Save my score ({scoreOutOf5}/5)
-            </Button>
+            {savedScore !== null ? (
+              onNextParagraph ? (
+                <Button onClick={onNextParagraph} className="bg-mint-600 hover:bg-mint-700">
+                  Next: {nextParagraph.title} <ChevronRight size={16} aria-hidden="true" />
+                </Button>
+              ) : (
+                <Button onClick={onBack} className="bg-mint-600 hover:bg-mint-700">
+                  Done · Back to list
+                </Button>
+              )
+            ) : (
+              <Button onClick={handleSave} className="bg-mint-600 hover:bg-mint-700">
+                <ClipboardCheck size={16} aria-hidden="true" /> Save my score ({scoreOutOf5}/5)
+              </Button>
+            )}
           </div>
         </>
       )}
