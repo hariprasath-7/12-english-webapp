@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
   BookOpen,
+  FileText,
   Headphones,
   Keyboard,
   LineChart,
@@ -115,6 +116,13 @@ export default function StudentLayout() {
             <SidebarLink to="/synonyms" icon={Headphones} label="Synonyms" />
             <SidebarLink to="/antonyms" icon={ArrowLeftRight} label="Antonyms" />
             <SidebarLink to="/spelling" icon={Keyboard} label="Type Synonym" />
+          </div>
+
+          <div className="space-y-1">
+            <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">
+              Exam Practice
+            </p>
+            <SidebarLink to="/paragraphs" icon={FileText} label="5-Mark Paragraphs" />
           </div>
 
           <div className="space-y-1">

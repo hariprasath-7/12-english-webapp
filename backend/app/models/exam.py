@@ -1,0 +1,57 @@
+"""Exam practice models: 5-Mark Paragraphs (Phase 1) and shared attempt tracking."""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, Uuid, func
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import Base, TimestampMixin, UUIDMixin
+
+
+class ExamParagraph(Base, UUIDMixin, TimestampMixin):
+    __tablename__ = "exam_paragraphs"
+
+    slug: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
+    # 'prose' (Q.41) | 'poem' (Q.42) | 'supplementary' (Q.43)
+    category: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    question_no: Mapped[str] = mapped_column(String(20), nullable=False)
+    order_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    author: Mapped[str | None] = mapped_column(String(160))
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    # List of { en, ta, keywords: [...], blank_word, blank_options: [...] }
+    bullets: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
+    moral: Mapped[str | None] = mapped_column(Text)
+    moral_ta: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="published", server_default="published")
+
+    __table_args__ = (
+        CheckConstraint("category IN ('prose', 'poem', 'supplementary')", name="ck_exam_paragraphs_category"),
+        CheckConstraint("status IN ('draft', 'published')", name="ck_exam_paragraphs_status"),
+        Index("ix_exam_paragraphs_status_category", "status", "category"),
+    )
+
+
+class ExamAttempt(Base, UUIDMixin):
+    __tablename__ = "exam_attempts"
+
+    student_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # 'paragraph' | 'poetry_qa' | 'grammar'
+    item_kind: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    item_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
+    # 'story_card' | 'fill_keyword' | 'put_in_order' | 'self_check' | 'mcq' | 'sentence_build'
+    activity_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    score: Mapped[int | None] = mapped_column(Integer)
+    max_score: Mapped[int | None] = mapped_column(Integer)
+    is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
+
+    __table_args__ = (
+        CheckConstraint("item_kind IN ('paragraph', 'poetry_qa', 'grammar')", name="ck_exam_attempts_item_kind"),
+        Index("ix_exam_attempts_student_kind", "student_id", "item_kind"),
+    )

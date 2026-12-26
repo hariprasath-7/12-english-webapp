@@ -19,6 +19,7 @@ import ProgressPage from './pages/student/ProgressPage';
 import ProfilePage from './pages/student/ProfilePage';
 import SynonymsPracticePage from './pages/student/SynonymsPracticePage';
 import AntonymsPracticePage from './pages/student/AntonymsPracticePage';
+import ParagraphsPage from './pages/student/ParagraphsPage';
 import SpellingPracticePage from './pages/student/SpellingPracticePage';
 
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
@@ -96,6 +97,7 @@ export default function App() {
             <Route path="/tests/:testId/result" element={<TestResultPage />} />
             <Route path="/synonyms" element={<SynonymsPracticePage />} />
             <Route path="/antonyms" element={<AntonymsPracticePage />} />
+            <Route path="/paragraphs" element={<ParagraphsPage />} />
             <Route path="/spelling" element={<SpellingPracticePage />} />
             <Route path="/progress" element={<ProgressPage />} />
             <Route path="/profile" element={<ProfilePage />} />

@@ -1,0 +1,20 @@
+import { useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { examService } from '../../services/examService';
+
+export function useExamParagraphs() {
+  return useQuery({
+    queryKey: ['exam', 'paragraphs'],
+    queryFn: examService.listParagraphs,
+    staleTime: 15 * 60 * 1000,
+    gcTime: 24 * 60 * 60 * 1000,
+  });
+}
+
+export function useInvalidateExamParagraphs() {
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['exam', 'paragraphs'] });
+  }, [queryClient]);
+}
