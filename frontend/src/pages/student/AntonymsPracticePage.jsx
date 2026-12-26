@@ -22,7 +22,16 @@ import { useAntonymSets, useAntonymWords, useInvalidateAntonymStats } from '../.
 import { Alert, Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../components/ui';
 import ScorePill from '../../components/ScorePill';
 import VoiceControls from '../../components/VoiceControls';
-import { getSavedVoiceName, getSavedVoiceSpeed, setSavedVoiceSpeed, speakText, stopSpeaking } from '../../utils/tts';
+import {
+  getSavedAutoPlay,
+  getSavedVoiceName,
+  getSavedVoiceSpeed,
+  preloadAudioClip,
+  setSavedVoiceSpeed,
+  speakTamil,
+  speakText,
+  stopSpeaking,
+} from '../../utils/tts';
 import {
   buildAntonymMatchRound,
   buildAntonymMcqQuestions,
@@ -428,9 +437,12 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
         startQuickQuiz();
       } else {
         setLearnQueue(rest);
+        if (getSavedAutoPlay()) speakText(rest[0].word, { speed });
+        if (rest[1]) preloadAudioClip(rest[1].word);
       }
     } else {
       setLearnQueue([...rest, { ...card, latest_status: 'need_practice' }]);
+      if (rest[0] && getSavedAutoPlay()) speakText(rest[0].word, { speed });
       setNotice(`"${card.word}" added back — we'll show it again until you tap Got It!`);
     }
   };
@@ -786,7 +798,23 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
         {!flipped ? (
           <div className="mt-6 text-center">
             <h2 className="text-4xl font-extrabold tracking-tight text-ink sm:text-5xl">{card.word}</h2>
-            {card.meaning_ta && <p className="font-tamil mt-2 text-lg font-bold text-brand-700">{card.meaning_ta}</p>}
+            {card.meaning_ta && (
+              <div className="mt-2 inline-flex items-center gap-1.5">
+                <p className="font-tamil text-lg font-bold text-brand-700">{card.meaning_ta}</p>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    speakTamil(card.meaning_ta, { speed });
+                  }}
+                  className="rounded-lg p-1 text-brand-700 hover:bg-brand-50"
+                  aria-label="Hear Tamil meaning"
+                  title="Hear Tamil meaning"
+                >
+                  <Volume2 size={16} />
+                </button>
+              </div>
+            )}
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Button
                 size="sm"
@@ -820,7 +848,17 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
               <div className="rounded-2xl border border-brand-200 bg-brand-50/70 p-4 text-center">
                 <p className="text-2xl font-extrabold text-brand-900">{card.word}</p>
                 {card.meaning_ta && (
-                  <p className="font-tamil mt-1 text-sm font-bold text-brand-700">{card.meaning_ta}</p>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      speakTamil(card.meaning_ta, { speed });
+                    }}
+                    className="font-tamil mt-1 inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-sm font-bold text-brand-700 hover:bg-brand-100"
+                    aria-label="Hear Tamil meaning"
+                  >
+                    {card.meaning_ta} <Volume2 size={13} aria-hidden="true" />
+                  </button>
                 )}
                 <p className="mt-1 text-xs text-ink-soft">{card.meaning_en}</p>
               </div>
@@ -830,9 +868,29 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
                 </span>
               </div>
               <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-4 text-center">
-                <p className="text-2xl font-extrabold text-rose-700">{card.antonym_display}</p>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    speakText(card.antonym_display, { speed });
+                  }}
+                  className="inline-flex items-center gap-1.5 text-2xl font-extrabold text-rose-700 hover:underline"
+                  aria-label={`Listen to opposite ${card.antonym_display}`}
+                >
+                  {card.antonym_display} <Volume2 size={17} aria-hidden="true" />
+                </button>
                 {card.antonym_meaning_ta && (
-                  <p className="font-tamil mt-1 text-sm font-bold text-rose-700">{card.antonym_meaning_ta}</p>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      speakTamil(card.antonym_meaning_ta, { speed });
+                    }}
+                    className="font-tamil mt-1 inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-sm font-bold text-rose-700 hover:bg-rose-100"
+                    aria-label="Hear Tamil opposite meaning"
+                  >
+                    {card.antonym_meaning_ta} <Volume2 size={13} aria-hidden="true" />
+                  </button>
                 )}
                 {card.antonym_meaning_en && <p className="mt-1 text-xs text-ink-soft">{card.antonym_meaning_en}</p>}
               </div>

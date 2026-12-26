@@ -1,29 +1,24 @@
 import { useEffect, useState } from 'react';
-import { VOICE_SPEEDS, canSpeak, getSavedVoiceName, listEnglishVoices, setSavedVoiceName } from '../utils/tts';
+import { Volume2 } from 'lucide-react';
+import {
+  NEURAL_VOICES,
+  VOICE_SPEEDS,
+  getSavedAutoPlay,
+  getSavedVoiceName,
+  setSavedAutoPlay,
+  setSavedVoiceName,
+  subscribeSpeaking,
+} from '../utils/tts';
 import { cn } from '../utils/cn';
 
-function formatVoiceLabel(voice) {
-  const isIndia = voice.lang?.toLowerCase().startsWith('en-in');
-  const shortName = voice.name.replace(/^Microsoft\s+/i, '').replace(/\s*-\s*English.*$/i, '');
-  return isIndia ? `${shortName} (IN)` : `${shortName} (${voice.lang})`;
-}
-
 export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoiceChange }) {
-  const [voices, setVoices] = useState(() => listEnglishVoices());
   const [localVoice, setLocalVoice] = useState(() => voiceName ?? getSavedVoiceName());
+  const [autoPlay, setAutoPlay] = useState(() => getSavedAutoPlay());
+  const [speaking, setSpeaking] = useState('');
 
   const activeVoice = voiceName !== undefined ? voiceName : localVoice;
 
-  useEffect(() => {
-    if (!canSpeak()) return () => {};
-    const refresh = () => setVoices(listEnglishVoices());
-    refresh();
-    if (typeof window.speechSynthesis.addEventListener === 'function') {
-      window.speechSynthesis.addEventListener('voiceschanged', refresh);
-      return () => window.speechSynthesis.removeEventListener('voiceschanged', refresh);
-    }
-    return () => {};
-  }, []);
+  useEffect(() => subscribeSpeaking(setSpeaking), []);
 
   const handleVoiceChange = (next) => {
     setSavedVoiceName(next);
@@ -31,8 +26,25 @@ export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoice
     else setLocalVoice(next);
   };
 
+  const handleAutoPlayToggle = () => {
+    const next = !autoPlay;
+    setAutoPlay(next);
+    setSavedAutoPlay(next);
+  };
+
   return (
     <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
+      {speaking && (
+        <span
+          className="inline-flex items-center gap-1 rounded-full bg-mint-50 px-2.5 py-1 text-[11px] font-bold text-mint-800 ring-1 ring-mint-200"
+          role="status"
+          aria-live="polite"
+        >
+          <Volume2 size={12} className="animate-pulse" aria-hidden="true" />
+          Playing…
+        </span>
+      )}
+
       <div
         className="inline-flex items-center gap-1 rounded-xl border border-line bg-white p-1"
         role="group"
@@ -53,24 +65,36 @@ export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoice
         ))}
       </div>
 
-      {voices.length > 0 && (
-        <label className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-2.5 py-1 text-xs font-semibold text-ink-soft">
-          <span className="sr-only">Voice accent</span>
-          <select
-            aria-label="Voice accent"
-            value={activeVoice}
-            onChange={(e) => handleVoiceChange(e.target.value)}
-            className="max-w-[160px] bg-transparent text-xs font-bold text-ink focus:outline-none"
-          >
-            <option value="">Auto (Indian EN)</option>
-            {voices.map((v) => (
-              <option key={v.name} value={v.name}>
-                {formatVoiceLabel(v)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <label className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-2.5 py-1 text-xs font-semibold text-ink-soft">
+        <span className="sr-only">Teacher voice</span>
+        <select
+          aria-label="Teacher voice"
+          value={activeVoice}
+          onChange={(e) => handleVoiceChange(e.target.value)}
+          className="bg-transparent text-xs font-bold text-ink focus:outline-none"
+        >
+          {NEURAL_VOICES.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <button
+        type="button"
+        onClick={handleAutoPlayToggle}
+        aria-pressed={autoPlay}
+        title="Auto-play pronunciation when opening a new card"
+        className={cn(
+          'inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition',
+          autoPlay
+            ? 'border-brand-200 bg-brand-50 text-brand-700'
+            : 'border-line bg-white text-ink-muted hover:bg-paper-deep',
+        )}
+      >
+        Auto: {autoPlay ? 'On' : 'Off'}
+      </button>
     </div>
   );
 }

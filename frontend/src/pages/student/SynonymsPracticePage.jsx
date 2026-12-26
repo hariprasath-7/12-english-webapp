@@ -30,7 +30,16 @@ import { Alert, Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from 
 import ScorePill from '../../components/ScorePill';
 import VoiceControls from '../../components/VoiceControls';
 import { getErrorMessage } from '../../services/apiClient';
-import { getSavedVoiceName, getSavedVoiceSpeed, setSavedVoiceSpeed, speakText, stopSpeaking } from '../../utils/tts';
+import {
+  getSavedAutoPlay,
+  getSavedVoiceName,
+  getSavedVoiceSpeed,
+  preloadAudioClip,
+  setSavedVoiceSpeed,
+  speakTamil,
+  speakText,
+  stopSpeaking,
+} from '../../utils/tts';
 import {
   buildLocalMatchRound,
   buildLocalTestQuestions,
@@ -629,10 +638,13 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
         startQuizForCurrentSet(currentSetWords);
       } else {
         setLearnQueue(rest);
+        if (getSavedAutoPlay()) speakText(rest[0].word, { speed });
+        if (rest[1]) preloadAudioClip(rest[1].word);
       }
     } else {
       // Put "Need Practice" card straight back at the end of THIS Set of 5!
       setLearnQueue([...rest, { ...card, latest_status: 'need_practice' }]);
+      if (rest[0] && getSavedAutoPlay()) speakText(rest[0].word, { speed });
       setRequeueNotice(`"${card.word}" added back to this set — we'll show it again until you tap Got It.`);
     }
   };
@@ -1134,9 +1146,23 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
               <strong className="text-ink-soft">Meaning:</strong> {card.meaning_en}
             </p>
             {card.meaning_ta && (
-              <p className="font-tamil font-semibold text-brand-700">
-                <strong>தமிழ்:</strong> {card.meaning_ta}
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-tamil font-semibold text-brand-700">
+                  <strong>தமிழ்:</strong> {card.meaning_ta}
+                </p>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    speakTamil(card.meaning_ta, { speed });
+                  }}
+                  className="shrink-0 rounded-lg p-1.5 text-brand-700 hover:bg-brand-50"
+                  aria-label="Hear Tamil meaning"
+                  title="Hear Tamil meaning"
+                >
+                  <Volume2 size={16} />
+                </button>
+              </div>
             )}
             {card.example_sentence && (
               <div className="flex items-start justify-between gap-2 pt-1 text-sm text-ink-soft">

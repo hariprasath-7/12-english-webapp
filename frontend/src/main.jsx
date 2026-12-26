@@ -12,7 +12,7 @@ const queryClient = new QueryClient({
     queries: {
       retry: 1,
       refetchOnWindowFocus: false,
-      staleTime: 60_000,
+      staleTime: 10 * 60_000,
       gcTime: 24 * 60 * 60_000,
     },
     mutations: {

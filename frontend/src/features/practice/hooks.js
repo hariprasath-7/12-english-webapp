@@ -5,7 +5,7 @@ export function usePracticeSummary() {
   return useQuery({
     queryKey: ['practice', 'summary'],
     queryFn: practiceService.summary,
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
   });
 }
 
@@ -13,7 +13,7 @@ export function usePracticeLessons() {
   return useQuery({
     queryKey: ['practice', 'lessons'],
     queryFn: practiceService.listLessons,
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
   });
 }
 
@@ -21,7 +21,7 @@ export function usePracticeWords() {
   return useQuery({
     queryKey: ['practice', 'words', 'all'],
     queryFn: () => practiceService.listWords(),
-    staleTime: 5 * 60_000,
+    staleTime: 30 * 60_000,
   });
 }
 

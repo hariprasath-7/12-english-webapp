@@ -16,7 +16,7 @@ export function useAntonymWords() {
   return useQuery({
     queryKey: ['antonyms', 'words', 'all'],
     queryFn: () => antonymService.listWords(),
-    staleTime: 10 * 60 * 1000,
+    staleTime: 30 * 60 * 1000,
     gcTime: 24 * 60 * 60 * 1000,
   });
 }

@@ -69,6 +69,7 @@ export default function StudentLayout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
 
   const handleLogout = async () => {
     await logout();
@@ -81,10 +82,15 @@ export default function StudentLayout() {
     clearPersistedQueryCache();
     try {
       await queryClient.invalidateQueries();
+      setLastSyncedAt(new Date());
     } finally {
       setTimeout(() => setRefreshing(false), 350);
     }
   };
+
+  const refreshTitle = lastSyncedAt
+    ? `Synced at ${lastSyncedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} — click to refresh`
+    : 'Refresh cached data';
 
   return (
     <div className="min-h-screen bg-paper md:flex">
@@ -97,7 +103,7 @@ export default function StudentLayout() {
             onClick={handleRefresh}
             className="rounded-lg p-1.5 text-white/55 transition hover:bg-white/10 hover:text-white"
             aria-label="Refresh cached data"
-            title="Refresh data"
+            title={refreshTitle}
           >
             <RefreshCw size={15} className={cn(refreshing && 'animate-spin text-sun-400')} aria-hidden="true" />
           </button>
