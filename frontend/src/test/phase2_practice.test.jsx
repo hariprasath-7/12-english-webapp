@@ -38,10 +38,10 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
         synonyms: ['babble', 'chirp'],
         example_sentence: 'We heard the chatter of birds.',
         example_sentence_ta: 'பறவைகளின் கீச்சொலியை நாங்கள் கேட்டோம்.',
-        difficulty: 'easy',
+        difficulty: 'hard',
         lesson_number: 1,
         lesson_title: 'Two Gentlemen of Verona',
-        latest_status: null,
+        latest_status: 'need_practice',
       },
       {
         word_id: 'w2',
@@ -51,10 +51,10 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
         synonyms: ['rare'],
         example_sentence: 'Water was scarce.',
         example_sentence_ta: 'தண்ணீர் அரிதாக இருந்தது.',
-        difficulty: 'easy',
+        difficulty: 'hard',
         lesson_number: 1,
         lesson_title: 'Two Gentlemen of Verona',
-        latest_status: null,
+        latest_status: 'need_practice',
       },
       {
         word_id: 'w3',
@@ -64,10 +64,10 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
         synonyms: ['active'],
         example_sentence: 'We went for a brisk walk.',
         example_sentence_ta: 'நாங்கள் சுறுசுறுப்பான நடைப்பயிற்சிக்குச் சென்றோம்.',
-        difficulty: 'easy',
+        difficulty: 'hard',
         lesson_number: 1,
         lesson_title: 'Two Gentlemen of Verona',
-        latest_status: null,
+        latest_status: 'need_practice',
       },
       {
         word_id: 'w4',
@@ -77,10 +77,10 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
         synonyms: ['polite'],
         example_sentence: 'He remained humble.',
         example_sentence_ta: 'அவர் பணிவாகவே இருந்தார்.',
-        difficulty: 'easy',
+        difficulty: 'hard',
         lesson_number: 1,
         lesson_title: 'Two Gentlemen of Verona',
-        latest_status: null,
+        latest_status: 'need_practice',
       },
       {
         word_id: 'w5',
@@ -90,10 +90,10 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
         synonyms: ['debris'],
         example_sentence: 'They cleared the rubble.',
         example_sentence_ta: 'அவர்கள் இடிபாடுகளை அகற்றினர்.',
-        difficulty: 'easy',
+        difficulty: 'hard',
         lesson_number: 1,
         lesson_title: 'Two Gentlemen of Verona',
-        latest_status: null,
+        latest_status: 'need_practice',
       },
       {
         word_id: 'w6',
@@ -103,10 +103,10 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
         synonyms: ['peddle'],
         example_sentence: 'Boys hawk papers.',
         example_sentence_ta: 'சிறுவர்கள் செய்தித்தாள்களை விற்கிறார்கள்.',
-        difficulty: 'easy',
+        difficulty: 'hard',
         lesson_number: 1,
         lesson_title: 'Two Gentlemen of Verona',
-        latest_status: null,
+        latest_status: 'need_practice',
       },
     ];
     const synMap = Object.fromEntries(deck.map((w) => [w.word, w.synonyms[0]]));
@@ -132,6 +132,9 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
     // Step 1: Learn Set 1 of 2 (first 5 alphabetically: Brisk, Chatter, Humble, Rubble, Scarce)
     expect(await screen.findByText(/Set 1 \/ 2 · 6 total/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Brisk' })).toBeInTheDocument();
+    // Only personal status badge ("Marked Hard") shown; no duplicate difficulty "hard" badge (only the Hard button itself)
+    expect(screen.getByText('Marked Hard')).toBeInTheDocument();
+    expect(screen.getAllByText(/^hard$/i)).toHaveLength(1);
 
     // Flip and verify Tamil example, then mark Need Practice -> comes right back in Set 1!
     await user.click(screen.getByText(/Tap card to see meaning/i));
@@ -157,6 +160,8 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
     );
     await user.click(wrongBtn);
     expect(await screen.findByText(/will come back in this set/i)).toBeInTheDocument();
+    expect(screen.getByText(/To retry: 1/i)).toBeInTheDocument();
+    expect(screen.queryByText(/\d+\s+Wrong/i)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Next$/i }));
 
     // Now answer every remaining question (including the repeated Q1) RIGHT!
@@ -170,8 +175,11 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
       await user.click(screen.getByRole('button', { name: /^(Next|Finish set)$/i }));
     }
 
-    // Set 1 Mastered unlocks Next 1 words (Set 2)!
+    // Set 1 Mastered summary shows Mastered 5/5, Got right first try 4/5, and the retried word
     expect(await screen.findByText(/Set 1 of 2 Mastered/i)).toBeInTheDocument();
+    expect(screen.getByText(/5\/5/)).toBeInTheDocument();
+    expect(screen.getByText(/4\/5/)).toBeInTheDocument();
+    expect(screen.getByText(/Words you retried \(1\)/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Next 1 words/i })).toBeInTheDocument();
     expect(callsTo(fetchMock, 'POST', '/api/v1/practice/attempts/batch').length).toBeGreaterThanOrEqual(1);
   });

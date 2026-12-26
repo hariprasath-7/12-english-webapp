@@ -378,11 +378,11 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
   // Quick Quiz state for the same Set of 5 words
   const [quizQueue, setQuizQueue] = useState([]);
   const [quizMasteredIds, setQuizMasteredIds] = useState(() => new Set());
+  const [quizFirstMissIds, setQuizFirstMissIds] = useState(() => new Set());
+  const [allRetriedIds, setAllRetriedIds] = useState(() => new Set());
   const [selectedOption, setSelectedOption] = useState(null);
   const [quizFeedback, setQuizFeedback] = useState(null);
   const [showQuizHint, setShowQuizHint] = useState(false);
-  const [sessionCorrect, setSessionCorrect] = useState(0);
-  const [sessionWrong, setSessionWrong] = useState(0);
 
   const [loading, setLoading] = useState(() => initialWords === null);
   const [error, setError] = useState('');
@@ -432,6 +432,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
     }
     setQuizQueue(qs);
     setQuizMasteredIds(new Set());
+    setQuizFirstMissIds(new Set());
     setSelectedOption(null);
     setQuizFeedback(null);
     setShowQuizHint(false);
@@ -450,6 +451,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
     setRequeueNotice('');
     setQuizQueue([]);
     setQuizMasteredIds(new Set());
+    setQuizFirstMissIds(new Set());
     setSelectedOption(null);
     setQuizFeedback(null);
   };
@@ -498,9 +500,10 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
       submitted_answer: opt,
     });
     if (res.is_correct) {
-      setSessionCorrect((c) => c + 1);
+      setQuizMasteredIds((prev) => new Set([...prev, q.word_id]));
     } else {
-      setSessionWrong((w) => w + 1);
+      setQuizFirstMissIds((prev) => new Set([...prev, q.word_id]));
+      setAllRetriedIds((prev) => new Set([...prev, q.word_id]));
     }
   };
 
@@ -513,8 +516,6 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
     setShowQuizHint(false);
 
     if (quizFeedback.is_correct) {
-      const nextMastered = new Set([...quizMasteredIds, q.word_id]);
-      setQuizMasteredIds(nextMastered);
       setRequeueNotice('');
       if (rest.length === 0) {
         flushAttempts().then(invalidateStats);
@@ -549,8 +550,11 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
 
   if (phase === 'set_done') {
     const nextCount = (sets[setIdx + 1] || []).length;
+    const setTotal = currentSetWords.length;
+    const retriedWords = currentSetWords.filter((w) => quizFirstMissIds.has(w.word_id));
+    const firstTryCount = Math.max(0, setTotal - retriedWords.length);
     return (
-      <Card className="mx-auto max-w-xl p-8 text-center">
+      <Card className="mx-auto max-w-xl p-6 text-center sm:p-8">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-mint-50 text-mint-700">
           <CheckCircle2 size={30} aria-hidden="true" />
         </div>
@@ -558,10 +562,59 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
           <Badge tone="mint">
             Set {setIdx + 1} of {totalSets} Mastered
           </Badge>
-          <ScorePill correct={sessionCorrect} wrong={sessionWrong} showLabels />
         </div>
-        <h2 className="mt-3 text-2xl font-extrabold text-ink">All {currentSetWords.length} words mastered!</h2>
+        <h2 className="mt-3 text-2xl font-extrabold text-ink">All {setTotal} words mastered!</h2>
         <p className="font-tamil mt-1 text-sm text-ink-soft">அருமை! இந்த செட்டில் உள்ள எல்லா சொற்களையும் சரியாக முடித்தீர்கள்.</p>
+
+        <div className="mt-5 grid grid-cols-2 gap-3 text-left">
+          <div className="rounded-2xl border border-mint-200 bg-mint-50/70 px-4 py-3">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-mint-800">Mastered</p>
+            <p className="mt-0.5 text-2xl font-extrabold text-mint-900">
+              {setTotal}/{setTotal}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-brand-200 bg-brand-50/70 px-4 py-3">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-brand-800">Got right first try</p>
+            <p className="mt-0.5 text-2xl font-extrabold text-brand-900">
+              {firstTryCount}/{setTotal}
+            </p>
+          </div>
+        </div>
+
+        {retriedWords.length > 0 && (
+          <div className="mt-4 rounded-2xl border border-sun-200 bg-sun-50/70 p-4 text-left">
+            <p className="text-xs font-extrabold text-sun-900">
+              Words you retried ({retriedWords.length}) — keep them in mind!
+            </p>
+            <ul className="mt-2 space-y-2">
+              {retriedWords.map((w) => (
+                <li
+                  key={w.word_id}
+                  className="flex items-start justify-between gap-2 rounded-xl bg-white/90 px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="font-extrabold text-ink">
+                      {w.word}
+                      {w.synonyms?.length > 0 && (
+                        <span className="font-semibold text-mint-700"> → {w.synonyms[0]}</span>
+                      )}
+                    </p>
+                    {w.meaning_ta && <p className="font-tamil mt-0.5 text-brand-800">{w.meaning_ta}</p>}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => speakText(w.word, { speed })}
+                    className="shrink-0 rounded-lg p-1.5 text-brand-700 hover:bg-brand-50"
+                    aria-label={`Listen to ${w.word}`}
+                  >
+                    <Volume2 size={15} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button size="lg" onClick={() => openSet(setIdx + 1)} className="bg-mint-600 hover:bg-mint-700">
             Next {nextCount} words <ChevronRight size={18} aria-hidden="true" />
@@ -575,21 +628,35 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
   }
 
   if (phase === 'all_done') {
+    const totalCount = allDeckWords.length;
+    const retriedCount = [...allRetriedIds].filter((id) => allDeckWords.some((w) => w.word_id === id)).length;
+    const firstTryAll = Math.max(0, totalCount - retriedCount);
     return (
-      <Card className="mx-auto max-w-xl p-8 text-center">
+      <Card className="mx-auto max-w-xl p-6 text-center sm:p-8">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-mint-50 text-mint-700">
           <CheckCircle2 size={30} aria-hidden="true" />
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           <Badge tone="mint">All {totalSets} Sets Complete</Badge>
-          <ScorePill correct={sessionCorrect} wrong={sessionWrong} showLabels />
         </div>
-        <h2 className="mt-3 text-2xl font-extrabold text-ink">
-          Great job! You mastered all {allDeckWords.length} words.
-        </h2>
+        <h2 className="mt-3 text-2xl font-extrabold text-ink">Great job! You mastered all {totalCount} words.</h2>
         <p className="font-tamil mt-1 text-sm text-ink-soft">
           எல்லா செட்களையும் வெற்றிகரமாக முடித்துவிட்டீர்கள். இப்போது Test Mode முயற்சிக்கலாம்!
         </p>
+        <div className="mt-5 grid grid-cols-2 gap-3 text-left">
+          <div className="rounded-2xl border border-mint-200 bg-mint-50/70 px-4 py-3">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-mint-800">Mastered</p>
+            <p className="mt-0.5 text-2xl font-extrabold text-mint-900">
+              {totalCount}/{totalCount}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-brand-200 bg-brand-50/70 px-4 py-3">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-brand-800">Got right first try</p>
+            <p className="mt-0.5 text-2xl font-extrabold text-brand-900">
+              {firstTryAll}/{totalCount}
+            </p>
+          </div>
+        </div>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button size="lg" onClick={onStartTest}>
             <ClipboardList size={18} aria-hidden="true" /> Start Test Mode
@@ -598,8 +665,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
             size="lg"
             variant="secondary"
             onClick={() => {
-              setSessionCorrect(0);
-              setSessionWrong(0);
+              setAllRetriedIds(new Set());
               openSet(0);
             }}
           >
@@ -616,6 +682,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
     if (!q) return null;
     const unitLabel = unitBadgeText(q.lesson_number, q.lesson_title);
     const pct = currentSetWords.length ? Math.round((quizMasteredIds.size / currentSetWords.length) * 100) : 0;
+    const toRetryCount = [...quizFirstMissIds].filter((id) => !quizMasteredIds.has(id)).length;
 
     return (
       <div className="mx-auto max-w-2xl space-y-4">
@@ -624,11 +691,11 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
             <Badge tone="brand">
               Set {setIdx + 1} / {totalSets} · {allDeckWords.length} total
             </Badge>
-            <Badge tone="sun">
-              Step 2: Quick Quiz · {quizMasteredIds.size}/{currentSetWords.length} right
+            <Badge tone="mint">
+              Step 2: Quick Quiz · {quizMasteredIds.size}/{currentSetWords.length} mastered
             </Badge>
           </div>
-          <ScorePill correct={sessionCorrect} wrong={sessionWrong} showLabels />
+          {toRetryCount > 0 && <Badge tone="sun">To retry: {toRetryCount}</Badge>}
         </div>
 
         <ProgressBar value={pct} tone="mint" label="Quick quiz mastery progress" />
@@ -801,8 +868,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {card.latest_status === 'got_it' && <Badge tone="mint">Got It</Badge>}
-          {card.latest_status === 'need_practice' && <Badge tone="sun">Hard</Badge>}
-          <Badge tone="neutral">{card.difficulty}</Badge>
+          {card.latest_status === 'need_practice' && <Badge tone="sun">Marked Hard</Badge>}
         </div>
       </div>
 
