@@ -7,18 +7,18 @@ import {
   getSavedVoiceName,
   setSavedAutoPlay,
   setSavedVoiceName,
-  subscribeSpeaking,
+  subscribeAudioState,
 } from '../utils/tts';
 import { cn } from '../utils/cn';
 
 export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoiceChange }) {
   const [localVoice, setLocalVoice] = useState(() => voiceName ?? getSavedVoiceName());
   const [autoPlay, setAutoPlay] = useState(() => getSavedAutoPlay());
-  const [speaking, setSpeaking] = useState('');
+  const [audioState, setAudioState] = useState({ status: 'idle', text: '' });
 
   const activeVoice = voiceName !== undefined ? voiceName : localVoice;
 
-  useEffect(() => subscribeSpeaking(setSpeaking), []);
+  useEffect(() => subscribeAudioState(setAudioState), []);
 
   const handleVoiceChange = (next) => {
     setSavedVoiceName(next);
@@ -34,14 +34,19 @@ export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoice
 
   return (
     <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
-      {speaking && (
+      {audioState.status !== 'idle' && (
         <span
-          className="inline-flex items-center gap-1 rounded-full bg-mint-50 px-2.5 py-1 text-[11px] font-bold text-mint-800 ring-1 ring-mint-200"
+          className={cn(
+            'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1',
+            audioState.status === 'loading'
+              ? 'bg-sun-50 text-sun-800 ring-sun-200'
+              : 'bg-mint-50 text-mint-800 ring-mint-200',
+          )}
           role="status"
           aria-live="polite"
         >
           <Volume2 size={12} className="animate-pulse" aria-hidden="true" />
-          Playing…
+          {audioState.status === 'loading' ? 'Loading…' : 'Playing…'}
         </span>
       )}
 

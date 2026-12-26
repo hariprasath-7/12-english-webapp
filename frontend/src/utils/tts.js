@@ -1,9 +1,11 @@
 /**
- * Hybrid neural audio + browser SpeechSynthesis helper for Padikkalam 12.
+ * Ultra-fast Web Audio API + Cache API TTS player for Padikkalam 12.
  *
- * Plays pre-generated Indian English (en-IN Neerja / Prabhat) and Tamil (ta-IN Pallavi)
- * MP3 clips from /audio/... (immutable Vercel Edge CDN cache + in-memory Audio cache).
- * Gracefully falls back to browser speechSynthesis for unmapped sentences or offline clips.
+ * - Plays pre-generated Indian English (en-IN Neerja / Prabhat) and Tamil (ta-IN Pallavi) MP3 clips.
+ * - Tier 1: In-memory decoded AudioBuffer cache (1-5 ms replay, zero buffering).
+ * - Tier 2: Browser Cache API ('padikkalam-audio-v1') for instant repeat visits & offline use.
+ * - Max 2 concurrent background preloads so Chrome's media/network pipeline NEVER stalls.
+ * - Hard 1.5s fetch timeout with graceful browser SpeechSynthesis fallback (+ resume() fix).
  */
 
 import audioManifest from './audioManifest.json';
@@ -11,6 +13,10 @@ import audioManifest from './audioManifest.json';
 const SPEED_STORAGE_KEY = 'padikkalam_tts_speed_v2';
 const VOICE_STORAGE_KEY = 'padikkalam_tts_voice_v2';
 const AUTOPLAY_STORAGE_KEY = 'padikkalam_tts_autoplay_v1';
+const CACHE_NAME = 'padikkalam-audio-v1';
+const FETCH_TIMEOUT_MS = 1500;
+const MAX_BUFFER_CACHE = 100;
+const MAX_CONCURRENT_PRELOADS = 2;
 
 export const VOICE_SPEEDS = [
   { id: 'slow', label: 'Slow', rate: 0.78, synthRate: 0.72 },
@@ -25,34 +31,46 @@ export const NEURAL_VOICES = [
 
 const TA_FOLDER = 'ta-in-pallavi';
 
-// In-memory LRU map of Audio elements for 0ms repeat playback
-const audioCache = new Map();
-const MAX_AUDIO_CACHE = 80;
-let activeAudio = null;
-let speakingText = '';
-const speakingListeners = new Set();
+// Web Audio state
+let audioCtx = null;
+let activeSource = null;
+let playRequestId = 0;
+const bufferCache = new Map(); // url -> AudioBuffer (LRU)
+const inFlight = new Map(); // url -> Promise<AudioBuffer | null>
 
-function notifySpeaking(nextText) {
-  speakingText = nextText || '';
-  for (const listener of speakingListeners) {
+// Concurrency-limited preload queue (never chokes browser connections)
+const preloadQueue = [];
+let activePreloads = 0;
+
+// Truthful UI state: { status: 'idle' | 'loading' | 'playing', text: string }
+let audioState = { status: 'idle', text: '' };
+const stateListeners = new Set();
+
+function notifyState(status, text = '') {
+  audioState = { status, text: status === 'idle' ? '' : text };
+  for (const listener of stateListeners) {
     try {
-      listener(speakingText);
+      listener(audioState);
     } catch {
       // Ignore subscriber errors.
     }
   }
 }
 
-export function subscribeSpeaking(listener) {
-  speakingListeners.add(listener);
-  listener(speakingText);
+export function subscribeAudioState(listener) {
+  stateListeners.add(listener);
+  listener(audioState);
   return () => {
-    speakingListeners.delete(listener);
+    stateListeners.delete(listener);
   };
 }
 
+export function subscribeSpeaking(listener) {
+  return subscribeAudioState((st) => listener(st.status === 'idle' ? '' : st.text));
+}
+
 export function getSpeakingText() {
-  return speakingText;
+  return audioState.text;
 }
 
 function normKey(text) {
@@ -134,15 +152,31 @@ export function canSpeak() {
   );
 }
 
-export function stopSpeaking() {
-  if (activeAudio) {
+function getAudioContext() {
+  if (typeof window === 'undefined') return null;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!audioCtx) {
     try {
-      activeAudio.pause();
-      activeAudio.currentTime = 0;
+      audioCtx = new Ctx();
     } catch {
-      // Ignore audio pause errors.
+      return null;
     }
-    activeAudio = null;
+  }
+  return audioCtx;
+}
+
+export function stopSpeaking() {
+  playRequestId += 1;
+  if (activeSource) {
+    try {
+      activeSource.onended = null;
+      activeSource.stop(0);
+      activeSource.disconnect();
+    } catch {
+      // Ignore already-stopped source errors.
+    }
+    activeSource = null;
   }
   if (canSpeak()) {
     try {
@@ -151,7 +185,7 @@ export function stopSpeaking() {
       // Ignore cancellation errors.
     }
   }
-  notifySpeaking('');
+  notifyState('idle');
 }
 
 function voiceScore(v) {
@@ -204,30 +238,115 @@ function getClipUrl(text, lang = 'en', voiceId) {
   return `/audio/${chosenVoice.folder}/${hash}.mp3`;
 }
 
-function getOrCreateAudio(url) {
-  if (audioCache.has(url)) {
-    const existing = audioCache.get(url);
-    audioCache.delete(url);
-    audioCache.set(url, existing);
-    return existing;
+function setBufferCached(url, buffer) {
+  if (bufferCache.has(url)) bufferCache.delete(url);
+  bufferCache.set(url, buffer);
+  if (bufferCache.size > MAX_BUFFER_CACHE) {
+    const oldestKey = bufferCache.keys().next().value;
+    bufferCache.delete(oldestKey);
   }
-  const audio = new Audio(url);
-  audio.preload = 'auto';
-  if (audioCache.size >= MAX_AUDIO_CACHE) {
-    const oldestKey = audioCache.keys().next().value;
-    audioCache.delete(oldestKey);
-  }
-  audioCache.set(url, audio);
-  return audio;
 }
 
-function fallbackBrowserSpeak(text, { speed, slow = false, lang = 'en' } = {}) {
+async function fetchArrayBufferWithCache(url, timeoutMs = FETCH_TIMEOUT_MS) {
+  // Tier 2: Browser Cache API (instant offline / repeat visit)
+  if (typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(url);
+      if (cached) {
+        return await cached.arrayBuffer();
+      }
+    } catch {
+      // Ignore cache API errors (e.g., private browsing restrictions).
+    }
+  }
+
+  // Network fetch with hard timeout so slow connections never stall UI
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (typeof caches !== 'undefined') {
+      try {
+        const cache = await caches.open(CACHE_NAME);
+        cache.put(url, res.clone()).catch(() => {});
+      } catch {
+        // Ignore cache write errors.
+      }
+    }
+    return await res.arrayBuffer();
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function loadDecodedBuffer(url, timeoutMs = FETCH_TIMEOUT_MS) {
+  if (bufferCache.has(url)) {
+    const hit = bufferCache.get(url);
+    bufferCache.delete(url);
+    bufferCache.set(url, hit);
+    return hit;
+  }
+  if (inFlight.has(url)) return inFlight.get(url);
+
+  const ctx = getAudioContext();
+  if (!ctx) return null;
+
+  const task = (async () => {
+    try {
+      const raw = await fetchArrayBufferWithCache(url, timeoutMs);
+      const decoded = await ctx.decodeAudioData(raw.slice(0));
+      setBufferCached(url, decoded);
+      return decoded;
+    } catch {
+      return null;
+    } finally {
+      inFlight.delete(url);
+    }
+  })();
+
+  inFlight.set(url, task);
+  return task;
+}
+
+function playDecodedBuffer(buffer, rate, labelText, reqId) {
+  const ctx = getAudioContext();
+  if (!ctx || reqId !== playRequestId) return false;
+  try {
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    source.connect(ctx.destination);
+    activeSource = source;
+    source.onended = () => {
+      if (activeSource === source) {
+        activeSource = null;
+        notifyState('idle');
+      }
+    };
+    notifyState('playing', labelText);
+    source.start(0);
+    return true;
+  } catch {
+    if (reqId === playRequestId) notifyState('idle');
+    return false;
+  }
+}
+
+function fallbackBrowserSpeak(text, { speed, slow = false, lang = 'en' } = {}, reqId) {
   if (!text || !canSpeak()) {
-    notifySpeaking('');
+    if (reqId === playRequestId) notifyState('idle');
     return false;
   }
   try {
     window.speechSynthesis.cancel();
+    if (typeof window.speechSynthesis.resume === 'function') {
+      window.speechSynthesis.resume();
+    }
     const chosenId = slow ? 'slow' : speed || getSavedVoiceSpeed();
     const speedObj = VOICE_SPEEDS.find((s) => s.id === chosenId) || VOICE_SPEEDS[1];
     const utterance = new SpeechSynthesisUtterance(String(text));
@@ -240,20 +359,30 @@ function fallbackBrowserSpeak(text, { speed, slow = false, lang = 'en' } = {}) {
       utterance.voice = chosen;
       utterance.lang = chosen.lang || utterance.lang;
     }
-    utterance.onstart = () => notifySpeaking(String(text));
-    utterance.onend = () => notifySpeaking('');
-    utterance.onerror = () => notifySpeaking('');
-    // Small tick avoids Chrome/Android clipping the first syllable right after cancel()
+    utterance.onstart = () => {
+      if (reqId === playRequestId) notifyState('playing', String(text));
+    };
+    utterance.onend = () => {
+      if (reqId === playRequestId) notifyState('idle');
+    };
+    utterance.onerror = () => {
+      if (reqId === playRequestId) notifyState('idle');
+    };
+    notifyState('playing', String(text));
     setTimeout(() => {
+      if (reqId !== playRequestId) return;
       try {
+        if (typeof window.speechSynthesis.resume === 'function') {
+          window.speechSynthesis.resume();
+        }
         window.speechSynthesis.speak(utterance);
       } catch {
-        notifySpeaking('');
+        if (reqId === playRequestId) notifyState('idle');
       }
-    }, 30);
+    }, 25);
     return true;
   } catch {
-    notifySpeaking('');
+    if (reqId === playRequestId) notifyState('idle');
     return false;
   }
 }
@@ -261,48 +390,36 @@ function fallbackBrowserSpeak(text, { speed, slow = false, lang = 'en' } = {}) {
 export function speakText(text, { speed, slow = false, voiceName, lang = 'en' } = {}) {
   if (!text || typeof window === 'undefined') return false;
   stopSpeaking();
+  const reqId = playRequestId;
 
   const chosenId = slow ? 'slow' : speed || getSavedVoiceSpeed();
   const speedObj = VOICE_SPEEDS.find((s) => s.id === chosenId) || VOICE_SPEEDS[1];
   const resolvedVoice = voiceName || getSavedVoiceName();
   const clipUrl = getClipUrl(text, lang, resolvedVoice);
 
-  if (clipUrl && typeof Audio !== 'undefined') {
-    try {
-      const audio = getOrCreateAudio(clipUrl);
-      activeAudio = audio;
-      audio.currentTime = 0;
-      audio.playbackRate = speedObj.rate;
-      if ('preservesPitch' in audio) audio.preservesPitch = true;
-      audio.onended = () => {
-        if (activeAudio === audio) {
-          activeAudio = null;
-          notifySpeaking('');
-        }
-      };
-      audio.onerror = () => {
-        if (activeAudio === audio) {
-          activeAudio = null;
-          fallbackBrowserSpeak(text, { speed, slow, lang });
-        }
-      };
-      notifySpeaking(String(text));
-      const playPromise = audio.play();
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(() => {
-          if (activeAudio === audio) {
-            activeAudio = null;
-            fallbackBrowserSpeak(text, { speed, slow, lang });
-          }
-        });
-      }
-      return true;
-    } catch {
-      // Fall through to browser speechSynthesis
+  if (clipUrl && getAudioContext()) {
+    // Tier 1 hit: instant synchronous 1-5 ms playback!
+    if (bufferCache.has(clipUrl)) {
+      const hit = bufferCache.get(clipUrl);
+      bufferCache.delete(clipUrl);
+      bufferCache.set(clipUrl, hit);
+      return playDecodedBuffer(hit, speedObj.rate, String(text), reqId);
     }
+
+    // Cache miss: show truthful 'loading' state and fetch with 1.5s timeout
+    notifyState('loading', String(text));
+    loadDecodedBuffer(clipUrl, FETCH_TIMEOUT_MS).then((decoded) => {
+      if (reqId !== playRequestId) return;
+      if (decoded) {
+        playDecodedBuffer(decoded, speedObj.rate, String(text), reqId);
+      } else {
+        fallbackBrowserSpeak(text, { speed, slow, lang }, reqId);
+      }
+    });
+    return true;
   }
 
-  return fallbackBrowserSpeak(text, { speed, slow, lang });
+  return fallbackBrowserSpeak(text, { speed, slow, lang }, reqId);
 }
 
 export function speakTamil(text, opts = {}) {
@@ -318,17 +435,30 @@ export function warmupVoices() {
   }
 }
 
-/** Silently preload a clip URL into browser/memory cache for instant playback. */
-export function preloadAudioClip(text, { voiceName, lang = 'en' } = {}) {
-  if (typeof window === 'undefined' || typeof Audio === 'undefined' || !text) return;
-  const url = getClipUrl(text, lang, voiceName || getSavedVoiceName());
-  if (!url) return;
-  getOrCreateAudio(url);
+function drainPreloadQueue() {
+  while (activePreloads < MAX_CONCURRENT_PRELOADS && preloadQueue.length > 0) {
+    const url = preloadQueue.shift();
+    if (!url || bufferCache.has(url) || inFlight.has(url)) continue;
+    activePreloads += 1;
+    loadDecodedBuffer(url, 3000).finally(() => {
+      activePreloads -= 1;
+      drainPreloadQueue();
+    });
+  }
 }
 
-/** Preload all clips (English + Tamil) for the active set of 5 words in the background. */
+/** Gently preload a clip (max 2 parallel fetches, never chokes active playback). */
+export function preloadAudioClip(text, { voiceName, lang = 'en' } = {}) {
+  if (typeof window === 'undefined' || !text || !getAudioContext()) return;
+  const url = getClipUrl(text, lang, voiceName || getSavedVoiceName());
+  if (!url || bufferCache.has(url) || inFlight.has(url) || preloadQueue.includes(url)) return;
+  preloadQueue.push(url);
+  drainPreloadQueue();
+}
+
+/** Gently preload a small list of clips (e.g., current card + next card). */
 export function preloadAudioBatch(items, { voiceName } = {}) {
-  if (typeof window === 'undefined' || typeof Audio === 'undefined' || !Array.isArray(items)) return;
+  if (typeof window === 'undefined' || !Array.isArray(items) || !getAudioContext()) return;
   const resolvedVoice = voiceName || getSavedVoiceName();
   for (const item of items) {
     if (!item) continue;
