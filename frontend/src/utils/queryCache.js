@@ -2,7 +2,7 @@
 
 const CACHE_KEY = 'padikkalam_rq_cache_v1';
 const MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
-const ALLOWED_ROOTS = new Set(['practice', 'antonyms', 'exam', 'lessons', 'progress']);
+const ALLOWED_ROOTS = new Set(['practice', 'antonyms', 'exam', 'lessons', 'progress', 'admin']);
 
 function shouldPersist(queryKey) {
   return Array.isArray(queryKey) && ALLOWED_ROOTS.has(queryKey[0]);

@@ -39,4 +39,6 @@ class AdminDashboardOut(BaseModel):
     students_total: int = 0
     students_active: int = 0
     vocabulary_published: int = 0
+    antonyms_published: int = 0
+    paragraphs_published: int = 0
     recent_jobs: list[JobOut] = []

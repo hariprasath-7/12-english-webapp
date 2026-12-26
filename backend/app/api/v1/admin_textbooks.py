@@ -2,14 +2,17 @@
 
 import uuid
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Response, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.cache import cache_delete, cache_get, cache_set
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.deps import require_admin
 from app.core.exceptions import NotFoundError, ValidationAppError
+from app.models.antonym import AntonymWord
+from app.models.exam import ExamParagraph
 from app.models.job import GenerationJob, JobStatus
 from app.models.profile import Profile, ProfileRole
 from app.models.question import Question, QuestionStatus
@@ -29,10 +32,17 @@ def _count(db: Session, stmt) -> int:
     return int(db.scalar(stmt) or 0)
 
 
+ADMIN_DASHBOARD_CACHE_KEY = "admin:dashboard"
+
+
 @router.get("/dashboard", response_model=AdminDashboardOut)
-def admin_dashboard(user: Profile = Depends(require_admin), db: Session = Depends(get_db)):
+def admin_dashboard(response: Response, user: Profile = Depends(require_admin), db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "private, max-age=30"
+    cached = cache_get(ADMIN_DASHBOARD_CACHE_KEY)
+    if cached is not None:
+        return cached
     recent_jobs = job_repo.list_jobs(db, limit=10)
-    return AdminDashboardOut(
+    payload = AdminDashboardOut(
         textbooks_total=_count(db, select(func.count(Textbook.id))),
         textbooks_processing=_count(
             db,
@@ -61,8 +71,14 @@ def admin_dashboard(user: Profile = Depends(require_admin), db: Session = Depend
         vocabulary_published=_count(
             db, select(func.count(VocabularyWord.id)).where(VocabularyWord.status == VocabularyStatus.PUBLISHED)
         ),
+        antonyms_published=_count(db, select(func.count(AntonymWord.id)).where(AntonymWord.status == "published")),
+        paragraphs_published=_count(
+            db, select(func.count(ExamParagraph.id)).where(ExamParagraph.status == "published")
+        ),
         recent_jobs=[JobOut.model_validate(j) for j in recent_jobs],
     )
+    cache_set(ADMIN_DASHBOARD_CACHE_KEY, payload, ttl_seconds=60.0)
+    return payload
 
 
 @router.post("/textbooks", response_model=TextbookUploadOut, status_code=status.HTTP_201_CREATED)
@@ -81,6 +97,7 @@ async def upload_textbook(
     # Read at most one byte over the limit so oversized uploads are rejected early.
     data = await file.read(settings.max_pdf_bytes + 1)
     await file.close()
+    cache_delete(ADMIN_DASHBOARD_CACHE_KEY)
     textbook, job = textbook_service.upload_textbook(
         db,
         filename=file.filename,

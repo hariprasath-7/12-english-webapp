@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.core.cache import cache_clear_prefix
+from app.core.cache import cache_clear_prefix, cache_delete
 from app.core.database import get_db
 from app.core.deps import require_admin
 from app.core.exceptions import NotFoundError, ValidationAppError
@@ -154,6 +154,7 @@ def create_vocabulary_word(
     db.commit()
     db.refresh(word)
     cache_clear_prefix("vocab:")
+    cache_delete("admin:dashboard")
     return _to_out(db, word)
 
 
@@ -204,6 +205,7 @@ def update_vocabulary_word(
     db.commit()
     db.refresh(word)
     cache_clear_prefix("vocab:")
+    cache_delete("admin:dashboard")
     return _to_out(db, word)
 
 
@@ -223,6 +225,7 @@ def update_vocabulary_status(
     db.commit()
     db.refresh(word)
     cache_clear_prefix("vocab:")
+    cache_delete("admin:dashboard")
     return _to_out(db, word)
 
 
@@ -236,4 +239,5 @@ def delete_vocabulary_word(
     db.delete(word)
     db.commit()
     cache_clear_prefix("vocab:")
+    cache_delete("admin:dashboard")
     return MessageOut(message="Vocabulary word deleted")

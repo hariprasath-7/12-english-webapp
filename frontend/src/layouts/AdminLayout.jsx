@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   BookMarked,
   BookOpen,
@@ -10,11 +11,13 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  RefreshCw,
   Send,
   Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '../features/auth/AuthContext';
+import { clearPersistedQueryCache } from '../utils/queryCache';
 import { cn } from '../utils/cn';
 import { initials } from '../utils/format';
 
@@ -80,32 +83,71 @@ function Brand({ tone = 'dark' }) {
 export default function AdminLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
 
   const handleLogout = async () => {
     await logout();
     navigate('/login', { replace: true });
   };
 
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    clearPersistedQueryCache();
+    try {
+      await queryClient.invalidateQueries();
+      setLastSyncedAt(new Date());
+    } finally {
+      setTimeout(() => setRefreshing(false), 350);
+    }
+  };
+
+  const refreshTitle = lastSyncedAt
+    ? `Synced at ${lastSyncedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} — click to refresh`
+    : 'Refresh cached data';
+
   return (
     <div className="min-h-screen bg-paper">
       {/* Mobile top bar */}
       <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-line bg-paper/90 px-4 backdrop-blur-md lg:hidden">
         <Brand tone="light" />
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          className="rounded-xl border border-line bg-white p-2 text-ink-soft"
-          aria-label="Open admin menu"
-        >
-          <Menu size={20} />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="rounded-xl border border-line bg-white p-2 text-ink-soft"
+            aria-label="Refresh cached data"
+            title={refreshTitle}
+          >
+            <RefreshCw size={17} className={cn(refreshing && 'animate-spin text-brand-600')} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            className="rounded-xl border border-line bg-white p-2 text-ink-soft"
+            aria-label="Open admin menu"
+          >
+            <Menu size={20} />
+          </button>
+        </div>
       </header>
 
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-ink px-4 py-5 lg:flex">
-        <div className="px-2">
+        <div className="flex items-center justify-between px-2">
           <Brand />
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="rounded-lg p-1.5 text-white/55 transition hover:bg-white/10 hover:text-white"
+            aria-label="Refresh cached data"
+            title={refreshTitle}
+          >
+            <RefreshCw size={15} className={cn(refreshing && 'animate-spin text-sun-400')} aria-hidden="true" />
+          </button>
         </div>
         <div className="mt-8 flex-1">
           <AdminNavLinks />

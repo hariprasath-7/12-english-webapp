@@ -17,7 +17,12 @@ function invalidateAdmin(queryClient) {
 
 // ---- Dashboard ----
 export function useAdminDashboard() {
-  return useQuery({ queryKey: keys.dashboard, queryFn: adminService.dashboard });
+  return useQuery({
+    queryKey: keys.dashboard,
+    queryFn: adminService.dashboard,
+    staleTime: 60_000,
+    gcTime: 24 * 60 * 60 * 1000,
+  });
 }
 
 // ---- Textbooks ----

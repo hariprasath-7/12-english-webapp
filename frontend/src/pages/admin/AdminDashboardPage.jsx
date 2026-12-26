@@ -1,14 +1,15 @@
 import { Link } from 'react-router-dom';
 import {
+  ArrowLeftRight,
   ArrowRight,
   BookMarked,
   BookOpen,
   ClipboardCheck,
   FileStack,
+  FileText,
   FileUp,
   Languages,
   Send,
-  UserCheck,
   Users,
 } from 'lucide-react';
 
@@ -26,36 +27,71 @@ export default function AdminDashboardPage() {
   if (query.isError) return <ErrorState error={query.error} onRetry={query.refetch} />;
 
   const data = query.data;
+  const totalPublishedItems =
+    (data.vocabulary_published ?? 0) + (data.antonyms_published ?? 0) + (data.paragraphs_published ?? 0);
 
   return (
     <div className="animate-fade-up">
       <PageHeader
         eyebrow="Admin"
         title="Content dashboard"
-        description="Upload the official textbook PDF, review generated questions and publish learning content for students."
+        description={`${totalPublishedItems} published learning items ready for students across Synonyms, Antonyms, and 5-Mark Paragraphs.`}
       />
 
+      {/* Primary live student content metrics */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <StatCard
+          label="Students"
+          value={data.students_total ?? 0}
+          hint={`${data.students_active ?? 0} active`}
+          icon={Users}
+          tone="brand"
+        />
+        <StatCard
+          label="Synonyms"
+          value={data.vocabulary_published ?? 0}
+          hint="Units 1–6 · PDF"
+          icon={Languages}
+          tone="mint"
+        />
+        <StatCard
+          label="Antonyms"
+          value={data.antonyms_published ?? 0}
+          hint="12 sets of 5 · PDF"
+          icon={ArrowLeftRight}
+          tone="sun"
+        />
+        <StatCard
+          label="5-Mark Paragraphs"
+          value={data.paragraphs_published ?? 0}
+          hint="Prose · Poem · Supp"
+          icon={FileText}
+          tone="brand"
+        />
+      </div>
+
+      {/* Compact secondary row for textbooks & extraction workflow */}
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:gap-4 xl:grid-cols-4">
         <StatCard
           label="Textbooks"
           value={data.textbooks_total}
           hint={data.textbooks_processing > 0 ? `${data.textbooks_processing} processing` : 'All processed'}
           icon={BookOpen}
-          tone="brand"
+          tone="neutral"
         />
         <StatCard
           label="Chapters"
           value={data.chapters_total}
           hint={`${data.chapters_published} published`}
           icon={BookMarked}
-          tone="mint"
+          tone="neutral"
         />
         <StatCard
           label="Questions"
           value={data.questions_total}
-          hint={`${data.questions_pending_review} pending review · ${data.questions_published} published`}
+          hint={`${data.questions_pending_review} pending · ${data.questions_published} live`}
           icon={ClipboardCheck}
-          tone="sun"
+          tone="neutral"
         />
         <StatCard
           label="Jobs"
@@ -63,30 +99,6 @@ export default function AdminDashboardPage() {
           hint={`${data.jobs_failed} failed`}
           icon={FileStack}
           tone={data.jobs_failed > 0 ? 'rose' : 'neutral'}
-        />
-      </div>
-
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:mt-4 sm:grid-cols-3 sm:gap-4">
-        <StatCard
-          label="Total students"
-          value={data.students_total ?? 0}
-          hint="Registered Google accounts"
-          icon={Users}
-          tone="brand"
-        />
-        <StatCard
-          label="Active students"
-          value={data.students_active ?? 0}
-          hint="Can sign in and practice"
-          icon={UserCheck}
-          tone="mint"
-        />
-        <StatCard
-          label="Published words"
-          value={data.vocabulary_published ?? 0}
-          hint="Ready for Synonyms & Spelling"
-          icon={Languages}
-          tone="sun"
         />
       </div>
 
