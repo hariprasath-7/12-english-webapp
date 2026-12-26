@@ -39,6 +39,14 @@ import {
   gradeLocalTestQuestion,
   primarySynonym,
 } from '../../utils/practiceSync';
+import {
+  getFirstUnfinishedSet,
+  getUnitProgress,
+  markStudySetDone,
+  markUnitActivityDone,
+  readStudyProgress,
+  recordLastActivity,
+} from '../../utils/studyProgress';
 import { cn } from '../../utils/cn';
 
 const TEST_SET_SIZE = 5;
@@ -69,8 +77,23 @@ export default function SynonymsPracticePage() {
   const [speed, setSpeed] = useState(() => getSavedVoiceSpeed());
   const [voiceName, setVoiceName] = useState(() => getSavedVoiceName());
   const [view, setView] = useState({ type: 'home' });
+  const [studyProgress, setStudyProgress] = useState(() => readStudyProgress());
   const lessonsQuery = usePracticeLessons();
   const wordsQuery = usePracticeWords();
+
+  const refreshProgress = useCallback(() => {
+    setStudyProgress(readStudyProgress());
+  }, []);
+
+  const launchView = useCallback((nextView) => {
+    recordLastActivity({
+      lessonNumber: nextView.lessonNumber ?? null,
+      title: nextView.title || '',
+      type: nextView.type,
+    });
+    setStudyProgress(readStudyProgress());
+    setView(nextView);
+  }, []);
 
   useEffect(() => () => stopSpeaking(), []);
 
@@ -100,6 +123,7 @@ export default function SynonymsPracticePage() {
               onClick={() => {
                 stopSpeaking();
                 flushAttempts();
+                refreshProgress();
                 setView({ type: 'home' });
               }}
               className="mt-0.5 shrink-0"
@@ -144,6 +168,62 @@ export default function SynonymsPracticePage() {
         />
       ) : view.type === 'home' ? (
         <div className="space-y-4">
+          {studyProgress.lastActivity &&
+            (() => {
+              const last = studyProgress.lastActivity;
+              const typeLabel =
+                last.type === 'study'
+                  ? 'Study'
+                  : last.type === 'match'
+                    ? 'Match'
+                    : last.type === 'test'
+                      ? 'Test'
+                      : 'Type Synonym';
+              const resumeLesson =
+                last.lessonNumber !== null && last.lessonNumber !== undefined
+                  ? lessons.find((u) => u.lesson_number === last.lessonNumber)
+                  : null;
+              if (last.lessonNumber !== null && last.lessonNumber !== undefined && !resumeLesson) return null;
+              const resumeTitle = resumeLesson
+                ? `Unit ${resumeLesson.lesson_number}: ${resumeLesson.title}`
+                : 'All Units';
+              return (
+                <Card className="flex flex-col gap-3 border-sun-200 bg-sun-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wide text-sun-800">
+                      Continue where you left off
+                    </p>
+                    <p className="mt-0.5 truncate text-base font-extrabold text-ink">
+                      {resumeTitle} · {typeLabel}
+                    </p>
+                  </div>
+                  {last.type === 'type' ? (
+                    <Link to={`/spelling?unit=${last.lessonNumber ?? 'all'}`} className="shrink-0">
+                      <Button size="sm" className="w-full sm:w-auto">
+                        Continue <ChevronRight size={15} aria-hidden="true" />
+                      </Button>
+                    </Link>
+                  ) : (
+                    <Button
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() =>
+                        launchView({
+                          type: last.type,
+                          lessonNumber: last.lessonNumber ?? null,
+                          title: resumeTitle,
+                          onlyWeak: false,
+                          wordIds: null,
+                        })
+                      }
+                    >
+                      Continue <ChevronRight size={15} aria-hidden="true" />
+                    </Button>
+                  )}
+                </Card>
+              );
+            })()}
+
           <Card className="border-brand-100 bg-brand-50/40 p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -160,23 +240,26 @@ export default function SynonymsPracticePage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
-                  onClick={() => setView({ type: 'study', lessonNumber: null, title: 'All Units', onlyWeak: false })}
+                  onClick={() => launchView({ type: 'study', lessonNumber: null, title: 'All Units', onlyWeak: false })}
                 >
                   <BookOpen size={16} aria-hidden="true" /> Study All
                 </Button>
                 <Button
                   variant="secondary"
-                  onClick={() => setView({ type: 'match', lessonNumber: null, title: 'All Units' })}
+                  onClick={() => launchView({ type: 'match', lessonNumber: null, title: 'All Units' })}
                 >
                   <Link2 size={16} aria-hidden="true" /> Match All
                 </Button>
                 <Button
                   variant="secondary"
-                  onClick={() => setView({ type: 'test', lessonNumber: null, title: 'All Units', wordIds: null })}
+                  onClick={() => launchView({ type: 'test', lessonNumber: null, title: 'All Units', wordIds: null })}
                 >
                   <ClipboardList size={16} aria-hidden="true" /> Test All
                 </Button>
-                <Link to="/spelling?unit=all">
+                <Link
+                  to="/spelling?unit=all"
+                  onClick={() => recordLastActivity({ lessonNumber: null, title: 'All Units', type: 'type' })}
+                >
                   <Button variant="secondary">
                     <Keyboard size={16} aria-hidden="true" /> Type All
                   </Button>
@@ -184,7 +267,9 @@ export default function SynonymsPracticePage() {
                 {totalWeak > 0 && (
                   <Button
                     variant="secondary"
-                    onClick={() => setView({ type: 'study', lessonNumber: null, title: 'Weak Words', onlyWeak: true })}
+                    onClick={() =>
+                      launchView({ type: 'study', lessonNumber: null, title: 'Weak Words', onlyWeak: true })
+                    }
                   >
                     <RotateCcw size={15} aria-hidden="true" /> Weak ({totalWeak})
                   </Button>
@@ -203,6 +288,17 @@ export default function SynonymsPracticePage() {
             {lessons.map((unit) => {
               const pct = unit.total_words ? Math.round((unit.learned_count / unit.total_words) * 100) : 0;
               const accent = UNIT_ACCENTS[unit.lesson_number] || UNIT_ACCENTS[1];
+              const uProg = getUnitProgress(studyProgress, unit.lesson_number);
+              const nextStep = !uProg.studyAllDone
+                ? 'study'
+                : !uProg.matchDone
+                  ? 'match'
+                  : !uProg.testDone
+                    ? 'test'
+                    : !uProg.typeDone
+                      ? 'type'
+                      : null;
+              const unitSetsTotal = Math.max(1, Math.ceil(unit.total_words / TEST_SET_SIZE));
               return (
                 <Card
                   key={unit.lesson_number}
@@ -221,7 +317,14 @@ export default function SynonymsPracticePage() {
                     <ScorePill correct={unit.correct_count || 0} wrong={unit.wrong_count || 0} />
                   </div>
                   <h2 className="mt-3 text-base font-extrabold leading-snug text-ink">{unit.title}</h2>
-                  <p className="mt-0.5 text-[11px] font-semibold text-ink-muted">{unit.total_words} words</p>
+                  <p className="mt-0.5 text-[11px] font-semibold text-ink-muted">
+                    {unit.total_words} words
+                    {uProg.studySetsDone.length > 0 && (
+                      <span className="ml-1.5 text-mint-700">
+                        · {Math.min(uProg.studySetsDone.length, unitSetsTotal)}/{unitSetsTotal} study sets done
+                      </span>
+                    )}
+                  </p>
                   <div className="mt-2.5 flex items-center gap-2">
                     <ProgressBar
                       value={pct}
@@ -236,8 +339,9 @@ export default function SynonymsPracticePage() {
                   <div className="mt-4 grid grid-cols-2 gap-2 pt-1">
                     <Button
                       size="sm"
+                      variant={nextStep === 'study' ? 'primary' : 'secondary'}
                       onClick={() =>
-                        setView({
+                        launchView({
                           type: 'study',
                           lessonNumber: unit.lesson_number,
                           title: `Unit ${unit.lesson_number}: ${unit.title}`,
@@ -245,26 +349,36 @@ export default function SynonymsPracticePage() {
                         })
                       }
                     >
-                      <BookOpen size={15} aria-hidden="true" /> Study
+                      {uProg.studyAllDone ? (
+                        <CheckCircle2 size={14} className="text-mint-600" aria-hidden="true" />
+                      ) : (
+                        <BookOpen size={14} aria-hidden="true" />
+                      )}
+                      1. Study
                     </Button>
                     <Button
                       size="sm"
-                      variant="secondary"
+                      variant={nextStep === 'match' ? 'primary' : 'secondary'}
                       onClick={() =>
-                        setView({
+                        launchView({
                           type: 'match',
                           lessonNumber: unit.lesson_number,
                           title: `Unit ${unit.lesson_number}: ${unit.title}`,
                         })
                       }
                     >
-                      <Link2 size={15} aria-hidden="true" /> Match
+                      {uProg.matchDone ? (
+                        <CheckCircle2 size={14} className="text-mint-600" aria-hidden="true" />
+                      ) : (
+                        <Link2 size={14} aria-hidden="true" />
+                      )}
+                      2. Match
                     </Button>
                     <Button
                       size="sm"
-                      variant="secondary"
+                      variant={nextStep === 'test' ? 'primary' : 'secondary'}
                       onClick={() =>
-                        setView({
+                        launchView({
                           type: 'test',
                           lessonNumber: unit.lesson_number,
                           title: `Unit ${unit.lesson_number}: ${unit.title}`,
@@ -272,11 +386,31 @@ export default function SynonymsPracticePage() {
                         })
                       }
                     >
-                      <ClipboardList size={15} aria-hidden="true" /> Test
+                      {uProg.testDone ? (
+                        <CheckCircle2 size={14} className="text-mint-600" aria-hidden="true" />
+                      ) : (
+                        <ClipboardList size={14} aria-hidden="true" />
+                      )}
+                      3. Test
                     </Button>
-                    <Link to={`/spelling?unit=${unit.lesson_number}`} className="block">
-                      <Button size="sm" variant="secondary" className="w-full">
-                        <Keyboard size={15} aria-hidden="true" /> Type
+                    <Link
+                      to={`/spelling?unit=${unit.lesson_number}`}
+                      className="block"
+                      onClick={() =>
+                        recordLastActivity({
+                          lessonNumber: unit.lesson_number,
+                          title: `Unit ${unit.lesson_number}: ${unit.title}`,
+                          type: 'type',
+                        })
+                      }
+                    >
+                      <Button size="sm" variant={nextStep === 'type' ? 'primary' : 'secondary'} className="w-full">
+                        {uProg.typeDone ? (
+                          <CheckCircle2 size={14} className="text-mint-600" aria-hidden="true" />
+                        ) : (
+                          <Keyboard size={14} aria-hidden="true" />
+                        )}
+                        4. Type
                       </Button>
                     </Link>
                   </div>
@@ -284,7 +418,7 @@ export default function SynonymsPracticePage() {
                     <button
                       type="button"
                       onClick={() =>
-                        setView({
+                        launchView({
                           type: 'study',
                           lessonNumber: unit.lesson_number,
                           title: `Unit ${unit.lesson_number} (Weak Words)`,
@@ -309,14 +443,17 @@ export default function SynonymsPracticePage() {
           cachedWords={cachedWords}
           speed={speed}
           onStartTest={() =>
-            setView({
+            launchView({
               type: 'test',
               lessonNumber: view.lessonNumber,
               title: view.title,
               wordIds: null,
             })
           }
-          onBack={() => setView({ type: 'home' })}
+          onBack={() => {
+            refreshProgress();
+            setView({ type: 'home' });
+          }}
         />
       ) : view.type === 'match' ? (
         <ListenAndMatch
@@ -342,7 +479,10 @@ export default function SynonymsPracticePage() {
           initialWordIds={view.wordIds}
           cachedWords={cachedWords}
           speed={speed}
-          onBack={() => setView({ type: 'home' })}
+          onBack={() => {
+            refreshProgress();
+            setView({ type: 'home' });
+          }}
         />
       )}
     </div>
@@ -365,11 +505,19 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
 
   const [allDeckWords, setAllDeckWords] = useState(() => initialWords || []);
   const sets = chunkArray(allDeckWords, TEST_SET_SIZE);
-  const [setIdx, setSetIdx] = useState(0);
+  const [initialSetIdx] = useState(() => {
+    if (!initialWords || onlyWeak) return 0;
+    const count = chunkArray(initialWords, TEST_SET_SIZE).length;
+    return getFirstUnfinishedSet(lessonNumber, count);
+  });
+  const [setIdx, setSetIdx] = useState(() => initialSetIdx);
+  const [completedSets, setCompletedSets] = useState(() =>
+    onlyWeak ? [] : getUnitProgress(readStudyProgress(), lessonNumber).studySetsDone,
+  );
   // phase: 'learn' | 'quiz' | 'set_done' | 'all_done'
   const [phase, setPhase] = useState('learn');
   const [learnQueue, setLearnQueue] = useState(() =>
-    initialWords ? chunkArray(initialWords, TEST_SET_SIZE)[0] || [] : [],
+    initialWords ? chunkArray(initialWords, TEST_SET_SIZE)[initialSetIdx] || [] : [],
   );
   const [learnMasteredIds, setLearnMasteredIds] = useState(() => new Set());
   const [flipped, setFlipped] = useState(false);
@@ -398,11 +546,12 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
         });
         if (cancelled) return;
         const list = Array.isArray(data) ? data : [];
-        const firstSet = chunkArray(list, TEST_SET_SIZE)[0] || [];
+        const allChunks = chunkArray(list, TEST_SET_SIZE);
+        const startIdx = onlyWeak ? 0 : getFirstUnfinishedSet(lessonNumber, allChunks.length);
         setAllDeckWords(list);
-        setSetIdx(0);
+        setSetIdx(startIdx);
         setPhase('learn');
-        setLearnQueue(firstSet);
+        setLearnQueue(allChunks[startIdx] || []);
         setLearnMasteredIds(new Set());
         setFlipped(false);
         setRequeueNotice('');
@@ -518,6 +667,10 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
     if (quizFeedback.is_correct) {
       setRequeueNotice('');
       if (rest.length === 0) {
+        if (!onlyWeak) {
+          const updated = markStudySetDone(lessonNumber, setIdx, totalSets);
+          if (updated) setCompletedSets(updated.studySetsDone);
+        }
         flushAttempts().then(invalidateStats);
         setPhase(setIdx < totalSets - 1 ? 'set_done' : 'all_done');
       } else {
@@ -850,6 +1003,37 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
     );
   }
 
+  const renderSetPicker = () => {
+    if (onlyWeak || totalSets <= 1) return null;
+    return (
+      <div className="flex flex-wrap items-center gap-1.5" aria-label="Jump to set">
+        {sets.map((s, i) => {
+          const isDone = completedSets.includes(i);
+          const isCurrent = i === setIdx;
+          return (
+            <button
+              key={`set-chip-${i}`}
+              type="button"
+              onClick={() => openSet(i)}
+              className={cn(
+                'inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-bold transition',
+                isCurrent
+                  ? 'border-brand-500 bg-brand-600 text-white'
+                  : isDone
+                    ? 'border-mint-200 bg-mint-50 text-mint-800 hover:border-mint-300'
+                    : 'border-line bg-white text-ink-soft hover:border-brand-300',
+              )}
+            >
+              Set {i + 1}
+              {isDone && <CheckCircle2 size={12} aria-hidden="true" />}
+              <span className="sr-only"> ({s.length} words)</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
   // ==================== PHASE 1: LEARN (5 FLASHCARDS) ====================
   const card = learnQueue[0];
   if (!card) return null;
@@ -857,6 +1041,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
+      {renderSetPicker()}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-ink-muted">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="brand">
@@ -1119,6 +1304,9 @@ function SynonymsTestMode({ lessonNumber, unitTotalWords = 0, initialWordIds, ca
         results,
         wrong_word_ids: wrongIds,
       });
+      if (wrongIds.length === 0) {
+        markUnitActivityDone(lessonNumber, 'test');
+      }
       results.forEach((r) =>
         enqueueAttempt({
           word_id: r.word_id,
@@ -1139,6 +1327,9 @@ function SynonymsTestMode({ lessonNumber, unitTotalWords = 0, initialWordIds, ca
       const res = await submitMutation.mutateAsync(payload);
       setSessionCorrect((c) => c + (res.score || 0));
       setSessionWrong((w) => w + Math.max(0, (res.total || 0) - (res.score || 0)));
+      if ((res.wrong_word_ids || []).length === 0) {
+        markUnitActivityDone(lessonNumber, 'test');
+      }
       setResult(res);
     } catch (err) {
       setError(getErrorMessage(err));
@@ -1596,6 +1787,7 @@ function ListenAndMatch({ lessonNumber, unitTotalWords = 0, cachedWords, speed }
         setMatchedResults((prev) => [...prev, pair]);
         setFeedback({ tone: 'success', text: `Matched! ${pair.word} = ${pair.correct_synonym}`, pair });
         if (nextSize === round.words.length) {
+          markUnitActivityDone(lessonNumber, 'match');
           flushAttempts().then(invalidateStats);
         }
       } else {
@@ -1613,11 +1805,15 @@ function ListenAndMatch({ lessonNumber, unitTotalWords = 0, cachedWords, speed }
       const res = await checkMutation.mutateAsync([{ word_id: activeWordId, synonym }]);
       const pair = res.results?.[0];
       if (pair?.is_correct) {
+        const nextSize = matchedWordIds.size + 1;
         setSessionCorrect((c) => c + 1);
         setMatchedWordIds((prev) => new Set([...prev, activeWordId]));
         setMatchedSynonyms((prev) => new Set([...prev, synonym]));
         setMatchedResults((prev) => [...prev, pair]);
         setFeedback({ tone: 'success', text: `Matched! ${pair.word} = ${pair.correct_synonym}`, pair });
+        if (nextSize === round.words.length) {
+          markUnitActivityDone(lessonNumber, 'match');
+        }
       } else {
         setSessionWrong((w) => w + 1);
         setFeedback({ tone: 'error', text: 'Nahhh! Try again' });

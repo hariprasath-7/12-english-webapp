@@ -32,6 +32,7 @@ import {
   flushAttempts,
   revealLocalSynonymAnswer,
 } from '../../utils/practiceSync';
+import { formatPhraseHint, markUnitActivityDone, recordLastActivity } from '../../utils/studyProgress';
 import { cn } from '../../utils/cn';
 
 const SET_SIZE = 5;
@@ -68,12 +69,26 @@ export default function SpellingPracticePage() {
 
   useEffect(() => () => stopSpeaking(), []);
 
+  useEffect(() => {
+    if (!session) return;
+    recordLastActivity({
+      lessonNumber: session.lessonNumber ?? null,
+      title: session.title || '',
+      type: 'type',
+    });
+  }, [session]);
+
   const handleSpeedChange = (next) => {
     setSpeed(next);
     setSavedVoiceSpeed(next);
   };
 
   const openSession = (next) => {
+    recordLastActivity({
+      lessonNumber: next.lessonNumber ?? null,
+      title: next.title || '',
+      type: 'type',
+    });
     setSession(next);
     if (next.onlyWrong) setSearchParams({ unit: 'wrong' }, { replace: true });
     else if (next.lessonNumber) setSearchParams({ unit: String(next.lessonNumber) }, { replace: true });
@@ -241,10 +256,9 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, unitTotalWords, cachedWord
   const [idx, setIdx] = useState(0);
   const [retryQueue, setRetryQueue] = useState([]);
   const [masteredIds, setMasteredIds] = useState(() => new Set());
+  const [retriedIds, setRetriedIds] = useState(() => new Set());
   const [setComplete, setSetComplete] = useState(false);
 
-  const [sessionCorrect, setSessionCorrect] = useState(0);
-  const [sessionWrong, setSessionWrong] = useState(0);
   const [answer, setAnswer] = useState('');
   const [attemptsOnWord, setAttemptsOnWord] = useState(0);
   const [wordNeedsRepeat, setWordNeedsRepeat] = useState(false);
@@ -269,6 +283,7 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, unitTotalWords, cachedWord
       setResult(null);
       setRetryQueue([]);
       setMasteredIds(new Set());
+      setRetriedIds(new Set());
       setRoundNumber(1);
       setIdx(0);
 
@@ -378,10 +393,9 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, unitTotalWords, cachedWord
         submitted_answer: answer.trim(),
       });
       if (!res.is_correct) {
-        setSessionWrong((w) => w + 1);
+        setRetriedIds((prev) => new Set([...prev, current.word_id]));
         setWordNeedsRepeat(true);
       } else {
-        setSessionCorrect((c) => c + 1);
         if (!wordNeedsRepeat) {
           setMasteredIds((prev) => new Set([...prev, current.word_id]));
         }
@@ -398,10 +412,9 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, unitTotalWords, cachedWord
       setResult(res);
       setAttemptsOnWord((n) => n + 1);
       if (!res.is_correct) {
-        setSessionWrong((w) => w + 1);
+        setRetriedIds((prev) => new Set([...prev, current.word_id]));
         setWordNeedsRepeat(true);
       } else {
-        setSessionCorrect((c) => c + 1);
         if (!wordNeedsRepeat) {
           setMasteredIds((prev) => new Set([...prev, current.word_id]));
         }
@@ -416,6 +429,7 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, unitTotalWords, cachedWord
     setError('');
     if (current.word_obj) {
       setResult(revealLocalSynonymAnswer(current.word_obj, answer));
+      setRetriedIds((prev) => new Set([...prev, current.word_id]));
       setWordNeedsRepeat(true);
       return;
     }
@@ -426,6 +440,7 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, unitTotalWords, cachedWord
         reveal: true,
       });
       setResult(res);
+      setRetriedIds((prev) => new Set([...prev, current.word_id]));
       setWordNeedsRepeat(true);
     } catch (err) {
       setError(getErrorMessage(err));
@@ -466,6 +481,9 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, unitTotalWords, cachedWord
 
     setRetryQueue([]);
     setSetComplete(true);
+    if (!onlyWrong) {
+      markUnitActivityDone(lessonNumber, 'type');
+    }
     flushAttempts().then(invalidateStats);
   };
 
@@ -482,19 +500,73 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, unitTotalWords, cachedWord
   }
 
   if (setComplete) {
+    const setTotal = setWords.length;
+    const retriedWords = setWords.filter((w) => retriedIds.has(w.word_id));
+    const firstTryCount = Math.max(0, setTotal - retriedWords.length);
     return (
-      <Card className="mx-auto max-w-xl p-8 text-center">
+      <Card className="mx-auto max-w-xl p-6 text-center sm:p-8">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-mint-50 text-mint-700">
           <CheckCircle2 size={30} aria-hidden="true" />
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           <Badge tone="mint">Set {setNumber} Complete</Badge>
-          <ScorePill correct={sessionCorrect} wrong={sessionWrong} showLabels />
         </div>
-        <h2 className="mt-3 text-2xl font-extrabold text-ink">All {setWords.length} synonyms mastered!</h2>
+        <h2 className="mt-3 text-2xl font-extrabold text-ink">All {setTotal} synonyms mastered!</h2>
         <p className="font-tamil mt-1 text-sm text-ink-soft">
           அருமை! இந்த செட்டில் உள்ள எல்லா சொற்களையும் சரியாக தட்டச்சு செய்தீர்கள்.
         </p>
+
+        <div className="mt-5 grid grid-cols-2 gap-3 text-left">
+          <div className="rounded-2xl border border-mint-200 bg-mint-50/70 px-4 py-3">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-mint-800">Mastered</p>
+            <p className="mt-0.5 text-2xl font-extrabold text-mint-900">
+              {setTotal}/{setTotal}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-brand-200 bg-brand-50/70 px-4 py-3">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-brand-800">Got right first try</p>
+            <p className="mt-0.5 text-2xl font-extrabold text-brand-900">
+              {firstTryCount}/{setTotal}
+            </p>
+          </div>
+        </div>
+
+        {retriedWords.length > 0 && (
+          <div className="mt-4 rounded-2xl border border-sun-200 bg-sun-50/70 p-4 text-left">
+            <p className="text-xs font-extrabold text-sun-900">
+              Words you retried ({retriedWords.length}) — keep them in mind!
+            </p>
+            <ul className="mt-2 space-y-2">
+              {retriedWords.map((w) => {
+                const syns = w.word_obj?.synonyms || [];
+                const wordLabel = w.question_word || w.speech_text;
+                return (
+                  <li
+                    key={w.word_id}
+                    className="flex items-start justify-between gap-2 rounded-xl bg-white/90 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-extrabold text-ink">
+                        {wordLabel}
+                        {syns.length > 0 && <span className="font-semibold text-mint-700"> → {syns[0]}</span>}
+                      </p>
+                      {w.hint_meaning_ta && <p className="font-tamil mt-0.5 text-brand-800">{w.hint_meaning_ta}</p>}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => speakText(wordLabel, { speed: speedRef.current })}
+                      className="shrink-0 rounded-lg p-1.5 text-brand-700 hover:bg-brand-50"
+                      aria-label={`Listen to ${wordLabel}`}
+                    >
+                      <Volume2 size={15} />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button size="lg" onClick={() => loadNewSet(seenIds, setNumber + 1)}>
             Next 5 words
@@ -517,12 +589,22 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, unitTotalWords, cachedWord
     : retryQueue.length;
   const questionText = current.question_word || current.speech_text;
   const progressPct = setWords.length ? Math.round((masteredIds.size / setWords.length) * 100) : 0;
+  const toRetryCount = [...retriedIds].filter((id) => !masteredIds.has(id)).length;
+  const phraseHint = current.hint_pattern
+    ? {
+        wordCount: current.hint_word_count || 1,
+        letterCount: current.letter_count || 0,
+        pattern: current.hint_pattern,
+      }
+    : current.word_obj?.synonyms?.[0]
+      ? formatPhraseHint(current.word_obj.synonyms[0])
+      : null;
 
   return (
     <Card className="mx-auto max-w-xl p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2">
-          <Badge tone="neutral">
+          <Badge tone="mint">
             Set {setNumber} · {masteredIds.size}/{setWords.length} mastered
             {unitTotalWords ? ` · ${unitTotalWords} total` : ''}
           </Badge>
@@ -535,7 +617,7 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, unitTotalWords, cachedWord
           )}
         </div>
         <div className="flex items-center gap-2">
-          <ScorePill correct={sessionCorrect} wrong={sessionWrong} showLabels />
+          {toRetryCount > 0 && <Badge tone="sun">To retry: {toRetryCount}</Badge>}
           <span className="text-xs font-bold text-ink-muted">
             {idx + 1}/{roundWords.length}
           </span>
@@ -571,15 +653,29 @@ function TypeSynonymRunner({ lessonNumber, onlyWrong, unitTotalWords, cachedWord
 
       {showHint && current.first_letter && !wordDone && (
         <p className="mt-2.5 text-sm font-bold text-amber-800">
-          Hint: Starts with <code className="rounded bg-amber-100 px-1.5 py-0.5">{current.first_letter}</code>
-          {current.letter_count > 0 ? ` · ${current.letter_count} letters` : ''}
+          {phraseHint?.pattern ? (
+            <>
+              Hint: {phraseHint.wordCount > 1 ? `${phraseHint.wordCount} words` : `${phraseHint.letterCount} letters`}:{' '}
+              <code className="rounded bg-amber-100 px-2 py-0.5 font-mono tracking-wider text-amber-900">
+                {phraseHint.pattern}
+              </code>
+            </>
+          ) : (
+            <>
+              Hint: Starts with <code className="rounded bg-amber-100 px-1.5 py-0.5">{current.first_letter}</code>
+              {current.letter_count > 0 ? ` · ${current.letter_count} letters` : ''}
+            </>
+          )}
         </p>
       )}
 
       <form onSubmit={handleCheck} className="mt-4 space-y-3">
-        <label htmlFor="synonym-input" className="block text-sm font-bold text-ink">
-          Type a synonym:
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="synonym-input" className="block text-sm font-bold text-ink">
+            Type a synonym:
+          </label>
+          {phraseHint && phraseHint.wordCount > 1 && <Badge tone="sun">{phraseHint.wordCount} words</Badge>}
+        </div>
         <Input
           id="synonym-input"
           value={answer}

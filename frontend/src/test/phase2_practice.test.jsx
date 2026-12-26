@@ -3,6 +3,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderApp, STUDENT_PROFILE, callsTo } from './utils';
+import { formatPhraseHint } from '../utils/studyProgress';
 
 const SUMMARY = {
   published_words_count: 10,
@@ -127,10 +128,16 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
     });
 
     expect(await screen.findByText('Two Gentlemen of Verona')).toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: /^study$/i }));
+    expect(screen.getByRole('button', { name: /1\. Study/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /2\. Match/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /3\. Test/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /4\. Type/i })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: /1\. Study/i }));
 
     // Step 1: Learn Set 1 of 2 (first 5 alphabetically: Brisk, Chatter, Humble, Rubble, Scarce)
     expect(await screen.findByText(/Set 1 \/ 2 · 6 total/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Set 1/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Set 2/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Brisk' })).toBeInTheDocument();
     // Only personal status badge ("Marked Hard") shown; no duplicate difficulty "hard" badge (only the Hard button itself)
     expect(screen.getByText('Marked Hard')).toBeInTheDocument();
@@ -248,7 +255,7 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
       ],
     });
 
-    await user.click(await screen.findByRole('button', { name: /^test$/i }));
+    await user.click(await screen.findByRole('button', { name: /3\. Test/i }));
     await user.click(await screen.findByRole('button', { name: /start test/i }));
 
     expect(await screen.findByText(/1 of 23 total/i)).toBeInTheDocument();
@@ -320,7 +327,7 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
       ],
     });
 
-    await user.click(await screen.findByRole('button', { name: /^match$/i }));
+    await user.click(await screen.findByRole('button', { name: /2\. Match/i }));
     expect(await screen.findByText(/5 pairs · 23 total words/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /hint \(தமிழ்\)/i }));
     expect(await screen.findByText('பொருள்-1')).toBeInTheDocument();
@@ -424,11 +431,13 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
     await user.click(screen.getByRole('button', { name: /^hint$/i }));
     expect(await screen.findByText(/6 letters/i)).toBeInTheDocument();
 
-    // Wrong attempt enables Show answer
+    // Wrong attempt enables Show answer and shows To retry: 1 (no red Wrong counter)
     const input = screen.getByLabelText(/type a synonym/i);
     await user.type(input, 'wrongword');
     await user.click(screen.getByRole('button', { name: /check synonym/i }));
     expect(await screen.findByText(/not quite right/i)).toBeInTheDocument();
+    expect(screen.getByText(/To retry: 1/i)).toBeInTheDocument();
+    expect(screen.queryByText(/\d+\s+Wrong/i)).not.toBeInTheDocument();
 
     // Show answer reveals synonyms + Tamil example and marks for repeat
     await user.click(screen.getByRole('button', { name: /show answer/i }));
@@ -442,5 +451,23 @@ describe('Issue #2 Student Practice: Study/Test sets of 5, Instant Match & Type-
     expect(await screen.findByText(/Correct! That is a right synonym\./i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /finish set/i }));
     expect(await screen.findByText(/All 1 synonyms mastered!/i)).toBeInTheDocument();
+    expect(screen.getByText(/Got right first try/i)).toBeInTheDocument();
+    expect(screen.getByText(/Words you retried \(1\)/i)).toBeInTheDocument();
+  });
+
+  it('formats single-word and multi-word PDF phrase hints cleanly', () => {
+    expect(formatPhraseHint('rare')).toEqual({
+      wordCount: 1,
+      letterCount: 4,
+      pattern: 'r___',
+      label: '4 letters: r___',
+    });
+    expect(formatPhraseHint('sell things loudly')).toEqual({
+      wordCount: 3,
+      letterCount: 16,
+      pattern: 's___ t_____ l_____',
+      label: '3 words: s___ t_____ l_____',
+    });
+    expect(formatPhraseHint("raise one's shoulders").pattern).toBe("r____ o__'_ s________");
   });
 });

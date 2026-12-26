@@ -1,5 +1,6 @@
 import { API_BASE, apiFetch } from '../services/apiClient';
 import { getToken } from '../services/authStore';
+import { formatPhraseHint } from './studyProgress';
 
 const FLUSH_DELAY_MS = 2000;
 
@@ -291,6 +292,7 @@ export function buildLocalSpellingSet({ words, lessonNumber, count = 5, excludeI
   const rest = shuffle(candidates.filter((w) => excluded.has(w.word_id)));
   return [...fresh, ...rest].slice(0, count).map((w) => {
     const primary = primarySynonym(w);
+    const hint = formatPhraseHint(primary);
     return {
       word_id: w.word_id,
       difficulty: w.difficulty,
@@ -299,8 +301,10 @@ export function buildLocalSpellingSet({ words, lessonNumber, count = 5, excludeI
       speech_text: w.word,
       question_word: w.word,
       hint_meaning_ta: w.meaning_ta,
-      letter_count: primary.replace(/\s+/g, '').length,
+      letter_count: hint.letterCount,
       first_letter: primary ? primary[0] : null,
+      hint_word_count: hint.wordCount,
+      hint_pattern: hint.pattern,
       speech_sentence: w.example_sentence,
       word_obj: w,
     };
