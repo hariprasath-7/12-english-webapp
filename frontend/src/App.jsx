@@ -1,5 +1,5 @@
-import { Routes, Route, Link, Navigate } from 'react-router-dom';
-import { ArrowLeft, Compass } from 'lucide-react';
+import { Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
+import { ArrowLeft, Bug, Compass } from 'lucide-react';
 import { BugDrop } from '@bugdrop-js/react';
 
 import { AuthProvider, useAuth } from './features/auth/AuthContext';
@@ -56,19 +56,48 @@ function NotFoundPage() {
 
 function BugDropWidget() {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   const endpoint = import.meta.env.VITE_BUGDROP_ENDPOINT || 'https://bugdrop-server.vercel.app';
   const projectKey = import.meta.env.VITE_BUGDROP_PROJECT_KEY || '12-english-webapp';
 
   if (!endpoint || !projectKey) return null;
 
+  const isAuthPage = pathname === '/login' || pathname === '/auth/callback';
+  const isAdminPage = pathname.startsWith('/admin');
+  const isAdminUser = user?.role === 'admin';
+
+  // Position cleanly at the bottom of the left sidebar without overlapping the profile card,
+  // Admin/Student toggle link, or mobile bottom navigation bar.
+  const triggerPositionClass = isAuthPage
+    ? 'bottom-5 left-5'
+    : isAdminPage
+      ? 'bottom-5 left-5 lg:bottom-[152px] lg:left-5'
+      : isAdminUser
+        ? 'bottom-20 left-4 md:bottom-[152px] md:left-5'
+        : 'bottom-20 left-4 md:bottom-[104px] md:left-5';
+
   return (
     <BugDrop
       endpoint={endpoint}
       projectKey={projectKey}
-      position="left"
+      position="bottom-left"
       theme="auto"
       defaultReporter={user ? { name: user.full_name || undefined, email: user.email || undefined } : undefined}
       metadata={{ app: '12-english-webapp', role: user?.role || 'guest' }}
+      renderTrigger={({ open, isOpen }) =>
+        isOpen ? null : (
+          <button
+            type="button"
+            onClick={open}
+            aria-label="Report Issue"
+            title="Report Issue (Alt+Shift+B)"
+            className={`fixed z-40 inline-flex items-center gap-2 rounded-full bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-sun-400 ${triggerPositionClass}`}
+          >
+            <Bug size={15} aria-hidden="true" />
+            <span>Report Issue</span>
+          </button>
+        )
+      }
     />
   );
 }
