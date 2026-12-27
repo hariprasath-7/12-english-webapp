@@ -21,6 +21,7 @@ import { Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../
 import VoiceControls from '../../components/VoiceControls';
 import TravelAudioPlayer from '../../components/TravelAudioPlayer';
 import {
+  getSavedAutoPlay,
   getSavedVoiceName,
   getSavedVoiceSpeed,
   setSavedVoiceSpeed,
@@ -200,14 +201,18 @@ export default function PoetryPage() {
       if (!qaAndErc.length) return;
       setTravelPlaylist({
         title,
-        items: qaAndErc.map((item) => ({
-          key: item.poetry_id,
-          word: item.item_type === 'erc' ? `ERC: ${item.poem_title}` : item.question,
-          answerLabel: item.item_type === 'erc' ? `${item.poem_title} by ${item.poet}` : item.answer,
-          answerList: [],
-          meaningTa: item.answer_ta || '',
-          exampleEn: item.item_type === 'erc' ? item.clue_tip || '' : item.prompt_line || '',
-        })),
+        items: qaAndErc.map((item) => {
+          const ans = item.item_type === 'erc' ? `${item.poem_title} by ${item.poet}` : item.answer;
+          return {
+            key: item.poetry_id,
+            word: item.item_type === 'erc' ? `ERC: ${item.poem_title}` : item.question,
+            answerLabel: ans,
+            answerSpeech: ans,
+            answerList: [],
+            meaningTa: item.answer_ta || '',
+            exampleEn: item.item_type === 'erc' ? item.clue_tip || '' : item.prompt_line.replace(/ \/ /g, '. '),
+          };
+        }),
       });
     },
     [allItems],
@@ -462,6 +467,8 @@ export default function PoetryPage() {
           items={travelPlaylist.items}
           speed={speed}
           voiceName={voiceName}
+          defaultRepeat={1}
+          showRepeatToggle={false}
           onClose={() => setTravelPlaylist(null)}
         />
       )}
@@ -639,13 +646,13 @@ function EasyCardStep({ items, speed, voiceName, onRecord, onDone }) {
         </p>
         <p className="mt-3 text-lg font-extrabold text-ink">{current.question}</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => speakText(current.question, { rate: speed, voiceName })}>
+          <Button size="sm" onClick={() => speakText(current.question, { speed, voiceName })}>
             <Volume2 size={15} aria-hidden="true" /> Listen Question
           </Button>
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => speakText(current.prompt_line.replace(/ \/ /g, '. '), { rate: speed, voiceName })}
+            onClick={() => speakText(current.prompt_line.replace(/ \/ /g, '. '), { speed, voiceName })}
           >
             <Volume2 size={15} aria-hidden="true" /> Listen Lines
           </Button>
@@ -655,7 +662,12 @@ function EasyCardStep({ items, speed, voiceName, onRecord, onDone }) {
       {!flipped ? (
         <button
           type="button"
-          onClick={() => setFlipped(true)}
+          onClick={() => {
+            setFlipped(true);
+            if (getSavedAutoPlay() && current.answer) {
+              speakText(current.answer, { speed, voiceName });
+            }
+          }}
           className="w-full rounded-2xl border-2 border-dashed border-brand-200 bg-white px-4 py-8 text-center transition hover:border-brand-400 hover:bg-brand-50/30"
         >
           <p className="text-sm font-extrabold text-brand-700">Tap to see Answer + Tamil Meaning</p>
@@ -672,7 +684,7 @@ function EasyCardStep({ items, speed, voiceName, onRecord, onDone }) {
             </div>
             <button
               type="button"
-              onClick={() => speakText(current.answer, { rate: speed, voiceName })}
+              onClick={() => speakText(current.answer, { speed, voiceName })}
               className="rounded-lg border border-mint-200 bg-white p-2 text-mint-800 hover:bg-mint-100"
               aria-label="Listen answer"
             >
@@ -790,7 +802,7 @@ function RepeatMcqStep({ items, activityType, speed, voiceName, onRecord, doneLa
           <p className="text-lg font-extrabold text-ink">{current.question}</p>
           <button
             type="button"
-            onClick={() => speakText(current.question, { rate: speed, voiceName })}
+            onClick={() => speakText(current.question, { speed, voiceName })}
             className="shrink-0 rounded-lg border border-line bg-white p-2 text-ink-soft hover:text-brand-700"
             aria-label="Listen question"
           >
@@ -924,7 +936,7 @@ function BuildAnswerStep({ items, speed, voiceName, onRecord, onDone }) {
           <p className="text-base font-extrabold text-ink">{current.question}</p>
           <button
             type="button"
-            onClick={() => speakText(current.question, { rate: speed, voiceName })}
+            onClick={() => speakText(current.question, { speed, voiceName })}
             className="rounded-lg border border-line bg-white p-1.5 text-ink-soft hover:text-brand-700"
             aria-label="Listen question"
           >
@@ -1046,12 +1058,17 @@ function SelfCheckTestStep({ items, speed, voiceName, onRecord, onNextSet, nextL
   const [saved, setSaved] = useState(false);
 
   const toggleReveal = (id) => {
+    const opening = !revealedIds.has(id);
     setRevealedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+    if (opening && getSavedAutoPlay()) {
+      const item = items.find((i) => i.poetry_id === id);
+      if (item?.answer) speakText(item.answer, { speed, voiceName });
+    }
   };
 
   const toggleChecked = (id) => {
@@ -1106,7 +1123,7 @@ function SelfCheckTestStep({ items, speed, voiceName, onRecord, onNextSet, nextL
                     </p>
                     <button
                       type="button"
-                      onClick={() => speakText(item.question, { rate: speed, voiceName })}
+                      onClick={() => speakText(item.question, { speed, voiceName })}
                       className="rounded-md p-1 text-ink-soft hover:text-brand-700"
                       aria-label="Listen question"
                     >
@@ -1251,7 +1268,7 @@ function ErcSection({ items, speed, voiceName, onRecord }) {
                     <p className="text-sm font-medium text-ink">{item.clue_tip}</p>
                     <button
                       type="button"
-                      onClick={() => speakText(item.clue_tip, { rate: speed, voiceName })}
+                      onClick={() => speakText(item.clue_tip, { speed, voiceName })}
                       className="rounded-lg border border-line bg-white p-1.5 text-ink-soft hover:text-ink"
                       aria-label="Listen ERC explanation"
                     >

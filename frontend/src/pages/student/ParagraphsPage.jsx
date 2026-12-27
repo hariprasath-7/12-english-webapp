@@ -21,7 +21,14 @@ import { useExamParagraphs } from '../../features/exam/hooks';
 import { examService } from '../../services/examService';
 import { Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../components/ui';
 import VoiceControls from '../../components/VoiceControls';
-import { getSavedVoiceName, getSavedVoiceSpeed, setSavedVoiceSpeed, speakText, stopSpeaking } from '../../utils/tts';
+import {
+  getSavedAutoPlay,
+  getSavedVoiceName,
+  getSavedVoiceSpeed,
+  setSavedVoiceSpeed,
+  speakText,
+  stopSpeaking,
+} from '../../utils/tts';
 import { cn } from '../../utils/cn';
 
 const CATEGORY_META = {
@@ -833,7 +840,13 @@ function SelfCheckStep({ paragraph, nextParagraph, speed, onComplete, onNextPara
 
       {!revealed ? (
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" onClick={() => setRevealed(true)}>
+          <Button
+            size="lg"
+            onClick={() => {
+              setRevealed(true);
+              if (getSavedAutoPlay() && fullText) speakText(fullText, { speed });
+            }}
+          >
             Reveal key points to check myself
           </Button>
         </div>

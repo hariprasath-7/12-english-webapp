@@ -90,7 +90,7 @@ export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoice
         type="button"
         onClick={handleAutoPlayToggle}
         aria-pressed={autoPlay}
-        title="Auto-play pronunciation when opening a new card"
+        title="Automatically reads words and answers when revealed"
         className={cn(
           'inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition',
           autoPlay
@@ -98,7 +98,7 @@ export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoice
             : 'border-line bg-white text-ink-muted hover:bg-paper-deep',
         )}
       >
-        Auto: {autoPlay ? 'On' : 'Off'}
+        Auto-Read: {autoPlay ? 'On' : 'Off'}
       </button>
     </div>
   );

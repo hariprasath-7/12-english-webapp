@@ -823,13 +823,23 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
           'min-h-[290px] cursor-pointer p-6 transition sm:p-8',
           flipped ? 'border-rose-200 bg-rose-50/20' : 'border-line bg-white hover:border-brand-200',
         )}
-        onClick={() => setFlipped((f) => !f)}
+        onClick={() => {
+          const next = !flipped;
+          setFlipped(next);
+          if (next && getSavedAutoPlay() && card.antonym_display) {
+            speakText(card.antonym_display.replace(/\s*\/\s*/g, ' or '), { speed });
+          }
+        }}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            setFlipped((f) => !f);
+            const next = !flipped;
+            setFlipped(next);
+            if (next && getSavedAutoPlay() && card.antonym_display) {
+              speakText(card.antonym_display.replace(/\s*\/\s*/g, ' or '), { speed });
+            }
           }
         }}
         aria-label={flipped ? 'Flashcard back showing opposite' : 'Tap to flip flashcard and see opposite'}

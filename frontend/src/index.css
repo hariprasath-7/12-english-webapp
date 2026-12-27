@@ -119,3 +119,19 @@
     background-size: 18px 18px;
   }
 }
+
+/* Give page content extra scroll clearance whenever the docked TravelAudioPlayer is open */
+body.has-travel-player main {
+  padding-bottom: 15.5rem;
+}
+body.has-travel-player .bd-trigger-wrap {
+  bottom: 11.5rem !important;
+}
+@media (min-width: 768px) {
+  body.has-travel-player main {
+    padding-bottom: 8.5rem;
+  }
+  body.has-travel-player .bd-trigger-wrap {
+    bottom: 5.5rem !important;
+  }
+}

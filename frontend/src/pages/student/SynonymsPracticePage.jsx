@@ -1163,13 +1163,23 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
           'min-h-[270px] cursor-pointer p-6 transition sm:p-8',
           flipped ? 'border-brand-300 bg-brand-50/30' : 'border-line bg-white hover:border-brand-200',
         )}
-        onClick={() => setFlipped((f) => !f)}
+        onClick={() => {
+          const next = !flipped;
+          setFlipped(next);
+          if (next && getSavedAutoPlay() && card.synonyms?.length) {
+            speakText(card.synonyms.join(', '), { speed });
+          }
+        }}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            setFlipped((f) => !f);
+            const next = !flipped;
+            setFlipped(next);
+            if (next && getSavedAutoPlay() && card.synonyms?.length) {
+              speakText(card.synonyms.join(', '), { speed });
+            }
           }
         }}
         aria-label={flipped ? 'Flashcard back showing meaning' : 'Tap to flip flashcard and see meaning'}
