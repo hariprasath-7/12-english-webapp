@@ -1,4 +1,4 @@
-import { Routes, Route, Link, Navigate } from 'react-router-dom';
+import { Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, Compass } from 'lucide-react';
 import { BugDrop } from '@bugdrop-js/react';
 
@@ -58,10 +58,12 @@ function NotFoundPage() {
 }
 
 function BugDropWidget() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  const { pathname } = useLocation();
   const endpoint = import.meta.env.VITE_BUGDROP_ENDPOINT || 'https://bugdrop-server.vercel.app';
   const projectKey = import.meta.env.VITE_BUGDROP_PROJECT_KEY || '12-english-webapp';
 
+  if (loading || !user || pathname === '/login' || pathname === '/auth/callback') return null;
   if (!endpoint || !projectKey) return null;
 
   return (
@@ -70,8 +72,8 @@ function BugDropWidget() {
       projectKey={projectKey}
       position="bottom-right"
       theme="auto"
-      defaultReporter={user ? { name: user.full_name || undefined, email: user.email || undefined } : undefined}
-      metadata={{ app: '12-english-webapp', role: user?.role || 'guest' }}
+      defaultReporter={{ name: user.full_name || undefined, email: user.email || undefined }}
+      metadata={{ app: '12-english-webapp', role: user.role || 'student' }}
     />
   );
 }
