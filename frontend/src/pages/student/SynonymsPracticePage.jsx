@@ -958,20 +958,25 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
           </div>
 
           <p className="mt-4 text-xs font-bold text-ink-muted">Choose the correct synonym:</p>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <h2 className="text-3xl font-extrabold tracking-tight text-brand-800 sm:text-4xl">{q.speech_text}</h2>
-            <TamilReadHint word={q.speech_text} className="text-lg sm:text-xl" />
-            <Button size="sm" onClick={() => speakText(q.speech_text, { speed })}>
-              <Volume2 size={16} aria-hidden="true" /> Listen
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => speakText(q.speech_text, { slow: true })}>
-              Very Slow
-            </Button>
-            {(q.hint_meaning_ta || q.word_obj?.meaning_ta) && !quizFeedback && (
-              <Button size="sm" variant="secondary" onClick={() => setShowQuizHint((h) => !h)}>
-                <Lightbulb size={15} aria-hidden="true" /> Hint (தமிழ்)
+          <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="shrink-0">
+              <VocabImageCard word={q.speech_text} size="sm" />
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-3xl font-extrabold tracking-tight text-brand-800 sm:text-4xl">{q.speech_text}</h2>
+              <TamilReadHint word={q.speech_text} className="text-lg sm:text-xl" />
+              <Button size="sm" onClick={() => speakText(q.speech_text, { speed })}>
+                <Volume2 size={16} aria-hidden="true" /> Listen
               </Button>
-            )}
+              <Button size="sm" variant="secondary" onClick={() => speakText(q.speech_text, { slow: true })}>
+                Very Slow
+              </Button>
+              {(q.hint_meaning_ta || q.word_obj?.meaning_ta) && !quizFeedback && (
+                <Button size="sm" variant="secondary" onClick={() => setShowQuizHint((h) => !h)}>
+                  <Lightbulb size={15} aria-hidden="true" /> Hint (தமிழ்)
+                </Button>
+              )}
+            </div>
           </div>
 
           {showQuizHint && (q.hint_meaning_ta || q.word_obj?.meaning_ta) && !quizFeedback && (
@@ -1695,20 +1700,25 @@ function SynonymsTestMode({ lessonNumber, unitTotalWords = 0, initialWordIds, ca
         {q.mode === 'choose' ? 'Choose the correct synonym:' : 'Choose the correct meaning:'}
       </p>
 
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <h2 className="text-3xl font-extrabold tracking-tight text-brand-700 sm:text-4xl">{q.speech_text}</h2>
-        <TamilReadHint word={q.speech_text} className="text-lg sm:text-xl" />
-        <Button size="sm" onClick={() => speakText(q.speech_text, { speed })}>
-          <Volume2 size={16} aria-hidden="true" /> Listen
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => speakText(q.speech_text, { slow: true })}>
-          Very Slow
-        </Button>
-        {hintTa && (
-          <Button size="sm" variant="secondary" onClick={() => setShowHint((h) => !h)}>
-            <Lightbulb size={15} aria-hidden="true" /> Hint (தமிழ்)
+      <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="shrink-0">
+          <VocabImageCard word={q.speech_text} size="sm" />
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-3xl font-extrabold tracking-tight text-brand-700 sm:text-4xl">{q.speech_text}</h2>
+          <TamilReadHint word={q.speech_text} className="text-lg sm:text-xl" />
+          <Button size="sm" onClick={() => speakText(q.speech_text, { speed })}>
+            <Volume2 size={16} aria-hidden="true" /> Listen
           </Button>
-        )}
+          <Button size="sm" variant="secondary" onClick={() => speakText(q.speech_text, { slow: true })}>
+            Very Slow
+          </Button>
+          {hintTa && (
+            <Button size="sm" variant="secondary" onClick={() => setShowHint((h) => !h)}>
+              <Lightbulb size={15} aria-hidden="true" /> Hint (தமிழ்)
+            </Button>
+          )}
+        </div>
       </div>
 
       {showHint && hintTa && (

@@ -651,20 +651,25 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
 
         <Card className="p-5 sm:p-6">
           <p className="text-xs font-bold text-ink-muted">Choose the correct OPPOSITE (எதிர்ச்சொல்):</p>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <h2 className="text-3xl font-extrabold tracking-tight text-brand-800 sm:text-4xl">{q.word}</h2>
-            <TamilReadHint word={q.word} className="text-lg sm:text-xl" />
-            <Button size="sm" onClick={() => speakText(q.word, { speed })}>
-              <Volume2 size={16} aria-hidden="true" /> Listen
-            </Button>
-            <Button size="sm" variant="secondary" onClick={() => speakText(q.word, { slow: true })}>
-              Very Slow
-            </Button>
-            {q.hint_meaning_ta && !quizFeedback && (
-              <Button size="sm" variant="secondary" onClick={() => setShowHint((h) => !h)}>
-                <Lightbulb size={15} aria-hidden="true" /> Hint (தமிழ்)
+          <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="shrink-0">
+              <VocabImageCard word={q.word} size="sm" />
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-3xl font-extrabold tracking-tight text-brand-800 sm:text-4xl">{q.word}</h2>
+              <TamilReadHint word={q.word} className="text-lg sm:text-xl" />
+              <Button size="sm" onClick={() => speakText(q.word, { speed })}>
+                <Volume2 size={16} aria-hidden="true" /> Listen
               </Button>
-            )}
+              <Button size="sm" variant="secondary" onClick={() => speakText(q.word, { slow: true })}>
+                Very Slow
+              </Button>
+              {q.hint_meaning_ta && !quizFeedback && (
+                <Button size="sm" variant="secondary" onClick={() => setShowHint((h) => !h)}>
+                  <Lightbulb size={15} aria-hidden="true" /> Hint (தமிழ்)
+                </Button>
+              )}
+            </div>
           </div>
 
           {showHint && q.hint_meaning_ta && !quizFeedback && (
@@ -1428,20 +1433,25 @@ function AntonymTestMode({ setNumber, setWords, allWords, totalWordsCount, speed
       <ProgressBar value={Math.round(((idx + 1) / total) * 100)} tone="brand" className="mt-3" label="Test progress" />
 
       <p className="mt-4 text-xs font-bold text-ink-muted">Choose the correct OPPOSITE (எதிர்ச்சொல்):</p>
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <h2 className="text-3xl font-extrabold tracking-tight text-brand-700 sm:text-4xl">{q.word}</h2>
-        <TamilReadHint word={q.word} className="text-lg sm:text-xl" />
-        <Button size="sm" onClick={() => speakText(q.word, { speed })}>
-          <Volume2 size={16} aria-hidden="true" /> Listen
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => speakText(q.word, { slow: true })}>
-          Very Slow
-        </Button>
-        {q.hint_meaning_ta && (
-          <Button size="sm" variant="secondary" onClick={() => setShowHint((h) => !h)}>
-            <Lightbulb size={15} aria-hidden="true" /> Hint (தமிழ்)
+      <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="shrink-0">
+          <VocabImageCard word={q.word} size="sm" />
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-3xl font-extrabold tracking-tight text-brand-700 sm:text-4xl">{q.word}</h2>
+          <TamilReadHint word={q.word} className="text-lg sm:text-xl" />
+          <Button size="sm" onClick={() => speakText(q.word, { speed })}>
+            <Volume2 size={16} aria-hidden="true" /> Listen
           </Button>
-        )}
+          <Button size="sm" variant="secondary" onClick={() => speakText(q.word, { slow: true })}>
+            Very Slow
+          </Button>
+          {q.hint_meaning_ta && (
+            <Button size="sm" variant="secondary" onClick={() => setShowHint((h) => !h)}>
+              <Lightbulb size={15} aria-hidden="true" /> Hint (தமிழ்)
+            </Button>
+          )}
+        </div>
       </div>
 
       {showHint && q.hint_meaning_ta && (

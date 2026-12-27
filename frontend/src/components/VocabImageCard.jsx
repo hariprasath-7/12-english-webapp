@@ -6,7 +6,7 @@ import { getVocabImage } from '../utils/vocabImages';
  * Clean, rounded real-photo / illustration card for flashcards.
  * Clicking/tapping the photo opens a larger preview modal without flipping the card.
  */
-export default function VocabImageCard({ word, caption }) {
+export default function VocabImageCard({ word, caption, size = 'md' }) {
   const src = getVocabImage(word);
   const [open, setOpen] = useState(false);
 
@@ -21,6 +21,10 @@ export default function VocabImageCard({ word, caption }) {
 
   if (!src) return null;
 
+  const boxSize =
+    size === 'sm' ? 'h-24 w-24 sm:h-28 sm:w-28 rounded-2xl mb-3' : 'h-36 w-36 sm:h-44 sm:w-44 rounded-3xl mb-4';
+  const imgRound = size === 'sm' ? 'rounded-[12px]' : 'rounded-[20px]';
+
   return (
     <>
       <button
@@ -29,13 +33,13 @@ export default function VocabImageCard({ word, caption }) {
           e.stopPropagation();
           setOpen(true);
         }}
-        className="group relative mx-auto mb-4 block h-36 w-36 overflow-hidden rounded-3xl border border-line bg-paper p-1 shadow-soft transition hover:border-brand-300 sm:h-44 sm:w-44"
+        className={`group relative mx-auto block overflow-hidden border border-line bg-paper p-1 shadow-soft transition hover:border-brand-300 ${boxSize}`}
         aria-label={`Enlarge picture for ${word}`}
         title="Tap to enlarge picture"
       >
-        <img src={src} alt={`${word} picture`} className="h-full w-full rounded-[20px] object-cover" loading="eager" />
-        <span className="absolute right-2 bottom-2 flex h-6 w-6 items-center justify-center rounded-full bg-ink/70 text-white opacity-90 transition group-hover:bg-brand-600">
-          <Maximize2 size={12} aria-hidden="true" />
+        <img src={src} alt={`${word} picture`} className={`h-full w-full object-cover ${imgRound}`} loading="eager" />
+        <span className="absolute right-1.5 bottom-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-ink/70 text-white opacity-90 transition group-hover:bg-brand-600">
+          <Maximize2 size={10} aria-hidden="true" />
         </span>
       </button>
 
