@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Maximize2, X } from 'lucide-react';
+import { Eye, Maximize2, X } from 'lucide-react';
 import { getVocabCartoon } from '../utils/vocabImages';
 
 /**
  * Unified "Textbook Picture-Dictionary" card for vocabulary flashcards.
- * - Pure white rounded card with crisp cartoon illustration (`object-contain`).
- * - Short EN + Tamil Picture Clue caption right underneath so kids immediately
- *   connect the picture to the word's meaning.
- * - Tapping opens a larger preview modal without flipping the flashcard.
+ * - Shows crisp cartoon illustration (`object-contain`, white bg) + EN & Tamil Picture Clue.
+ * - For words awaiting their cartoon batch, shows a clean EN + Tamil Visual Memory Clue pill
+ *   so every single card across Units 1–6 Synonyms & Sets 1–12 Antonyms has a clear hint!
+ * - Tapping the picture opens a larger preview modal without flipping the flashcard.
  */
 export default function VocabImageCard({ word, caption, size = 'md' }) {
   const entry = getVocabCartoon(word);
@@ -25,6 +25,26 @@ export default function VocabImageCard({ word, caption, size = 'md' }) {
   if (!entry) return null;
 
   const isSmall = size === 'sm';
+
+  // Clue-only compact memory card for words awaiting their cartoon illustration
+  if (!entry.src) {
+    if (!entry.clue && !entry.clueTa) return null;
+    return (
+      <div
+        className={
+          isSmall
+            ? 'mx-auto mb-3 inline-flex max-w-sm items-start gap-2 rounded-xl bg-sun-50/90 px-3 py-1.5 text-left ring-1 ring-sun-200/80'
+            : 'mx-auto mb-4 inline-flex max-w-sm items-start gap-2.5 rounded-2xl border border-sun-200 bg-sun-50/80 px-3.5 py-2 text-left'
+        }
+      >
+        <Eye size={isSmall ? 13 : 15} className="mt-0.5 shrink-0 text-sun-700" aria-hidden="true" />
+        <div className="min-w-0">
+          {entry.clue && <p className="text-[11px] font-bold text-sun-900 sm:text-xs">{entry.clue}</p>}
+          {entry.clueTa && <p className="font-tamil text-[11px] font-semibold text-ink-soft">{entry.clueTa}</p>}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
