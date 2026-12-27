@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Maximize2, X } from 'lucide-react';
-import { getVocabImage } from '../utils/vocabImages';
+import { getVocabCartoon } from '../utils/vocabImages';
 
 /**
- * Clean, rounded real-photo / illustration card for flashcards.
- * Clicking/tapping the photo opens a larger preview modal without flipping the card.
+ * Unified "Textbook Picture-Dictionary" card for vocabulary flashcards.
+ * - Pure white rounded card with crisp cartoon illustration (`object-contain`).
+ * - Short EN + Tamil Picture Clue caption right underneath so kids immediately
+ *   connect the picture to the word's meaning.
+ * - Tapping opens a larger preview modal without flipping the flashcard.
  */
 export default function VocabImageCard({ word, caption, size = 'md' }) {
-  const src = getVocabImage(word);
+  const entry = getVocabCartoon(word);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -19,29 +22,45 @@ export default function VocabImageCard({ word, caption, size = 'md' }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  if (!src) return null;
+  if (!entry) return null;
 
-  const boxSize =
-    size === 'sm' ? 'h-24 w-24 sm:h-28 sm:w-28 rounded-2xl mb-3' : 'h-36 w-36 sm:h-44 sm:w-44 rounded-3xl mb-4';
-  const imgRound = size === 'sm' ? 'rounded-[12px]' : 'rounded-[20px]';
+  const isSmall = size === 'sm';
 
   return (
     <>
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen(true);
-        }}
-        className={`group relative mx-auto block overflow-hidden border border-line bg-paper p-1 shadow-soft transition hover:border-brand-300 ${boxSize}`}
-        aria-label={`Enlarge picture for ${word}`}
-        title="Tap to enlarge picture"
-      >
-        <img src={src} alt={`${word} picture`} className={`h-full w-full object-cover ${imgRound}`} loading="eager" />
-        <span className="absolute right-1.5 bottom-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-ink/70 text-white opacity-90 transition group-hover:bg-brand-600">
-          <Maximize2 size={10} aria-hidden="true" />
-        </span>
-      </button>
+      <div className={isSmall ? 'mb-3 flex flex-col items-center' : 'mb-4 flex flex-col items-center'}>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpen(true);
+          }}
+          className={
+            isSmall
+              ? 'group relative block h-28 w-28 overflow-hidden rounded-2xl border border-brand-100 bg-white p-1.5 shadow-soft transition hover:border-brand-300 sm:h-32 sm:w-32'
+              : 'group relative block h-40 w-40 overflow-hidden rounded-3xl border border-brand-100 bg-white p-2 shadow-soft transition hover:border-brand-300 sm:h-48 sm:w-48'
+          }
+          aria-label={`Enlarge picture for ${word}`}
+          title="Tap to enlarge picture"
+        >
+          <img
+            src={entry.src}
+            alt={`${word} cartoon picture`}
+            className="h-full w-full rounded-xl object-contain"
+            loading="eager"
+          />
+          <span className="absolute right-1.5 bottom-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-ink/70 text-white opacity-90 transition group-hover:bg-brand-600">
+            <Maximize2 size={10} aria-hidden="true" />
+          </span>
+        </button>
+
+        {!isSmall && (entry.clue || entry.clueTa) && (
+          <div className="mt-2 max-w-xs rounded-xl bg-sun-50/90 px-3 py-1 text-center ring-1 ring-sun-200/80">
+            <p className="text-[11px] font-bold text-sun-900">{entry.clue}</p>
+            {entry.clueTa && <p className="font-tamil text-[11px] font-semibold text-ink-soft">{entry.clueTa}</p>}
+          </div>
+        )}
+      </div>
 
       {open && (
         <div
@@ -55,21 +74,27 @@ export default function VocabImageCard({ word, caption, size = 'md' }) {
           aria-label={`Picture for ${word}`}
         >
           <div
-            className="relative w-full max-w-sm overflow-hidden rounded-3xl bg-white p-3 shadow-2xl"
+            className="relative w-full max-w-sm overflow-hidden rounded-3xl bg-white p-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="absolute top-4 right-4 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-ink/75 text-white hover:bg-ink"
+              className="absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-ink/75 text-white hover:bg-ink"
               aria-label="Close picture"
             >
               <X size={16} />
             </button>
-            <img src={src} alt={`${word} enlarged`} className="aspect-square w-full rounded-2xl object-cover" />
+            <img
+              src={entry.src}
+              alt={`${word} enlarged`}
+              className="aspect-square w-full rounded-2xl bg-white object-contain"
+            />
             <div className="px-1 pt-2.5 text-center">
               <p className="text-base font-extrabold text-ink">{word}</p>
-              {caption && <p className="mt-0.5 text-xs font-medium text-ink-soft">{caption}</p>}
+              {entry.clue && <p className="mt-0.5 text-xs font-bold text-sun-800">{entry.clue}</p>}
+              {entry.clueTa && <p className="font-tamil text-xs text-ink-soft">{entry.clueTa}</p>}
+              {caption && <p className="mt-1 text-[11px] font-medium text-ink-muted">{caption}</p>}
             </div>
           </div>
         </div>
