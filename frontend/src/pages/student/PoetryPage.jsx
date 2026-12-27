@@ -25,6 +25,7 @@ import {
   getSavedVoiceName,
   getSavedVoiceSpeed,
   setSavedVoiceSpeed,
+  speakAnswerThenTamil,
   speakTamil,
   speakText,
   stopSpeaking,
@@ -262,6 +263,18 @@ export default function PoetryPage() {
         />
       </div>
 
+      {travelPlaylist && (
+        <TravelAudioPlayer
+          title={travelPlaylist.title}
+          items={travelPlaylist.items}
+          speed={speed}
+          voiceName={voiceName}
+          defaultRepeat={1}
+          showRepeatToggle={false}
+          onClose={() => setTravelPlaylist(null)}
+        />
+      )}
+
       {allItems.length === 0 ? (
         <EmptyState icon={BookOpen} title="No poetry items published yet" description="Please check back soon." />
       ) : !activePoem ? (
@@ -460,18 +473,6 @@ export default function PoetryPage() {
           )}
         </div>
       )}
-
-      {travelPlaylist && (
-        <TravelAudioPlayer
-          title={travelPlaylist.title}
-          items={travelPlaylist.items}
-          speed={speed}
-          voiceName={voiceName}
-          defaultRepeat={1}
-          showRepeatToggle={false}
-          onClose={() => setTravelPlaylist(null)}
-        />
-      )}
     </div>
   );
 }
@@ -665,7 +666,7 @@ function EasyCardStep({ items, speed, voiceName, onRecord, onDone }) {
           onClick={() => {
             setFlipped(true);
             if (getSavedAutoPlay() && current.answer) {
-              speakText(current.answer, { speed, voiceName });
+              speakAnswerThenTamil(current.answer, current.answer_ta, { speed, voiceName });
             }
           }}
           className="w-full rounded-2xl border-2 border-dashed border-brand-200 bg-white px-4 py-8 text-center transition hover:border-brand-400 hover:bg-brand-50/30"
@@ -1067,7 +1068,7 @@ function SelfCheckTestStep({ items, speed, voiceName, onRecord, onNextSet, nextL
     });
     if (opening && getSavedAutoPlay()) {
       const item = items.find((i) => i.poetry_id === id);
-      if (item?.answer) speakText(item.answer, { speed, voiceName });
+      if (item?.answer) speakAnswerThenTamil(item.answer, item.answer_ta, { speed, voiceName });
     }
   };
 

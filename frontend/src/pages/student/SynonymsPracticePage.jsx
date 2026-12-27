@@ -38,6 +38,7 @@ import {
   preloadAudioBatch,
   preloadAudioClip,
   setSavedVoiceSpeed,
+  speakAnswerThenTamil,
   speakTamil,
   speakText,
   stopSpeaking,
@@ -59,6 +60,7 @@ import {
   recordLastActivity,
 } from '../../utils/studyProgress';
 import { getTamilPronunciation } from '../../utils/pronunciationTa';
+import { getVocabImage } from '../../utils/vocabImages';
 import { cn } from '../../utils/cn';
 
 function TamilReadHint({ word, className }) {
@@ -204,6 +206,16 @@ export default function SynonymsPracticePage() {
           onVoiceChange={setVoiceName}
         />
       </div>
+
+      {travelPlaylist && (
+        <TravelAudioPlayer
+          title={travelPlaylist.title}
+          items={travelPlaylist.items}
+          speed={speed}
+          voiceName={voiceName}
+          onClose={() => setTravelPlaylist(null)}
+        />
+      )}
 
       {totalWords === 0 ? (
         <EmptyState
@@ -546,14 +558,6 @@ export default function SynonymsPracticePage() {
             refreshProgress();
             setView({ type: 'home' });
           }}
-        />
-      )}
-      {travelPlaylist && (
-        <TravelAudioPlayer
-          title={travelPlaylist.title}
-          items={travelPlaylist.items}
-          speed={speed}
-          onClose={() => setTravelPlaylist(null)}
         />
       )}
     </div>
@@ -1167,7 +1171,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
           const next = !flipped;
           setFlipped(next);
           if (next && getSavedAutoPlay() && card.synonyms?.length) {
-            speakText(card.synonyms.join(', '), { speed });
+            speakAnswerThenTamil(card.synonyms.join(', '), card.meaning_ta, { speed });
           }
         }}
         role="button"
@@ -1178,7 +1182,7 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
             const next = !flipped;
             setFlipped(next);
             if (next && getSavedAutoPlay() && card.synonyms?.length) {
-              speakText(card.synonyms.join(', '), { speed });
+              speakAnswerThenTamil(card.synonyms.join(', '), card.meaning_ta, { speed });
             }
           }
         }}
@@ -1192,6 +1196,16 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
         </div>
 
         <div className="mt-5 text-center">
+          {getVocabImage(card.word) && (
+            <div className="mx-auto mb-4 h-36 w-36 overflow-hidden rounded-3xl border border-brand-100 bg-white p-2 shadow-soft sm:h-44 sm:w-44">
+              <img
+                src={getVocabImage(card.word)}
+                alt={`${card.word} memory illustration`}
+                className="h-full w-full rounded-2xl object-contain"
+                loading="eager"
+              />
+            </div>
+          )}
           <div className="flex flex-wrap items-baseline justify-center gap-2">
             <h2 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{card.word}</h2>
             <TamilReadHint word={card.word} className="text-lg sm:text-2xl" />

@@ -12,7 +12,7 @@ import audioManifest from './audioManifest.json';
 
 const SPEED_STORAGE_KEY = 'padikkalam_tts_speed_v2';
 const VOICE_STORAGE_KEY = 'padikkalam_tts_voice_v2';
-const AUTOPLAY_STORAGE_KEY = 'padikkalam_tts_autoplay_v1';
+const AUTOPLAY_STORAGE_KEY = 'padikkalam_tts_autoplay_v2';
 const CACHE_NAME = 'padikkalam-audio-v1';
 const FETCH_TIMEOUT_MS = 1500;
 const MAX_BUFFER_CACHE = 100;
@@ -72,8 +72,21 @@ export function subscribeSpeaking(listener) {
   return subscribeAudioState((st) => listener(st.status === 'idle' ? '' : st.text));
 }
 
-export function getSpeakingText() {
-  return audioState.text;
+/**
+ * Speak a sequence of segments cleanly without overlap (e.g. synonym -> Tamil meaning).
+ */
+export async function speakAnswerThenTamil(answerText, tamilText, { speed, voiceName } = {}) {
+  const myRun = playRequestId + 1;
+  stopSpeaking();
+  const speechOpts = voiceName ? { speed, voiceName } : { speed };
+  if (answerText) {
+    await speakTextAsync(answerText, speechOpts);
+  }
+  if (!tamilText) return;
+  // Wait briefly and ensure user didn't interrupt with another click
+  await new Promise((resolve) => setTimeout(resolve, 260));
+  if (playRequestId > myRun + 1) return;
+  await speakTextAsync(tamilText, { speed, lang: 'ta' });
 }
 
 function normKey(text) {

@@ -62,7 +62,7 @@ describe('Issue #10: Travel Listen-All player & synonym Tamil reading brackets',
     await user.click(await screen.findByRole('button', { name: /Listen All \(Travel\)/i }));
     const player = await screen.findByRole('region', { name: /Travel audio player/i });
     expect(player).toBeInTheDocument();
-    expect(document.body.classList.contains('has-travel-player')).toBe(true);
+    expect(document.body.classList.contains('has-travel-player')).toBe(false);
     expect(screen.getByText(/Travel Mode · All Units · 1 \/ 2/i)).toBeInTheDocument();
 
     // Default repeat is 3× and user can toggle 1× / 2× / 3×
@@ -80,11 +80,10 @@ describe('Issue #10: Travel Listen-All player & synonym Tamil reading brackets',
     await user.click(screen.getByRole('button', { name: /Next word/i }));
     expect(await screen.findByText(/Travel Mode · All Units · 2 \/ 2/i)).toBeInTheDocument();
 
-    // Pause and Close cleanly (removes body padding class)
+    // Pause and Close cleanly
     await user.click(screen.getByRole('button', { name: /Pause travel audio/i }));
     expect(screen.getByRole('button', { name: /Play travel audio/i })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Close travel player/i }));
     expect(screen.queryByRole('region', { name: /Travel audio player/i })).not.toBeInTheDocument();
-    expect(document.body.classList.contains('has-travel-player')).toBe(false);
   });
 });

@@ -30,6 +30,7 @@ import {
   preloadAudioBatch,
   preloadAudioClip,
   setSavedVoiceSpeed,
+  speakAnswerThenTamil,
   speakTamil,
   speakText,
   stopSpeaking,
@@ -46,6 +47,7 @@ import {
   recordAntonymActivity,
 } from '../../utils/antonymSync';
 import { getTamilPronunciation } from '../../utils/pronunciationTa';
+import { getVocabImage } from '../../utils/vocabImages';
 import { cn } from '../../utils/cn';
 
 function TamilReadHint({ word, className }) {
@@ -151,6 +153,23 @@ export default function AntonymsPracticePage() {
           onVoiceChange={setVoiceName}
         />
       </div>
+
+      {travelOpen && (
+        <TravelAudioPlayer
+          title="All Antonyms"
+          items={allWords.map((w) => ({
+            key: w.antonym_id,
+            word: w.word,
+            answerLabel: w.antonym_display,
+            answerList: [w.antonym_display],
+            meaningTa: w.meaning_ta && w.antonym_meaning_ta ? `${w.meaning_ta}` : w.meaning_ta || '',
+            exampleEn: w.example_sentence || '',
+          }))}
+          speed={speed}
+          voiceName={voiceName}
+          onClose={() => setTravelOpen(false)}
+        />
+      )}
 
       {totalWords === 0 ? (
         <EmptyState
@@ -385,21 +404,6 @@ export default function AntonymsPracticePage() {
             refreshProgress();
             setView({ type: 'home' });
           }}
-        />
-      )}
-      {travelOpen && (
-        <TravelAudioPlayer
-          title="All Antonyms"
-          items={allWords.map((w) => ({
-            key: w.antonym_id,
-            word: w.word,
-            answerLabel: w.antonym_display,
-            answerList: [w.antonym_display],
-            meaningTa: w.meaning_ta && w.antonym_meaning_ta ? `${w.meaning_ta}` : w.meaning_ta || '',
-            exampleEn: w.example_sentence || '',
-          }))}
-          speed={speed}
-          onClose={() => setTravelOpen(false)}
         />
       )}
     </div>
@@ -827,7 +831,11 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
           const next = !flipped;
           setFlipped(next);
           if (next && getSavedAutoPlay() && card.antonym_display) {
-            speakText(card.antonym_display.replace(/\s*\/\s*/g, ' or '), { speed });
+            speakAnswerThenTamil(
+              card.antonym_display.replace(/\s*\/\s*/g, ' or '),
+              card.antonym_meaning_ta || card.meaning_ta,
+              { speed },
+            );
           }
         }}
         role="button"
@@ -838,7 +846,11 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
             const next = !flipped;
             setFlipped(next);
             if (next && getSavedAutoPlay() && card.antonym_display) {
-              speakText(card.antonym_display.replace(/\s*\/\s*/g, ' or '), { speed });
+              speakAnswerThenTamil(
+                card.antonym_display.replace(/\s*\/\s*/g, ' or '),
+                card.antonym_meaning_ta || card.meaning_ta,
+                { speed },
+              );
             }
           }
         }}
@@ -853,6 +865,16 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
 
         {!flipped ? (
           <div className="mt-6 text-center">
+            {getVocabImage(card.word) && (
+              <div className="mx-auto mb-4 h-36 w-36 overflow-hidden rounded-3xl border border-brand-100 bg-white p-2 shadow-soft sm:h-44 sm:w-44">
+                <img
+                  src={getVocabImage(card.word)}
+                  alt={`${card.word} memory illustration`}
+                  className="h-full w-full rounded-2xl object-contain"
+                  loading="eager"
+                />
+              </div>
+            )}
             <div className="flex flex-wrap items-baseline justify-center gap-2">
               <h2 className="text-4xl font-extrabold tracking-tight text-ink sm:text-5xl">{card.word}</h2>
               <TamilReadHint word={card.word} className="text-xl sm:text-2xl" />

@@ -40,14 +40,8 @@ export default function TravelAudioPlayer({
   const current = items[index] || null;
   const total = items.length;
 
-  // Give <main> extra bottom padding so the docked bar never covers Unit cards or buttons
-  useEffect(() => {
-    if (typeof document === 'undefined') return () => {};
-    document.body.classList.add('has-travel-player');
-    return () => {
-      document.body.classList.remove('has-travel-player');
-    };
-  }, []);
+  // Scroll into view when opened at top of page? Keep compact inline banner right under header.
+  // No fixed bottom overlay — never hides Unit cards or mobile nav!
 
   // Bind earphone / lock-screen MediaSession controls
   useEffect(() => {
@@ -197,7 +191,7 @@ export default function TravelAudioPlayer({
 
   return (
     <div
-      className="fixed inset-x-0 bottom-[64px] z-40 border-t border-white/15 bg-ink/98 text-white shadow-[0_-8px_28px_rgba(15,23,42,0.28)] backdrop-blur-md md:bottom-0 md:left-64"
+      className="relative rounded-2xl border border-white/15 bg-ink text-white shadow-lift"
       role="region"
       aria-label="Travel audio player"
     >
