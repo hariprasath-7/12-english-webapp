@@ -27,6 +27,11 @@ export const VOCAB_CARTOONS = {
     clue: 'Birds chirping quick sounds together',
     clueTa: 'பறவைகளின் வேகமான கீச்சிடும் ஒலி',
   },
+  civilization: {
+    src: '/vocab-images/civilization.webp',
+    clue: 'Advanced city with temple, school & park',
+    clueTa: 'முன்னேறிய நாகரிக நகரம்',
+  },
   demeanour: {
     src: '/vocab-images/demeanour.webp',
     clue: 'Calm, polite posture & warm smile',
