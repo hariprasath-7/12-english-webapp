@@ -37,6 +37,7 @@ import {
   getSavedVoiceSpeed,
   preloadAudioBatch,
   preloadAudioClip,
+  preloadAudioPriority,
   setSavedVoiceSpeed,
   speakAnswerThenTamil,
   speakTamil,
@@ -654,8 +655,11 @@ function StudyFlashcards({ lessonNumber, onlyWeak, cachedWords, speed, onStartTe
       batch.push({ text: w.word, lang: 'en' });
       if (w.meaning_ta) batch.push({ text: w.meaning_ta, lang: 'ta' });
       for (const s of w.synonyms || []) batch.push({ text: s, lang: 'en' });
+      if (w.synonyms?.length > 1) batch.push({ text: w.synonyms.join(', '), lang: 'en' });
+      if (w.example_sentence) batch.push({ text: w.example_sentence, lang: 'en' });
+      if (w.meaning_en) batch.push({ text: w.meaning_en, lang: 'en' });
     }
-    preloadAudioBatch(batch);
+    preloadAudioPriority(batch);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentSetKey]);
 
@@ -1356,6 +1360,32 @@ function SynonymsTestMode({ lessonNumber, unitTotalWords = 0, initialWordIds, ca
     speedRef.current = speed;
   }, [speed]);
 
+  // Eagerly preload current + next Test Mode question word AND all 4 options into RAM!
+  const testPreloadKey = activeQuestions
+    .slice(idx, idx + 2)
+    .map((x) => `${x.word_id}:${(x.options || []).join('|')}`)
+    .join('||');
+  useEffect(() => {
+    if (!activeQuestions.length) return;
+    const priorityItems = [];
+    for (const qItem of activeQuestions.slice(idx, idx + 2)) {
+      if (qItem.speech_text) priorityItems.push({ text: qItem.speech_text, lang: 'en' });
+      for (const opt of qItem.options || []) {
+        priorityItems.push({ text: opt, lang: 'en' });
+      }
+      if (qItem.hint_meaning_ta) priorityItems.push({ text: qItem.hint_meaning_ta, lang: 'ta' });
+    }
+    preloadAudioPriority(priorityItems);
+    // Remaining questions in this set load gently right behind
+    const bgItems = [];
+    for (const qItem of activeQuestions.slice(idx + 2)) {
+      if (qItem.speech_text) bgItems.push({ text: qItem.speech_text, lang: 'en' });
+      for (const opt of qItem.options || []) bgItems.push({ text: opt, lang: 'en' });
+    }
+    if (bgItems.length) preloadAudioBatch(bgItems);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [testPreloadKey]);
+
   const startTest = useCallback(
     async ({ count, wordIds } = {}) => {
       setError('');
@@ -1829,6 +1859,19 @@ function ListenAndMatch({ lessonNumber, unitTotalWords = 0, cachedWords, speed }
   const [sessionWrong, setSessionWrong] = useState(0);
   const [checkingPair, setCheckingPair] = useState(false);
   const checkMutation = useCheckMatch();
+
+  // Eagerly preload all visible Match round words + synonyms into RAM!
+  const matchPreloadKey = round
+    ? `${(round.words || []).map((w) => w.word).join('|')}::${(round.options || round.synonyms || []).join('|')}`
+    : '';
+  useEffect(() => {
+    if (!round) return;
+    const items = [];
+    for (const w of round.words || []) items.push({ text: w.word, lang: 'en' });
+    for (const opt of round.options || round.synonyms || []) items.push({ text: opt, lang: 'en' });
+    preloadAudioPriority(items);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matchPreloadKey]);
 
   const loadRound = useCallback(
     async (excludeIds = []) => {

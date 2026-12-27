@@ -24,6 +24,7 @@ import {
   getSavedAutoPlay,
   getSavedVoiceName,
   getSavedVoiceSpeed,
+  preloadAudioPriority,
   setSavedVoiceSpeed,
   speakAnswerThenTamil,
   speakTamil,
@@ -219,9 +220,25 @@ export default function PoetryPage() {
     [allItems],
   );
 
-  if (poetryQuery.isLoading) return <PageLoader label="Loading Poem Q&A, Figures & ERC…" />;
-
   const activePoem = selectedPoemNum ? poems.find((p) => p.poem_number === selectedPoemNum) : null;
+
+  // Eagerly preload visible poem Q&A & ERC audio into RAM so speakers play in 1-5 ms
+  useEffect(() => {
+    if (!activePoem) return;
+    const batch = [];
+    for (const item of activePoem.qa.slice(0, 5)) {
+      batch.push({ text: item.question, lang: 'en' });
+      batch.push({ text: item.answer, lang: 'en' });
+      if (item.answer_ta) batch.push({ text: item.answer_ta, lang: 'ta' });
+    }
+    for (const e of activePoem.erc) {
+      if (e.clue_tip) batch.push({ text: e.clue_tip, lang: 'en' });
+      if (e.answer_ta) batch.push({ text: e.answer_ta, lang: 'ta' });
+    }
+    preloadAudioPriority(batch, { voiceName });
+  }, [activePoem, voiceName]);
+
+  if (poetryQuery.isLoading) return <PageLoader label="Loading Poem Q&A, Figures & ERC…" />;
   const totalQa = allItems.filter((i) => i.item_type === 'qa').length;
   const masteredQa = allItems.filter((i) => i.item_type === 'qa' && i.completed_steps?.includes('mcq')).length;
   const totalFig = allItems.filter((i) => i.item_type === 'figure').length;

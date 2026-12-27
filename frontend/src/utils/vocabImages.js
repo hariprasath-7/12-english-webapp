@@ -1,17 +1,36 @@
 /**
  * Unified "Textbook Picture-Dictionary" cartoon illustrations for Padikkalam 12.
- * All images share one cohesive style: bright flat children's-book art, pure white
+ * All 24 images share one cohesive style: bright flat children's-book art, pure white
  * background, zero text inside images, paired with a crisp EN + Tamil Picture Clue.
  *
- * Remaining words without a cartoon yet cleanly hide the picture slot until the next
- * illustration batch is generated (no mismatched Wikipedia/stock photos).
+ * Covers ALL 23 Unit 1 Synonyms + ALL 5 Set 1 Antonyms (4 overlap + unmatched).
  */
 
 export const VOCAB_CARTOONS = {
+  artless: {
+    src: '/vocab-images/artless.webp',
+    clue: 'Innocent child with an honest smile',
+    clueTa: 'கள்ளமில்லாத நேர்மையான சிரிப்பு',
+  },
+  brisk: {
+    src: '/vocab-images/brisk.webp',
+    clue: 'Quick, energetic walking in the park',
+    clueTa: 'சுறுசுறுப்பான வேகமான நடை',
+  },
   cautious: {
     src: '/vocab-images/cautious.webp',
     clue: 'Look both ways before crossing',
     clueTa: 'சாலையைக் கடக்கும் முன் கவனமாகப் பார்',
+  },
+  chatter: {
+    src: '/vocab-images/chatter.webp',
+    clue: 'Birds chirping quick sounds together',
+    clueTa: 'பறவைகளின் வேகமான கீச்சிடும் ஒலி',
+  },
+  demeanour: {
+    src: '/vocab-images/demeanour.webp',
+    clue: 'Calm, polite posture & warm smile',
+    clueTa: 'அமைதியான தோற்றமும் நன்னடத்தையும்',
   },
   deserted: {
     src: '/vocab-images/deserted.webp',
@@ -23,10 +42,40 @@ export const VOCAB_CARTOONS = {
     clue: 'Shaking head and thumbs down = No',
     clueTa: 'தலையசைத்து மறுப்பது = சம்மதம் இல்லை',
   },
+  eager: {
+    src: '/vocab-images/eager.webp',
+    clue: 'Raising hand excitedly in class',
+    clueTa: 'ஆர்வத்துடன் கையை உயர்த்துவது',
+  },
   emigrate: {
     src: '/vocab-images/emigrate.webp',
     clue: 'Flying away to live abroad',
     clueTa: 'வேறொரு நாட்டிற்கு வாழச் செல்வது',
+  },
+  engaging: {
+    src: '/vocab-images/engaging.webp',
+    clue: 'Absorbed in a fun glowing storybook',
+    clueTa: 'கவனத்தை ஈர்க்கும் சுவாரஸ்யமான புத்தகம்',
+  },
+  hawk: {
+    src: '/vocab-images/hawk.webp',
+    clue: 'Vendor calling out to sell fruit',
+    clueTa: 'தெருவில் உரக்கக் கூவி விற்பது',
+  },
+  humble: {
+    src: '/vocab-images/humble.webp',
+    clue: 'Politely helping a friend with books',
+    clueTa: 'பணிவுடன் மற்றவர்களுக்கு உதவுவது',
+  },
+  intrude: {
+    src: '/vocab-images/intrude.webp',
+    clue: 'Peeking into a room uninvited',
+    clueTa: 'அனுமதியின்றி உள்ளே நுழைவது',
+  },
+  nobility: {
+    src: '/vocab-images/nobility.webp',
+    clue: 'Helping an elder cross safely',
+    clueTa: 'உயர்ந்த குணமும் பெருந்தன்மையும்',
   },
   persuade: {
     src: '/vocab-images/persuade.webp',
@@ -62,6 +111,16 @@ export const VOCAB_CARTOONS = {
     src: '/vocab-images/tunic.webp',
     clue: 'Loose outer garment on a hanger',
     clueTa: 'தளர்வான மேலாடை (உடை)',
+  },
+  unmatched: {
+    src: '/vocab-images/unmatched.webp',
+    clue: 'Champion trophy on the #1 podium',
+    clueTa: 'ஒப்பற்ற, யாராலும் வெல்ல முடியாத சிறப்பு',
+  },
+  vestibule: {
+    src: '/vocab-images/vestibule.webp',
+    clue: 'Bright entrance lobby & front door',
+    clueTa: 'வீட்டின் நுழைவாயில் கூடம் (lobby)',
   },
   vexation: {
     src: '/vocab-images/vexation.webp',

@@ -71,10 +71,13 @@ def collect_texts() -> tuple[dict[str, str], dict[str, str]]:
         if key not in ta_items:
             ta_items[key] = clean
 
-    for word, _meaning_en, meaning_ta, syns, ex_en, _ex_ta, _diff in WORDS:
+    for word, meaning_en, meaning_ta, syns, ex_en, _ex_ta, _diff in WORDS:
         add_en(word)
+        add_en(meaning_en)
         for syn in syns:
             add_en(syn)
+        if len(syns) > 1:
+            add_en(", ".join(syns))
         add_en(ex_en)
         add_ta(meaning_ta)
 

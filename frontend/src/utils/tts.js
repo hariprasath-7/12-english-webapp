@@ -15,8 +15,8 @@ const VOICE_STORAGE_KEY = 'padikkalam_tts_voice_v2';
 const AUTOPLAY_STORAGE_KEY = 'padikkalam_tts_autoplay_v2';
 const CACHE_NAME = 'padikkalam-audio-v1';
 const FETCH_TIMEOUT_MS = 1500;
-const MAX_BUFFER_CACHE = 100;
-const MAX_CONCURRENT_PRELOADS = 2;
+const MAX_BUFFER_CACHE = 350;
+const MAX_CONCURRENT_PRELOADS = 6;
 
 export const VOICE_SPEEDS = [
   { id: 'slow', label: 'Slow', rate: 0.78, synthRate: 0.72 },
@@ -519,25 +519,44 @@ function drainPreloadQueue() {
   }
 }
 
-/** Gently preload a clip (max 2 parallel fetches, never chokes active playback). */
-export function preloadAudioClip(text, { voiceName, lang = 'en' } = {}) {
+/** Gently preload a clip (max 6 parallel HTTP/2 fetches, never chokes active playback). */
+export function preloadAudioClip(text, { voiceName, lang = 'en', priority = false } = {}) {
   if (typeof window === 'undefined' || !text || !getAudioContext()) return;
   const url = getClipUrl(text, lang, voiceName || getSavedVoiceName());
-  if (!url || bufferCache.has(url) || inFlight.has(url) || preloadQueue.includes(url)) return;
-  preloadQueue.push(url);
+  if (!url || bufferCache.has(url) || inFlight.has(url)) return;
+  const existingIdx = preloadQueue.indexOf(url);
+  if (existingIdx !== -1) {
+    if (priority && existingIdx > 0) {
+      preloadQueue.splice(existingIdx, 1);
+      preloadQueue.unshift(url);
+    }
+    return;
+  }
+  if (priority) preloadQueue.unshift(url);
+  else preloadQueue.push(url);
   drainPreloadQueue();
 }
 
 /** Gently preload a small list of clips (e.g., current card + next card). */
-export function preloadAudioBatch(items, { voiceName } = {}) {
+export function preloadAudioBatch(items, { voiceName, priority = false } = {}) {
   if (typeof window === 'undefined' || !Array.isArray(items) || !getAudioContext()) return;
   const resolvedVoice = voiceName || getSavedVoiceName();
-  for (const item of items) {
+  // Push priority items in reverse order to unshift so first item stays at head of queue
+  const list = priority ? [...items].reverse() : items;
+  for (const item of list) {
     if (!item) continue;
     if (typeof item === 'string') {
-      preloadAudioClip(item, { voiceName: resolvedVoice, lang: 'en' });
+      preloadAudioClip(item, { voiceName: resolvedVoice, lang: 'en', priority });
     } else if (item.text) {
-      preloadAudioClip(item.text, { voiceName: resolvedVoice, lang: item.lang || 'en' });
+      preloadAudioClip(item.text, { voiceName: resolvedVoice, lang: item.lang || 'en', priority });
     }
   }
+}
+
+/**
+ * Eagerly preload everything currently visible on screen (highest priority).
+ * Used when entering a Test question, Quick Quiz, Match round, or Flashcard.
+ */
+export function preloadAudioPriority(items, { voiceName } = {}) {
+  preloadAudioBatch(items, { voiceName, priority: true });
 }

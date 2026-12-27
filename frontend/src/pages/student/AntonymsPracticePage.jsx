@@ -29,6 +29,7 @@ import {
   getSavedVoiceSpeed,
   preloadAudioBatch,
   preloadAudioClip,
+  preloadAudioPriority,
   setSavedVoiceSpeed,
   speakAnswerThenTamil,
   speakTamil,
@@ -427,7 +428,7 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
   const [quizFeedback, setQuizFeedback] = useState(null);
   const [showHint, setShowHint] = useState(false);
 
-  // Preload all 5 words, opposites, and Tamil meanings in this set for 0ms instant playback.
+  // Preload all 5 words, opposites, examples, and Tamil meanings in this set for 0ms instant playback.
   useEffect(() => {
     if (!Array.isArray(setWords) || setWords.length === 0) return;
     const batch = [];
@@ -436,8 +437,9 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
       if (w.antonym_display) batch.push({ text: w.antonym_display, lang: 'en' });
       if (w.meaning_ta) batch.push({ text: w.meaning_ta, lang: 'ta' });
       if (w.antonym_meaning_ta) batch.push({ text: w.antonym_meaning_ta, lang: 'ta' });
+      if (w.example_sentence) batch.push({ text: w.example_sentence, lang: 'en' });
     }
-    preloadAudioBatch(batch);
+    preloadAudioPriority(batch);
   }, [setWords]);
 
   if (setWords.length === 0) {
@@ -1290,18 +1292,23 @@ function AntonymTestMode({ setNumber, setWords, allWords, totalWordsCount, speed
   const [answers, setAnswers] = useState({});
   const [showHint, setShowHint] = useState(false);
 
-  // Preload all 5 words, opposites, and Tamil meanings in this set for 0ms instant playback.
+  // Preload all Test Mode words + ALL 4 options for every question in this set for 0ms instant playback!
   useEffect(() => {
-    if (!Array.isArray(setWords) || setWords.length === 0) return;
-    const batch = [];
-    for (const w of setWords) {
-      batch.push({ text: w.word, lang: 'en' });
-      if (w.antonym_display) batch.push({ text: w.antonym_display, lang: 'en' });
-      if (w.meaning_ta) batch.push({ text: w.meaning_ta, lang: 'ta' });
-      if (w.antonym_meaning_ta) batch.push({ text: w.antonym_meaning_ta, lang: 'ta' });
+    if (!Array.isArray(questions) || questions.length === 0) return;
+    const priority = [];
+    for (const qItem of questions.slice(idx, idx + 2)) {
+      if (qItem.word) priority.push({ text: qItem.word, lang: 'en' });
+      for (const opt of qItem.options || []) priority.push({ text: opt, lang: 'en' });
+      if (qItem.hint_meaning_ta) priority.push({ text: qItem.hint_meaning_ta, lang: 'ta' });
     }
-    preloadAudioBatch(batch);
-  }, [setWords]);
+    preloadAudioPriority(priority);
+    const bg = [];
+    for (const qItem of questions.slice(idx + 2)) {
+      if (qItem.word) bg.push({ text: qItem.word, lang: 'en' });
+      for (const opt of qItem.options || []) bg.push({ text: opt, lang: 'en' });
+    }
+    if (bg.length) preloadAudioBatch(bg);
+  }, [questions, idx]);
   const [result, setResult] = useState(null);
   const [isRepeat, setIsRepeat] = useState(false);
   const [sessionCorrect, setSessionCorrect] = useState(0);
