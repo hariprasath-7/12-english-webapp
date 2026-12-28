@@ -4,7 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeftRight,
   BookOpen,
+  BookText,
   FileText,
+  GitBranch,
   GraduationCap,
   Headphones,
   Keyboard,
@@ -33,6 +35,18 @@ const EXAM_DRAWER_ITEMS = [
     label: 'Poem Q&A, Figures & ERC',
     desc: '6 Poems · Q.21–26 & Q.31–33',
     icon: Sparkles,
+  },
+  {
+    to: '/prose-qa',
+    label: 'Prose Q&A (2 Marks)',
+    desc: 'Units 1–6 · Q.34–36 with keywords',
+    icon: BookText,
+  },
+  {
+    to: '/grammar',
+    label: 'Grammar (2 Marks)',
+    desc: 'Conditional, Voice & Transform · Q.28–30',
+    icon: GitBranch,
   },
   {
     to: '/paragraphs',
@@ -97,7 +111,7 @@ export default function StudentLayout() {
   const [refreshing, setRefreshing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [examDrawerOpen, setExamDrawerOpen] = useState(false);
-  const isExamActive = ['/one-marks', '/poetry', '/paragraphs', '/spelling'].some((p) =>
+  const isExamActive = ['/one-marks', '/poetry', '/prose-qa', '/grammar', '/paragraphs', '/spelling'].some((p) =>
     location.pathname.startsWith(p),
   );
 
@@ -153,6 +167,8 @@ export default function StudentLayout() {
               Exam Practice
             </p>
             <SidebarLink to="/poetry" icon={Sparkles} label="Poem Q&A" />
+            <SidebarLink to="/prose-qa" icon={BookText} label="Prose Q&A" />
+            <SidebarLink to="/grammar" icon={GitBranch} label="Grammar" />
             <SidebarLink to="/paragraphs" icon={FileText} label="5-Mark Paragraphs" />
           </div>
 

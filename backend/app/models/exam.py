@@ -39,7 +39,7 @@ class ExamAttempt(Base, UUIDMixin):
     student_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    # 'paragraph' | 'poetry_qa' | 'grammar'
+    # 'paragraph' | 'poetry_qa' | 'prose_qa' | 'grammar'
     item_kind: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     item_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     # 'story_card' | 'fill_keyword' | 'put_in_order' | 'self_check' | 'mcq' | 'sentence_build'
@@ -52,7 +52,10 @@ class ExamAttempt(Base, UUIDMixin):
     )
 
     __table_args__ = (
-        CheckConstraint("item_kind IN ('paragraph', 'poetry_qa', 'grammar')", name="ck_exam_attempts_item_kind"),
+        CheckConstraint(
+            "item_kind IN ('paragraph', 'poetry_qa', 'prose_qa', 'grammar')",
+            name="ck_exam_attempts_item_kind",
+        ),
         Index("ix_exam_attempts_student_kind", "student_id", "item_kind"),
     )
 
@@ -107,4 +110,52 @@ class OneMarkItem(Base, UUIDMixin, TimestampMixin):
     __table_args__ = (
         CheckConstraint("status IN ('draft', 'published')", name="ck_one_mark_items_status"),
         Index("ix_one_mark_items_status_topic", "status", "topic"),
+    )
+
+
+class ProseQaItem(Base, UUIDMixin, TimestampMixin):
+    __tablename__ = "prose_qa_items"
+
+    slug: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
+    unit_number: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    unit_title: Mapped[str] = mapped_column(String(160), nullable=False)
+    author: Mapped[str | None] = mapped_column(String(160))
+    order_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    answer_ta: Mapped[str | None] = mapped_column(Text)
+    keywords: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    options: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="published", server_default="published")
+
+    __table_args__ = (
+        CheckConstraint("status IN ('draft', 'published')", name="ck_prose_qa_items_status"),
+        Index("ix_prose_qa_items_status_unit", "status", "unit_number"),
+    )
+
+
+class GrammarItem(Base, UUIDMixin, TimestampMixin):
+    __tablename__ = "grammar_items"
+
+    slug: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
+    # 'conditional' (Q.28) | 'voice_rule' (Q.29 formulas) | 'voice' (Q.29) | 'transform' (Q.30)
+    topic: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    question_no: Mapped[str] = mapped_column(String(20), nullable=False)
+    order_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    group_label: Mapped[str | None] = mapped_column(String(100))
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    instruction: Mapped[str | None] = mapped_column(String(160))
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    explanation_ta: Mapped[str | None] = mapped_column(Text)
+    rule_tip: Mapped[str | None] = mapped_column(Text)
+    options: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="published", server_default="published")
+
+    __table_args__ = (
+        CheckConstraint(
+            "topic IN ('conditional', 'voice_rule', 'voice', 'transform')",
+            name="ck_grammar_items_topic",
+        ),
+        CheckConstraint("status IN ('draft', 'published')", name="ck_grammar_items_status"),
+        Index("ix_grammar_items_status_topic", "status", "topic"),
     )

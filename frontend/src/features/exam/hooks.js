@@ -43,3 +43,21 @@ export function useOneMarkItems() {
     gcTime: 24 * 60 * 60 * 1000,
   });
 }
+
+export function useProseQaItems() {
+  return useQuery({
+    queryKey: ['exam', 'prose-qa'],
+    queryFn: examService.listProseQa,
+    staleTime: 30 * 60 * 1000,
+    gcTime: 24 * 60 * 60 * 1000,
+  });
+}
+
+export function useGrammarItems() {
+  return useQuery({
+    queryKey: ['exam', 'grammar'],
+    queryFn: examService.listGrammar,
+    staleTime: 30 * 60 * 1000,
+    gcTime: 24 * 60 * 60 * 1000,
+  });
+}

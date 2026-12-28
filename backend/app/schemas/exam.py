@@ -30,7 +30,7 @@ class ExamParagraphOut(BaseModel):
 
 
 class ExamAttemptIn(BaseModel):
-    item_kind: str = Field(pattern="^(paragraph|poetry_qa|grammar)$")
+    item_kind: str = Field(pattern="^(paragraph|poetry_qa|prose_qa|grammar)$")
     item_id: uuid.UUID
     activity_type: str = Field(max_length=30)
     score: int | None = None
@@ -79,4 +79,33 @@ class OneMarkItemOut(BaseModel):
     meaning_ta: str | None = None
     group_label: str | None = None
     hint: str | None = None
+    options: list[str] = Field(default_factory=list)
+
+
+class ProseQaItemOut(BaseModel):
+    prose_qa_id: uuid.UUID
+    slug: str
+    unit_number: int
+    unit_title: str
+    author: str | None = None
+    order_index: int
+    question: str
+    answer: str
+    answer_ta: str | None = None
+    keywords: list[str] = Field(default_factory=list)
+    options: list[str] = Field(default_factory=list)
+
+
+class GrammarItemOut(BaseModel):
+    grammar_id: uuid.UUID
+    slug: str
+    topic: str
+    question_no: str
+    order_index: int
+    group_label: str | None = None
+    prompt: str
+    instruction: str | None = None
+    answer: str
+    explanation_ta: str | None = None
+    rule_tip: str | None = None
     options: list[str] = Field(default_factory=list)

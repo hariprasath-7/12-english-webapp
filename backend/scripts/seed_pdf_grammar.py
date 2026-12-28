@@ -1,0 +1,927 @@
+"""Seed Grammar 2-Mark items (Q.28-30, PDF pages 22-25) — 59 items.
+
+Topics:
+  - conditional (Q.28): 10 inversion sentences (Had / Were / Should) — all 6 unanswered PDF lines completed
+  - voice_rule  (Q.29): 10 Active -> Passive tense formula cheat-sheet cards
+  - voice       (Q.29): 20 worked Active <-> Passive sentences (minor PDF typos cleaned)
+  - transform   (Q.30): 19 Simple / Compound / Complex & Combine sentence items
+
+Run from backend/: ../.venv/Scripts/python.exe scripts/seed_pdf_grammar.py
+"""
+
+import random
+import sys
+from pathlib import Path
+
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(BACKEND_ROOT))
+
+from sqlalchemy import select  # noqa: E402
+
+from app.core.database import SessionLocal  # noqa: E402
+from app.models.exam import GrammarItem  # noqa: E402
+
+# Tuple: (topic, question_no, group_label, prompt, instruction, answer, explanation_ta, rule_tip, distractors)
+GRAMMAR_DATA: list[tuple[str, str, str, str, str, str, str, str, list[str]]] = [
+    # ===== Q.28 CONDITIONAL INVERSION (10) =====
+    (
+        "conditional",
+        "Q.28",
+        "Invert using Had / Were / Should",
+        "If I had called him, he would have come.",
+        "Rewrite making an inversion (begin with Had).",
+        "Had I called him, he would have come.",
+        "If-ஐ நீக்கிவிட்டு 'had'-ஐ முதலில் கொண்டு வரவும்.",
+        "If + S + had + V3  →  Had + S + V3",
+        [
+            "If had I called him, he would have come.",
+            "Were I called him, he would have come.",
+            "Should I call him, he would have come.",
+        ],
+    ),
+    (
+        "conditional",
+        "Q.28",
+        "Invert using Had / Were / Should",
+        "If I were a spider, I would weave webs.",
+        "Rewrite making an inversion (begin with Were).",
+        "Were I a spider, I would weave webs.",
+        "If-ஐ நீக்கிவிட்டு 'were'-ஐ முதலில் கொண்டு வரவும்.",
+        "If + S + were  →  Were + S",
+        [
+            "Had I been a spider, I would weave webs.",
+            "Was I a spider, I would weave webs.",
+            "Should I be a spider, I would weave webs.",
+        ],
+    ),
+    (
+        "conditional",
+        "Q.28",
+        "Invert using Had / Were / Should",
+        "If Mary had an umbrella, she would lend it to me.",
+        "Rewrite making an inversion (begin with Had).",
+        "Had Mary an umbrella, she would lend it to me.",
+        "If-ஐ நீக்கிவிட்டு 'had'-ஐ முதலில் கொண்டு வரவும்.",
+        "If + S + had + noun  →  Had + S + noun",
+        [
+            "Were Mary had an umbrella, she would lend it to me.",
+            "Has Mary an umbrella, she would lend it to me.",
+            "If had Mary an umbrella, she would lend it to me.",
+        ],
+    ),
+    (
+        "conditional",
+        "Q.28",
+        "Invert using Had / Were / Should",
+        "If I were you, I would accept this offer.",
+        "Rewrite making an inversion (begin with Were).",
+        "Were I you, I would accept this offer.",
+        "If-ஐ நீக்கிவிட்டு 'were'-ஐ முதலில் கொண்டு வரவும்.",
+        "If + S + were  →  Were + S",
+        [
+            "Had I you, I would accept this offer.",
+            "Was I you, I would accept this offer.",
+            "Should I were you, I would accept this offer.",
+        ],
+    ),
+    (
+        "conditional",
+        "Q.28",
+        "Invert using Had / Were / Should",
+        "If I had won the lottery, I would have donated it.",
+        "Rewrite making an inversion (begin with Had).",
+        "Had I won the lottery, I would have donated it.",
+        "If-ஐ நீக்கிவிட்டு 'had'-ஐ முதலில் கொண்டு வரவும்.",
+        "If + S + had + V3  →  Had + S + V3",
+        [
+            "Were I won the lottery, I would have donated it.",
+            "Did I win the lottery, I would have donated it.",
+            "Should I won the lottery, I would have donated it.",
+        ],
+    ),
+    (
+        "conditional",
+        "Q.28",
+        "Begin with Had / Were / Should",
+        "If Muthu had not driven so fast, I would not have slid into the trees.",
+        "Begin the sentence with Had.",
+        "Had Muthu not driven so fast, I would not have slid into the trees.",
+        "'If Muthu had not' என்பது 'Had Muthu not' என மாறும்.",
+        "If + S + had not + V3  →  Had + S + not + V3",
+        [
+            "Had not Muthu driven so fast, I would not have slid into the trees.",
+            "Were Muthu not driven so fast, I would not have slid into the trees.",
+            "Should Muthu not driven so fast, I would not have slid into the trees.",
+        ],
+    ),
+    (
+        "conditional",
+        "Q.28",
+        "Begin with Had / Were / Should",
+        "If Raj were a sculptor, he would make beautiful idols.",
+        "Begin the sentence with Were.",
+        "Were Raj a sculptor, he would make beautiful idols.",
+        "'If Raj were' என்பது 'Were Raj' என மாறும். (sculptor = சிற்பி)",
+        "If + S + were  →  Were + S",
+        [
+            "Had Raj been a sculptor, he would make beautiful idols.",
+            "Was Raj a sculptor, he would make beautiful idols.",
+            "If were Raj a sculptor, he would make beautiful idols.",
+        ],
+    ),
+    (
+        "conditional",
+        "Q.28",
+        "Begin with Had / Were / Should",
+        "If Ravi had played well, he would have won the match.",
+        "Begin the sentence with Had.",
+        "Had Ravi played well, he would have won the match.",
+        "'If Ravi had played' என்பது 'Had Ravi played' என மாறும்.",
+        "If + S + had + V3  →  Had + S + V3",
+        [
+            "Were Ravi played well, he would have won the match.",
+            "Should Ravi played well, he would have won the match.",
+            "If had Ravi played well, he would have won the match.",
+        ],
+    ),
+    (
+        "conditional",
+        "Q.28",
+        "Begin with Had / Were / Should",
+        "If I were a bird, I would fly.",
+        "Begin the sentence with Were.",
+        "Were I a bird, I would fly.",
+        "'If I were a bird' என்பது 'Were I a bird' என மாறும்.",
+        "If + S + were  →  Were + S",
+        [
+            "Had I a bird, I would fly.",
+            "Should I a bird, I would fly.",
+            "Was I a bird, I would fly.",
+        ],
+    ),
+    (
+        "conditional",
+        "Q.28",
+        "Begin with Had / Were / Should",
+        "If I had studied well, I would have scored high.",
+        "Begin the sentence with Had.",
+        "Had I studied well, I would have scored high.",
+        "'If I had studied' என்பது 'Had I studied' என மாறும்.",
+        "If + S + had + V3  →  Had + S + V3",
+        [
+            "Were I studied well, I would have scored high.",
+            "Did I study well, I would have scored high.",
+            "Should I studied well, I would have scored high.",
+        ],
+    ),
+    # ===== Q.29 ACTIVE -> PASSIVE RULES (10) =====
+    (
+        "voice_rule",
+        "Q.29",
+        "Simple Present",
+        "eat / eats",
+        "Passive verb form",
+        "is / am / are + eaten",
+        "நிகழ்காலம்: is / am / are + V3",
+        "V1 / V1+s  →  is/am/are + V3",
+        ["was / were + eaten", "is / am / are + being + eaten", "has / have + been + eaten"],
+    ),
+    (
+        "voice_rule",
+        "Q.29",
+        "Simple Past",
+        "ate",
+        "Passive verb form",
+        "was / were + eaten",
+        "இறந்தகாலம்: was / were + V3",
+        "V2  →  was/were + V3",
+        ["is / am / are + eaten", "had been + eaten", "was / were + being + eaten"],
+    ),
+    (
+        "voice_rule",
+        "Q.29",
+        "Present Continuous",
+        "is / am / are + eating",
+        "Passive verb form",
+        "is / am / are + being + eaten",
+        "தொடர் நிகழ்காலம்: 'being' சேர்க்கவும்",
+        "is/am/are + V-ing  →  is/am/are + being + V3",
+        ["is / am / are + eaten", "was / were + being + eaten", "has / have + been + eaten"],
+    ),
+    (
+        "voice_rule",
+        "Q.29",
+        "Past Continuous",
+        "was / were + eating",
+        "Passive verb form",
+        "was / were + being + eaten",
+        "தொடர் இறந்தகாலம்: was/were + being + V3",
+        "was/were + V-ing  →  was/were + being + V3",
+        ["was / were + eaten", "had been + eaten", "is / am / are + being + eaten"],
+    ),
+    (
+        "voice_rule",
+        "Q.29",
+        "Present Perfect",
+        "has / have + eaten",
+        "Passive verb form",
+        "has / have + been + eaten",
+        "முழுமை நிகழ்காலம்: 'been' சேர்க்கவும்",
+        "has/have + V3  →  has/have + been + V3",
+        ["has / have + being + eaten", "had been + eaten", "is / am / are + eaten"],
+    ),
+    (
+        "voice_rule",
+        "Q.29",
+        "Past Perfect",
+        "had eaten",
+        "Passive verb form",
+        "had been eaten",
+        "முழுமை இறந்தகாலம்: had + been + V3",
+        "had + V3  →  had + been + V3",
+        ["was / were + eaten", "has / have + been + eaten", "had being eaten"],
+    ),
+    (
+        "voice_rule",
+        "Q.29",
+        "Future Perfect",
+        "will have eaten",
+        "Passive verb form",
+        "will have been eaten",
+        "முழுமை எதிர்காலம்: will have + been + V3",
+        "will have + V3  →  will have + been + V3",
+        ["will be eaten", "will have being eaten", "would have been eaten"],
+    ),
+    (
+        "voice_rule",
+        "Q.29",
+        "Simple Future",
+        "will eat",
+        "Passive verb form",
+        "will be eaten",
+        "எதிர்காலம்: will + be + V3",
+        "will + V1  →  will + be + V3",
+        ["will have been eaten", "is / am / are + eaten", "will being eaten"],
+    ),
+    (
+        "voice_rule",
+        "Q.29",
+        "Imperative (Positive)",
+        "V + O (e.g. Open the door.)",
+        "Passive form",
+        "Let + O + be + V3",
+        "கட்டளை வாக்கியம்: Let + object + be + V3",
+        "V + O  →  Let + O + be + V3",
+        ["Let + O + not + be + V3", "O + is + V3", "O + will be + V3"],
+    ),
+    (
+        "voice_rule",
+        "Q.29",
+        "Imperative (Negative)",
+        "Don't + V + O",
+        "Passive form",
+        "Let + O + not + be + V3",
+        "எதிர்மறை கட்டளை: Let + O + not + be + V3",
+        "Don't + V + O  →  Let + O + not + be + V3",
+        ["Let + O + be + V3", "Do not + O + be + V3", "O + was not + V3"],
+    ),
+    # ===== Q.29 WORKED VOICE SENTENCES (20) =====
+    (
+        "voice",
+        "Q.29",
+        "Active → Passive",
+        "Gayathri gave a set of pens to Mani.",
+        "Change the voice.",
+        "A set of pens was given by Gayathri to Mani.",
+        "Past tense 'gave' → 'was given' ('a set' ஒருமை).",
+        "Simple Past: was/were + V3",
+        [
+            "A set of pens is given by Gayathri to Mani.",
+            "A set of pens had been given by Gayathri to Mani.",
+            "Gayathri was given a set of pens by Mani.",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Passive → Active",
+        "By whom will the new stadium be built?",
+        "Change the voice.",
+        "Who will build the new stadium?",
+        "'By whom' → 'Who', 'will be built' → 'will build'.",
+        "By whom + will + be + V3  →  Who + will + V1",
+        [
+            "Who will be built the new stadium?",
+            "By whom will build the new stadium?",
+            "Who built the new stadium?",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Passive → Active",
+        "Where will the holidays be spent by your family?",
+        "Change the voice.",
+        "Where will your family spend the holidays?",
+        "'will be spent' → 'will spend'.",
+        "Where + will + O + be + V3  →  Where + will + S + V1 + O",
+        [
+            "Where will your family be spent the holidays?",
+            "Where did your family spend the holidays?",
+            "Where does your family spend the holidays?",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Active → Passive",
+        "They offered the job to Sundari.",
+        "Change the voice.",
+        "The job was offered by them to Sundari.",
+        "'offered' → 'was offered', 'they' → 'by them'.",
+        "Simple Past: was/were + V3",
+        [
+            "The job is offered by them to Sundari.",
+            "The job has been offered by them to Sundari.",
+            "The job was offer by them to Sundari.",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Passive → Active",
+        "Could some money be lent to me by your father?",
+        "Change the voice.",
+        "Could your father lend me some money?",
+        "'Could ... be lent' → 'Could ... lend'.",
+        "Could + O + be + V3  →  Could + S + V1 + O",
+        [
+            "Could your father lent me some money?",
+            "Can your father lend me some money?",
+            "Could some money lend your father to me?",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Passive → Active",
+        "Let the door not be opened.",
+        "Change the voice.",
+        "Don't open the door.",
+        "'Let ... not be opened' → 'Don't open'.",
+        "Let + O + not + be + V3  →  Don't + V1 + O",
+        ["Open the door.", "Do not be open the door.", "Never let the door open."],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Active → Passive",
+        "Sophia sold her old car to Selvi.",
+        "Change the voice.",
+        "Sophia's old car was sold by her to Selvi.",
+        "'sold' → 'was sold'.",
+        "Simple Past: was/were + V3",
+        [
+            "Sophia's old car is sold by her to Selvi.",
+            "Sophia's old car had been sold by her to Selvi.",
+            "Sophia's old car was sell by her to Selvi.",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Active → Passive",
+        "Don't touch the electric wire with bare hands.",
+        "Change the voice.",
+        "Let not the electric wire be touched with bare hands.",
+        "எதிர்மறை கட்டளை: Let not + O + be + V3.",
+        "Don't + V + O  →  Let not + O + be + V3",
+        [
+            "Let the electric wire be touched with bare hands.",
+            "The electric wire should touch with bare hands.",
+            "Don't be touched the electric wire with bare hands.",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Active → Passive",
+        "I cannot agree to your proposal.",
+        "Change the voice.",
+        "Your proposal cannot be agreed to by me.",
+        "'agree to' என்ற preposition-ஐ விடாமல் 'agreed to' என எழுதவும்.",
+        "cannot + V1  →  cannot + be + V3",
+        [
+            "Your proposal cannot be agreed by me.",
+            "Your proposal could not be agreed to by me.",
+            "Your proposal is not agreed to by me.",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Active → Passive",
+        "Kindly complete the assignment in time.",
+        "Change the voice.",
+        "Let the assignment be kindly completed in time.",
+        "'Kindly' இருப்பதால் request/command passive: Let ... be kindly completed.",
+        "Kindly + V + O  →  Let + O + be + kindly + V3",
+        [
+            "The assignment kindly completed in time.",
+            "Let the assignment completed kindly in time.",
+            "You are ordering to complete the assignment in time.",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Passive → Active",
+        "Raman is known to me since childhood.",
+        "Change the voice.",
+        "I know Raman since childhood.",
+        "'is known to me' → 'I know' (Simple Present).",
+        "is/am/are + known to + me  →  I know",
+        ["I knew Raman since childhood.", "I have known Raman since childhood.", "I am knowing Raman since childhood."],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Active → Passive",
+        "Don't insult the poor and weak.",
+        "Change the voice.",
+        "Let not the poor and weak be insulted.",
+        "எதிர்மறை கட்டளை: Let not + O + be + V3.",
+        "Don't + V + O  →  Let not + O + be + V3",
+        [
+            "Let the poor and weak be insulted.",
+            "The poor and weak are not insulted.",
+            "Let not the poor and weak insulted.",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Active → Passive",
+        "Who has broken the chair?",
+        "Change the voice.",
+        "By whom has the chair been broken?",
+        "'Who' → 'By whom', 'has broken' → 'has been broken'.",
+        "Who + has + V3  →  By whom + has + O + been + V3",
+        [
+            "By whom was the chair broken?",
+            "Who has been broken the chair?",
+            "By whom has the chair being broken?",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Passive → Active",
+        "His shoulder was hurt in an accident.",
+        "Change the voice.",
+        "He hurt his shoulder in an accident.",
+        "'was hurt' → 'hurt' (hurt-இன் V1, V2, V3 மூன்றும் ஒன்றே).",
+        "was + V3  →  V2",
+        [
+            "He hurted his shoulder in an accident.",
+            "His shoulder hurt him in an accident.",
+            "He has hurt his shoulder in an accident.",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Passive → Active",
+        "It is time for the bell to be rung.",
+        "Change the voice.",
+        "It is time for the bell to ring.",
+        "'to be rung' → 'to ring'.",
+        "to be + V3  →  to + V1",
+        [
+            "It is time to be ringing the bell.",
+            "It was time for the bell to ring.",
+            "It is time for the bell to rang.",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Active → Passive",
+        "We wish you forget this episode.",
+        "Change the voice.",
+        "We wish this episode is forgotten by you.",
+        "'forget' → 'is forgotten by you'.",
+        "V1  →  is/am/are + V3",
+        [
+            "We wish this episode was forgotten by you.",
+            "We wish you are forgotten by this episode.",
+            "We wish this episode forget by you.",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Active → Passive",
+        "They would not have done this shameful act.",
+        "Change the voice.",
+        "This shameful act would not have been done by them.",
+        "'would not have done' → 'would not have been done'.",
+        "would not have + V3  →  would not have been + V3",
+        [
+            "This shameful act would not be done by them.",
+            "This shameful act had not been done by them.",
+            "This shameful act would not have being done by them.",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Active → Passive",
+        "How do you know my uncle?",
+        "Change the voice.",
+        "How is my uncle known to you?",
+        "'know' வினைக்கு passive-இல் 'known to' பயன்படுத்த வேண்டும்.",
+        "do/does + S + know  →  is/am/are + O + known to + S",
+        [
+            "How was my uncle known by you?",
+            "How is my uncle know by you?",
+            "How did you known my uncle?",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Passive → Active",
+        "It is believed that he is an honest man.",
+        "Change the voice.",
+        "People believe that he is an honest man.",
+        "'It is believed' என்றால் பொதுமக்கள் நம்புகிறார்கள் → 'People believe'.",
+        "It is believed that...  →  People believe that...",
+        [
+            "He believed that people are honest.",
+            "People believed that he is an honest man.",
+            "It believes that he is an honest man.",
+        ],
+    ),
+    (
+        "voice",
+        "Q.29",
+        "Passive → Active",
+        "My request was acceded to by the authorities.",
+        "Change the voice.",
+        "The authorities acceded to my request.",
+        "'was acceded to' → 'acceded to' (to-ஐ விடக் கூடாது).",
+        "was + V3 + prep  →  V2 + prep",
+        [
+            "The authorities accede to my request.",
+            "My request acceded to the authorities.",
+            "The authorities were acceded my request.",
+        ],
+    ),
+    # ===== Q.30 SIMPLE / COMPOUND / COMPLEX & COMBINE (19) =====
+    (
+        "transform",
+        "Q.30",
+        "Transform Sentence",
+        "Besides being a singer, she is also a dancer.",
+        "Rewrite as a Compound sentence.",
+        "She is a singer and she is also a dancer.",
+        "'Besides being' (Simple) → 'and ... also' (Compound).",
+        "Besides being  ↔  not only...but also / and...also",
+        [
+            "She is a singer, though she is also a dancer.",
+            "As she is a singer, she is also a dancer.",
+            "Being a singer, she is also a dancer.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Transform Sentence",
+        "Praveen ran into the field so that he might congratulate the winners.",
+        "Rewrite as a Simple sentence.",
+        "Praveen ran into the field to congratulate the winners.",
+        "'so that he might' (Complex) → 'to + V1' (Simple).",
+        "so that + S + might + V1  →  to + V1",
+        [
+            "Praveen ran into the field and congratulated the winners.",
+            "Praveen ran into the field because he congratulated the winners.",
+            "Praveen ran into the field congratulating that winners.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Transform Sentence",
+        "The mountain was steep, but he was able to climb it.",
+        "Rewrite as a Complex sentence.",
+        "Though the mountain was steep, he was able to climb it.",
+        "'but' (Compound) → 'Though' (Complex).",
+        "but  ↔  Though / Although / In spite of",
+        [
+            "In spite of the steep mountain, he was able to climb it.",
+            "The mountain was steep and he climbed it.",
+            "The mountain was steep so he was able to climb it.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Transform Sentence",
+        "Smita carried out the survey and presented her report.",
+        "Rewrite as a Simple sentence.",
+        "Carrying out the survey, Smita presented her report.",
+        "'carried out ... and' (Compound) → 'Carrying out ...' (Simple, V-ing).",
+        "V2 + and + V2  →  V-ing..., S + V2",
+        [
+            "After Smita carried out the survey, she presented her report.",
+            "Smita carried out the survey so she presented her report.",
+            "Though Smita carried out the survey, she presented her report.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Transform Sentence",
+        "Unless you have a valid passport, you cannot leave the country.",
+        "Rewrite as a Compound sentence.",
+        "You must have a valid passport, otherwise you cannot leave the country.",
+        "'Unless' (Complex) → 'must ... otherwise / or' (Compound).",
+        "Unless  ↔  must...otherwise / or",
+        [
+            "If you don't have a valid passport, you cannot leave the country.",
+            "Without a valid passport, you cannot leave the country.",
+            "Though you have a valid passport, you cannot leave the country.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Transform Sentence",
+        "This is not the way to answer.",
+        "Rewrite as a Complex sentence.",
+        "This is not the way that one must answer.",
+        "'to answer' (Simple) → 'that one must answer' (Complex).",
+        "Simple 'to + V1'  →  Complex 'that + clause'",
+        [
+            "This is not the way and you cannot answer.",
+            "Answering this way is not right.",
+            "This is not the way for answering.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Combine Pairs",
+        "I met a man at the party. He is the chairman of a computer firm.",
+        "Combine into a single sentence.",
+        "The man whom I met at the party is the chairman of a computer firm.",
+        "மனிதரைக் குறிப்பதால் 'whom / who' இணைப்புச்சொல்லைப் பயன்படுத்தவும்.",
+        "Person  →  who / whom",
+        [
+            "The man which I met at the party is the chairman of a computer firm.",
+            "I met a man at the party because he is the chairman of a computer firm.",
+            "The man whose I met at the party is the chairman of a computer firm.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Combine Pairs",
+        "Mahatma Gandhi stood for Ahimsa. The whole world knows it.",
+        "Combine into a single sentence.",
+        "The whole world knows that Mahatma Gandhi stood for Ahimsa.",
+        "'knows it' என்பதற்குப் பதில் 'knows that ...' என இணைக்கவும்.",
+        "Verb + it  →  Verb + that + clause",
+        [
+            "The whole world knows which Mahatma Gandhi stood for Ahimsa.",
+            "Mahatma Gandhi stood for Ahimsa though the whole world knows it.",
+            "The whole world knows who Mahatma Gandhi stood for Ahimsa.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Combine Pairs",
+        "Concentrate on your strengths. You will reap success in your life.",
+        "Combine into a single sentence.",
+        "If you concentrate on your strengths, you will reap success in your life.",
+        "நிபந்தனை இணைப்பு: 'If you concentrate..., you will...'",
+        "Action + Result  →  If + clause, will + V1",
+        [
+            "Unless you concentrate on your strengths, you will reap success in your life.",
+            "Though you concentrate on your strengths, you will reap success in your life.",
+            "When you concentrated on your strengths, you reap success in your life.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Combine Pairs",
+        "Consider all the facts once again. Then make your decision.",
+        "Combine into a single sentence.",
+        "Consider all the facts once again before making your decision.",
+        "'Then' என்பதற்குப் பதில் 'before + V-ing' பயன்படுத்தவும்.",
+        "First A. Then B.  →  A before + V-ing B",
+        [
+            "Consider all the facts once again after making your decision.",
+            "Consider all the facts once again unless making your decision.",
+            "Consider all the facts once again because making your decision.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Combine Pairs",
+        "A number of books are missing from the library. Measures should be taken to retrieve them.",
+        "Combine into a single sentence.",
+        "Measures should be taken to retrieve the books which are missing from the library.",
+        "புத்தகங்கள் (பொருள்) என்பதால் 'which' பயன்படுத்தவும்.",
+        "Things  →  which / that",
+        [
+            "Measures should be taken to retrieve the books who are missing from the library.",
+            "Measures should be taken to retrieve the books whose are missing from the library.",
+            "Measures should be taken to retrieve the books where are missing from the library.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Combine with Conjunction",
+        "The well was deep. Therefore, the fox could not get out of the well. (because)",
+        "Combine using 'because'.",
+        "The fox could not get out of the well because it was deep.",
+        "காரணத்தைக் கூற 'because' பயன்படுத்தவும்.",
+        "Result + because + Reason",
+        [
+            "The well was deep because the fox could not get out.",
+            "Because the fox could not get out, the well was deep.",
+            "The fox could not get out so because the well was deep.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Combine with Conjunction",
+        "The work was over. We went home. (when)",
+        "Combine using 'when'.",
+        "When the work was over, we went home.",
+        "நேரத்தைக் கூற 'when' (எப்போது) பயன்படுத்தவும்.",
+        "When + first action, second action",
+        [
+            "The work was over when we went home.",
+            "When we went home, the work was over.",
+            "Unless the work was over, we went home.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Combine with Conjunction",
+        "A library is a public place. We see a number of books kept there for reading. (where)",
+        "Combine using 'where'.",
+        "A library is a public place where we see a number of books kept for reading.",
+        "இடத்தைக் குறிக்க 'where' பயன்படுத்தவும் ('there' நீக்கவும்).",
+        "Place  →  where (drop 'there')",
+        [
+            "A library is a public place which we see a number of books kept there.",
+            "A library is a public place where we see a number of books kept there.",
+            "A library is a public place who we see a number of books kept for reading.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Combine with Conjunction",
+        "The culprit was caught. Immediately, he was taken to the police station. (as soon as)",
+        "Combine using 'as soon as'.",
+        "As soon as the culprit was caught, he was taken to the police station.",
+        "'Immediately' என்பதற்குப் பதில் 'As soon as' (உடனே) பயன்படுத்தவும்.",
+        "As soon as + action 1, action 2",
+        [
+            "As soon as the culprit was taken to the police station, he was caught.",
+            "The culprit was caught as soon as immediately taken to the police station.",
+            "Unless the culprit was caught, he was taken to the police station.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Combine with Conjunction",
+        "The boys were stealing mangoes from a grove. At that time, the owner of the grove came in. (while)",
+        "Combine using 'while'.",
+        "While the boys were stealing mangoes from the grove, the owner came in.",
+        "தொடர்ந்து நடக்கும் செயலின் போது → 'While + was/were + V-ing'.",
+        "While + past continuous, simple past",
+        [
+            "While the owner came in, the boys were stealing mangoes from the grove.",
+            "The boys were stealing mangoes while at that time the owner came in.",
+            "Though the boys were stealing mangoes from the grove, the owner came in.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Combine with Conjunction",
+        "Artificially flavoured juices are hazardous to health. Moreover, they lead to kidney problems. (and)",
+        "Combine using 'and'.",
+        "Artificially flavoured juices are hazardous to health and they lead to kidney problems.",
+        "'Moreover' என்பதற்குப் பதில் 'and' இணைப்புச்சொல்லைப் பயன்படுத்தவும்.",
+        "Sentence 1 + and + Sentence 2",
+        [
+            "Artificially flavoured juices are hazardous to health but they lead to kidney problems.",
+            "Artificially flavoured juices are hazardous to health because they lead to kidney problems.",
+            "Artificially flavoured juices are hazardous to health or they lead to kidney problems.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Combine with Conjunction",
+        "Adit has been promoted. Ranjan has been promoted. (as well as)",
+        "Combine using 'as well as'.",
+        "Adit as well as Ranjan has been promoted.",
+        "'as well as' வரும்போது முதல் எழுவாய் ('Adit' ஒருமை) படி 'has' பயன்படுத்தவும்.",
+        "Singular + as well as + noun  →  singular verb (has)",
+        [
+            "Adit as well as Ranjan have been promoted.",
+            "Adit as well as Ranjan are promoted.",
+            "Adit and as well as Ranjan has been promoted.",
+        ],
+    ),
+    (
+        "transform",
+        "Q.30",
+        "Combine with Conjunction",
+        "Caesar was declared emperor. The conspirators killed him. (After)",
+        "Combine using 'After'.",
+        "After Caesar was declared emperor, the conspirators killed him.",
+        "முதல் செயல் முடிந்த பிறகு இரண்டாவது நடந்தது → 'After + action 1, action 2'.",
+        "After + action 1, action 2",
+        [
+            "After the conspirators killed him, Caesar was declared emperor.",
+            "Before Caesar was declared emperor, the conspirators killed him.",
+            "Unless Caesar was declared emperor, the conspirators killed him.",
+        ],
+    ),
+]
+
+
+def build_records() -> list[dict]:
+    records: list[dict] = []
+    counters: dict[str, int] = {}
+
+    for idx, (topic, q_no, group_label, prompt, instruction, answer, exp_ta, rule_tip, distractors) in enumerate(
+        GRAMMAR_DATA
+    ):
+        counters[topic] = counters.get(topic, 0) + 1
+        slug = f"gram-{topic}-{counters[topic]:02d}"
+        rng = random.Random(f"gram-{slug}")
+        options = [answer] + list(distractors)
+        rng.shuffle(options)
+
+        records.append(
+            {
+                "slug": slug,
+                "topic": topic,
+                "question_no": q_no,
+                "order_index": idx + 1,
+                "group_label": group_label,
+                "prompt": prompt,
+                "instruction": instruction,
+                "answer": answer,
+                "explanation_ta": exp_ta,
+                "rule_tip": rule_tip,
+                "options": options,
+                "status": "published",
+            }
+        )
+
+    return records
+
+
+def seed() -> None:
+    records = build_records()
+    db = SessionLocal()
+    try:
+        existing = {row.slug: row for row in db.scalars(select(GrammarItem)).all()}
+        created = 0
+        updated = 0
+        for rec in records:
+            if rec["slug"] in existing:
+                row = existing[rec["slug"]]
+                for k, v in rec.items():
+                    setattr(row, k, v)
+                updated += 1
+            else:
+                db.add(GrammarItem(**rec))
+                created += 1
+        db.commit()
+        print(f"Seeded grammar_items: total={len(records)}, created={created}, updated={updated}")
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    seed()

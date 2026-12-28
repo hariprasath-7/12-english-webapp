@@ -10,14 +10,16 @@ from sqlalchemy.orm import Session
 from app.core.cache import cache_get, cache_set
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.models.exam import ExamAttempt, ExamParagraph, OneMarkItem, PoetryItem
+from app.models.exam import ExamAttempt, ExamParagraph, GrammarItem, OneMarkItem, PoetryItem, ProseQaItem
 from app.models.profile import Profile
 from app.schemas.exam import (
     ExamBatchAttemptsIn,
     ExamBatchAttemptsOut,
     ExamParagraphOut,
+    GrammarItemOut,
     OneMarkItemOut,
     PoetryItemOut,
+    ProseQaItemOut,
 )
 
 router = APIRouter(prefix="/exam", tags=["exam"])
@@ -25,6 +27,8 @@ router = APIRouter(prefix="/exam", tags=["exam"])
 PUBLISHED_PARAGRAPHS_CACHE_KEY = "exam:published_paragraphs"
 PUBLISHED_POETRY_CACHE_KEY = "exam:published_poetry"
 PUBLISHED_ONE_MARKS_CACHE_KEY = "exam:published_one_marks"
+PUBLISHED_PROSE_QA_CACHE_KEY = "exam:published_prose_qa"
+PUBLISHED_GRAMMAR_CACHE_KEY = "exam:published_grammar"
 
 
 def _published_paragraph_dicts(db: Session) -> list[dict]:
@@ -234,4 +238,83 @@ def list_one_mark_items(
         for r in rows
     ]
     cache_set(PUBLISHED_ONE_MARKS_CACHE_KEY, items, ttl_seconds=600.0)
+    return items
+
+
+@router.get("/prose-qa", response_model=list[ProseQaItemOut])
+def list_prose_qa_items(
+    response: Response,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[ProseQaItemOut]:
+    response.headers["Cache-Control"] = "private, max-age=60"
+    cached = cache_get(PUBLISHED_PROSE_QA_CACHE_KEY)
+    if cached is not None:
+        return cached
+    rows = (
+        db.scalars(
+            select(ProseQaItem)
+            .where(ProseQaItem.status == "published")
+            .order_by(ProseQaItem.unit_number.asc(), ProseQaItem.order_index.asc())
+        )
+        .unique()
+        .all()
+    )
+    items = [
+        ProseQaItemOut(
+            prose_qa_id=r.id,
+            slug=r.slug,
+            unit_number=r.unit_number,
+            unit_title=r.unit_title,
+            author=r.author,
+            order_index=r.order_index,
+            question=r.question,
+            answer=r.answer,
+            answer_ta=r.answer_ta,
+            keywords=list(r.keywords or []),
+            options=list(r.options or []),
+        )
+        for r in rows
+    ]
+    cache_set(PUBLISHED_PROSE_QA_CACHE_KEY, items, ttl_seconds=600.0)
+    return items
+
+
+@router.get("/grammar", response_model=list[GrammarItemOut])
+def list_grammar_items(
+    response: Response,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[GrammarItemOut]:
+    response.headers["Cache-Control"] = "private, max-age=60"
+    cached = cache_get(PUBLISHED_GRAMMAR_CACHE_KEY)
+    if cached is not None:
+        return cached
+    rows = (
+        db.scalars(
+            select(GrammarItem)
+            .where(GrammarItem.status == "published")
+            .order_by(GrammarItem.topic.asc(), GrammarItem.order_index.asc())
+        )
+        .unique()
+        .all()
+    )
+    items = [
+        GrammarItemOut(
+            grammar_id=r.id,
+            slug=r.slug,
+            topic=r.topic,
+            question_no=r.question_no,
+            order_index=r.order_index,
+            group_label=r.group_label,
+            prompt=r.prompt,
+            instruction=r.instruction,
+            answer=r.answer,
+            explanation_ta=r.explanation_ta,
+            rule_tip=r.rule_tip,
+            options=list(r.options or []),
+        )
+        for r in rows
+    ]
+    cache_set(PUBLISHED_GRAMMAR_CACHE_KEY, items, ttl_seconds=600.0)
     return items
