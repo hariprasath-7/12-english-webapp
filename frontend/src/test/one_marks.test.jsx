@@ -13,10 +13,19 @@ const MOCK_ONE_MARKS = [
     prompt: 'bus stop',
     answer: 'Noun + Verb',
     meaning_ta: 'பின்னொட்டு நிறைவு',
-    related_en: 'compound word, merged terms, combined phrase',
-    related_ta: 'ஒருங்கROUP சொற்கள், ஒன்றிணைந்த சொடுச்',
     hint: 'bus (Noun) + stop (Verb)',
     options: ['Noun + Verb', 'Noun + Noun', 'Gerund + Noun', 'Adverb + Verb'],
+  },
+  {
+    one_mark_id: 'om3',
+    slug: 'compound-002-cat-walking',
+    topic: 'compound',
+    order_index: 2,
+    prompt: 'cat walking',
+    answer: 'Noun + Gerund',
+    meaning_ta: null,
+    hint: 'cat (Noun) + walking (Gerund -ing)',
+    options: ['Noun + Gerund', 'Noun + Noun', 'Gerund + Noun', 'Adverb + Verb'],
   },
   {
     one_mark_id: 'om2',
@@ -26,7 +35,8 @@ const MOCK_ONE_MARKS = [
     prompt: 'CPU',
     answer: 'Central Processing Unit',
     meaning_ta: 'கம்ப்யூட்டர்āvரில்',
-    hint: 'Central Processing Unit',
+    group_label: 'Tech',
+    hint: 'Brain of computer',
     options: [
       'Central Processing Unit',
       'Global Positioning System',
@@ -37,7 +47,7 @@ const MOCK_ONE_MARKS = [
 ];
 
 describe('Drop 2: One-Marks Hub (15 PDF Topics)', () => {
-  it('searches, opens a topic, flips Study card, runs Quick Quiz, and opens Travel 3x player', async () => {
+  it('searches, opens a topic, flips Study card, shows related words, runs Quick Quiz, and opens Travel 3x player', async () => {
     const user = userEvent.setup();
     renderApp({
       route: '/one-marks',
@@ -57,6 +67,11 @@ describe('Drop 2: One-Marks Hub (15 PDF Topics)', () => {
     // Open Compound Words study cards
     await user.click(screen.getAllByRole('button', { name: /^Study$/i })[1]);
     expect(await screen.findByText('bus stop')).toBeInTheDocument();
+
+    // Related words (English + Tamil) are visible on the study card
+    expect(screen.getAllByText(/Related \(EN\)/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/தொடர்புடையவை \(TA\)/i).length).toBeGreaterThan(0);
+
     await user.click(screen.getByText(/Tap card to see answer/i));
     expect(screen.getByText(/bus \(Noun\) \+ stop \(Verb\)/i)).toBeInTheDocument();
 
@@ -68,5 +83,35 @@ describe('Drop 2: One-Marks Hub (15 PDF Topics)', () => {
     // Listen All 3x Travel player inline at top
     await user.click(screen.getByRole('button', { name: /Listen All 3×/i }));
     expect(await screen.findByRole('region', { name: /Travel audio player/i })).toBeInTheDocument();
+  });
+
+  it('plays the Match quiz end to end inside a topic', async () => {
+    const user = userEvent.setup();
+    renderApp({
+      route: '/one-marks',
+      token: 'student-token',
+      profile: STUDENT_PROFILE,
+      routes: [{ method: 'GET', path: '/api/v1/exam/one-marks', response: MOCK_ONE_MARKS }],
+    });
+
+    expect(await screen.findByText(/One-Marks Hub \(15 PDF Topics\)/i)).toBeInTheDocument();
+
+    // Open Compound Words -> Match tab
+    await user.click(screen.getAllByRole('button', { name: /^Study$/i })[1]);
+    expect(await screen.findByText('bus stop')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /4\. Match/i }));
+
+    expect(await screen.findByText(/Match Quiz/i)).toBeInTheDocument();
+    expect(screen.getByText(/Matched 0 \/ 2/i)).toBeInTheDocument();
+
+    // Match bus stop -> Noun + Verb, then cat walking -> Noun + Gerund
+    await user.click(screen.getByRole('button', { name: /^bus stop$/i }));
+    await user.click(screen.getByRole('button', { name: /^Noun \+ Verb$/i }));
+    expect(screen.getByText(/Matched 1 \/ 2/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^cat walking$/i }));
+    await user.click(screen.getByRole('button', { name: /^Noun \+ Gerund$/i }));
+
+    expect(await screen.findByText(/Round complete!/i)).toBeInTheDocument();
   });
 });

@@ -25,6 +25,7 @@ import {
   SUMMARY_STEPS,
 } from '../../data/writingGuides';
 import { Badge, Button, Card } from '../../components/ui';
+import MatchQuiz from '../../components/MatchQuiz';
 import VoiceControls from '../../components/VoiceControls';
 import TravelAudioPlayer from '../../components/TravelAudioPlayer';
 import {
@@ -67,7 +68,7 @@ export default function WritingGuidesPage() {
   const [travelOpen, setTravelOpen] = useState(false);
 
   // Proverbs state
-  const [provMode, setProvMode] = useState('cards'); // 'cards' | 'quiz'
+  const [provMode, setProvMode] = useState('cards'); // 'cards' | 'quiz' | 'match'
   const [provIdx, setProvIdx] = useState(0);
   const [provPicked, setProvPicked] = useState(null);
   const [provScore, setProvScore] = useState({ right: 0, wrong: 0 });
@@ -255,6 +256,19 @@ export default function WritingGuidesPage() {
               >
                 Fill-Blank Quiz
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProvMode('match');
+                  setProvPicked(null);
+                }}
+                className={cn(
+                  'rounded-lg px-3 py-1.5 text-xs font-extrabold transition',
+                  provMode === 'match' ? 'bg-brand-600 text-white' : 'text-ink-soft hover:text-ink',
+                )}
+              >
+                Match Game
+              </button>
             </div>
             {provMode === 'quiz' && (
               <p className="text-xs font-bold text-ink-soft">
@@ -287,7 +301,7 @@ export default function WritingGuidesPage() {
                 </Card>
               ))}
             </div>
-          ) : (
+          ) : provMode === 'quiz' ? (
             <Card className="p-6 sm:p-8">
               <p className="text-xs font-bold text-ink-soft">
                 Proverb {provIdx + 1} of {PROVERBS.length}
@@ -354,6 +368,22 @@ export default function WritingGuidesPage() {
                 </div>
               )}
             </Card>
+          ) : (
+            <MatchQuiz
+              pairs={PROVERBS.map((p) => ({
+                id: p.id,
+                left: p.proverb,
+                right: p.meaningTa,
+                note: p.meaningEn,
+              }))}
+              roundSize={5}
+              seedPrefix="writing-proverbs-match"
+              speed={speed}
+              voiceName={voiceName}
+              leftLabel="Proverb"
+              rightLabel="Tamil Meaning"
+              rightLang="ta"
+            />
           )}
         </div>
       )}

@@ -25,6 +25,7 @@ import {
 
 import { useOneMarkItems } from '../../features/exam/hooks';
 import { Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../components/ui';
+import MatchQuiz from '../../components/MatchQuiz';
 import VoiceControls from '../../components/VoiceControls';
 import TravelAudioPlayer from '../../components/TravelAudioPlayer';
 import {
@@ -36,6 +37,7 @@ import {
   speakText,
   stopSpeaking,
 } from '../../utils/tts';
+import { buildMatchPairs, buildQuestion, getRelatedWords } from '../../utils/oneMarkQuiz';
 import { cn } from '../../utils/cn';
 
 const PROGRESS_KEY = 'padikkalam_onemarks_v1';
@@ -203,16 +205,59 @@ function chunkArray(items, size) {
   return out;
 }
 
-function stableShuffle(items, seedStr) {
-  const arr = [...items];
-  let seed = 0;
-  for (let i = 0; i < seedStr.length; i += 1) seed = (seed * 31 + seedStr.charCodeAt(i)) >>> 0;
-  for (let i = arr.length - 1; i > 0; i -= 1) {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    const j = seed % (i + 1);
-    [arr[i], arr[j]] = [arr[j], arr[i]];
+function RelatedWords({ item, allItems, compact = false }) {
+  const { en, ta } = useMemo(() => getRelatedWords(item, allItems), [item, allItems]);
+  if (!en.length && !ta.length) return null;
+  return (
+    <div className={cn('space-y-1.5 text-left', compact ? 'mt-1' : 'mt-3')}>
+      {en.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] font-extrabold text-ink-muted uppercase tracking-wider">Related (EN)</span>
+          {en.map((word) => (
+            <span
+              key={`rel-en-${word}`}
+              className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 ring-1 ring-brand-100"
+            >
+              {word}
+            </span>
+          ))}
+        </div>
+      )}
+      {ta.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] font-extrabold text-ink-muted uppercase tracking-wider">தொடர்புடையவை (TA)</span>
+          {ta.map((word) => (
+            <span
+              key={`rel-ta-${word}`}
+              className="font-tamil rounded-full bg-sun-50 px-2 py-0.5 text-[11px] font-bold text-sun-800 ring-1 ring-sun-200"
+            >
+              {word}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const DOUBTS_KEY = 'padikkalam_onemark_doubts_v1';
+
+function readDoubts() {
+  if (typeof window === 'undefined') return [];
+  try {
+    return JSON.parse(window.localStorage.getItem(DOUBTS_KEY) || '[]') || [];
+  } catch {
+    return [];
   }
-  return arr;
+}
+
+function saveDoubts(list) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(DOUBTS_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage errors.
+  }
 }
 
 export default function OneMarksPage() {
@@ -399,6 +444,7 @@ export default function OneMarksPage() {
                         </div>
                         {it.meaning_ta && <p className="font-tamil text-xs text-ink-soft">{it.meaning_ta}</p>}
                         {it.hint && <p className="text-xs text-ink-muted">{it.hint}</p>}
+                        <RelatedWords item={it} allItems={allItems} compact />
                       </div>
                       <button
                         type="button"
@@ -442,7 +488,7 @@ export default function OneMarksPage() {
                         <Badge tone={cfg.tone}>{list.length}</Badge>
                       </div>
                       <ProgressBar value={pct} />
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-3 gap-1.5">
                         <Button
                           size="sm"
                           onClick={() => {
@@ -450,8 +496,9 @@ export default function OneMarksPage() {
                             setActiveTab('study');
                             setGroupFilter('all');
                           }}
+                          className="px-1.5 text-xs"
                         >
-                          <BookOpen size={14} aria-hidden="true" /> Study
+                          <BookOpen size={13} aria-hidden="true" /> Study
                         </Button>
                         <Button
                           size="sm"
@@ -461,8 +508,21 @@ export default function OneMarksPage() {
                             setActiveTab('quiz');
                             setGroupFilter('all');
                           }}
+                          className="px-1.5 text-xs"
                         >
-                          <ClipboardList size={14} aria-hidden="true" /> Quiz
+                          <ClipboardList size={13} aria-hidden="true" /> Quiz
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setSelectedTopic(cfg.key);
+                            setActiveTab('match');
+                            setGroupFilter('all');
+                          }}
+                          className="px-1.5 text-xs"
+                        >
+                          <Link2 size={13} aria-hidden="true" /> Match
                         </Button>
                       </div>
                       <button
@@ -488,6 +548,7 @@ export default function OneMarksPage() {
                 { key: 'study', label: '1. Study Cards', icon: BookOpen },
                 { key: 'quiz', label: '2. Quick Quiz', icon: ClipboardList },
                 { key: 'list', label: `3. Full List (${filteredItems.length})`, icon: List },
+                { key: 'match', label: '4. Match', icon: Link2 },
               ].map((t) => {
                 const Icon = t.icon;
                 const active = activeTab === t.key;
@@ -569,6 +630,17 @@ export default function OneMarksPage() {
             />
           )}
 
+          {activeTab === 'match' && (
+            <OneMarkMatch
+              key={`${selectedTopic}-${groupFilter}-match`}
+              items={filteredItems}
+              speed={speed}
+              voiceName={voiceName}
+              onMatched={markLearned}
+              seedPrefix={`${selectedTopic}-${groupFilter}`}
+            />
+          )}
+
           {activeTab === 'list' && (
             <Card className="divide-y divide-line p-2 sm:p-4">
               {filteredItems.map((it, idx) => (
@@ -583,6 +655,9 @@ export default function OneMarksPage() {
                     </div>
                     {it.meaning_ta && <p className="font-tamil mt-0.5 pl-5 text-xs text-ink-soft">{it.meaning_ta}</p>}
                     {it.hint && <p className="mt-0.5 pl-5 text-xs text-ink-muted">{it.hint}</p>}
+                    <div className="pl-5">
+                      <RelatedWords item={it} allItems={allItems} compact />
+                    </div>
                   </div>
                   <button
                     type="button"
@@ -703,6 +778,9 @@ function OneMarkStudy({ items, speed, voiceName, onGotIt, onGoQuiz }) {
               <Volume2 size={15} aria-hidden="true" /> Listen
             </Button>
           </div>
+          <div onClick={(e) => e.stopPropagation()}>
+            <RelatedWords item={current} allItems={items} />
+          </div>
         </div>
 
         {!flipped ? (
@@ -750,45 +828,6 @@ function OneMarkStudy({ items, speed, voiceName, onGotIt, onGoQuiz }) {
   );
 }
 
-function transformToVerbNoun(prompt) {
-  const words = prompt.trim().split(/\s+/);
-  if (words.length >= 2) {
-    [words[0], words[words.length - 1]] = [words[words.length - 1], words[0]];
-  }
-  return words.join(' ');
-}
-
-function getOptionDifficulty(topicKey) {
-  const hardTopics = ['abbreviation'];
-  return hardTopics.includes(topicKey) ? 'hard' : 'normal';
-}
-
-function getHardOptions(baseOpts, topicKey) {
-  if (getOptionDifficulty(topicKey) !== 'hard') return [...baseOpts];
-  const hardDistractors = [
-    'Central Processing Memory',
-    'Global Positioning System',
-    'Light Emitting Diode',
-    'Automated Teller Machine',
-    'Random Access Memory',
-    'Basic Input Output',
-    'Super User Privileges',
-    'Hyper Threading',
-  ];
-  let enhanced = [...baseOpts];
-  const alreadyHasCp = enhanced.some((o) => o.includes('Central Processing'));
-  if (!alreadyHasCp && enhanced.length < 6) {
-    enhanced = [...baseOpts, hardDistractors[0], hardDistractors[1]];
-  }
-  if (enhanced.length < 8) {
-    enhanced = [...baseOpts, hardDistractors[2], hardDistractors[3], hardDistractors[4], hardDistractors[5]];
-  }
-  if (enhanced.length < 10) {
-    enhanced = [...baseOpts, hardDistractors[6], hardDistractors[7]];
-  }
-  return enhanced;
-}
-
 function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
   const sets = useMemo(() => chunkArray(items, 5), [items]);
   const [setIdx, setSetIdx] = useState(0);
@@ -797,16 +836,14 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
   const [mastered, setMastered] = useState(0);
   const [picked, setPicked] = useState(null);
   const [showHint, setShowHint] = useState(false);
-  const [showMatch, setShowMatch] = useState(false);
   const [showDoubts, setShowDoubts] = useState(false);
+  const [doubtText, setDoubtText] = useState('');
+  const [doubts, setDoubts] = useState(() => readDoubts());
 
   const current = queue[0];
-  const prompt_display = useMemo(() => transformToVerbNoun(current.prompt), [current]);
-  const baseOpts = current.options || [];
-  const enhancedOpts = useMemo(() => getHardOptions(baseOpts, current.topic), [current.topic, baseOpts]);
-  const opts = useMemo(
-    () => stableShuffle(enhancedOpts, `${current.slug}-${queue.length}`),
-    [current.topic, baseOpts, queue.length],
+  const question = useMemo(
+    () => (current ? buildQuestion(current, items, String(queue.length)) : null),
+    [current, items, queue.length],
   );
 
   const switchSet = (idx) => {
@@ -816,6 +853,7 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
     setMastered(0);
     setPicked(null);
     setShowHint(false);
+    setShowDoubts(false);
   };
 
   if (!current) {
@@ -836,7 +874,7 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
     );
   }
 
-  const ok = picked !== null && picked === current.answer;
+  const ok = picked !== null && picked === question.answer;
 
   return (
     <div className="space-y-3">
@@ -876,10 +914,17 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
         <ProgressBar value={currentSet.length ? (mastered / currentSet.length) * 100 : 0} />
 
         <div className="flex items-start justify-between gap-2">
-          <h2 className="text-xl font-extrabold text-ink sm:text-2xl">{prompt_display}</h2>
+          <div>
+            <h2 className="text-xl font-extrabold text-ink sm:text-2xl">{question.prompt}</h2>
+            {question.instruction && (
+              <p className="mt-1 text-[11px] font-bold text-brand-600 uppercase tracking-wider">
+                {question.instruction}
+              </p>
+            )}
+          </div>
           <button
             type="button"
-            onClick={() => speakText((current.prompt || '').replace(/___/g, 'blank'), { speed, voiceName })}
+            onClick={() => speakText(String(question.prompt || '').replace(/___/g, 'blank'), { speed, voiceName })}
             className="shrink-0 rounded-lg border border-line bg-paper p-2 text-ink-soft hover:text-brand-700"
             aria-label="Listen question"
           >
@@ -887,30 +932,18 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
           </button>
         </div>
 
+        <RelatedWords item={current} allItems={items} />
+
         {showHint && !picked && (
           <p className="rounded-xl bg-sun-50 px-3 py-1.5 text-xs font-bold text-sun-900">
             Hint: {current.meaning_ta || current.hint}
           </p>
         )}
 
-        {current.related_en && (
-          <p className="mt-2 text-xs font-medium text-brand-600 uppercase tracking-wider">
-            Related: {current.related_en}
-          </p>
-        )}
-
-        {current.related_ta && <p className="mt-1 text-[10px] font-bold text-sun-400">関連: {current.related_ta}</p>}
-
-        {showMatch && !picked && (
-          <p className="mt-2 rounded-xl bg-paper/70 p-3 text-sm font-bold text-ink">
-            Match: Connect the prompt with its answer meaning
-          </p>
-        )}
-
         <div className="grid gap-2.5 sm:grid-cols-2">
-          {opts.map((opt, i) => {
+          {question.options.map((opt, i) => {
             const selected = picked === opt;
-            const rightOpt = opt === current.answer;
+            const rightOpt = opt === question.answer;
             let cls = 'border-line bg-white text-ink hover:border-brand-300';
             if (picked !== null) {
               if (rightOpt) cls = 'border-mint-500 bg-mint-50 text-mint-900';
@@ -924,7 +957,7 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
                 disabled={picked !== null}
                 onClick={() => {
                   setPicked(opt);
-                  if (opt === current.answer) onMastered(current.slug);
+                  if (opt === question.answer) onMastered(current.slug);
                 }}
                 className={cn(
                   'flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-left text-sm font-bold transition',
@@ -974,44 +1007,80 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
                 Next →
               </Button>
             </div>
-            {!ok && <p className="text-sm font-bold text-ink">Answer: {current.answer}</p>}
+            {!ok && <p className="text-sm font-bold text-ink">Answer: {question.answer}</p>}
             {current.hint && <p className="text-xs font-medium text-ink-soft">{current.hint}</p>}
-            {current.related_ta && (
-              <p className="mt-1 text-[10px] font-bold text-sun-400">関連: {current.related_ta}</p>
-            )}
+            <RelatedWords item={current} allItems={items} />
           </div>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="secondary" onClick={() => setShowMatch((m) => !m)}>
-            <RotateCcw size={14} aria-hidden="true" /> Match
-          </Button>
           <Button
             size="sm"
             variant="secondary"
             onClick={() => setShowDoubts((d) => !d)}
             aria-label="Open doubts feature"
           >
-            Doubts
+            <MessageSquareQuote size={14} aria-hidden="true" /> Doubts
           </Button>
         </div>
-        {showMatch && !picked && (
-          <p className="mt-2 text-xs font-bold text-brand-600 uppercase tracking-wider">
-            Match mode: Connect prompt with answer meaning
-          </p>
-        )}
         {showDoubts && (
-          <Card className="mt-3 p-4 border border-line bg-paper/50 rounded-xl">
-            <p className="text-xs font-bold text-ink-soft">Got a doubt? Ask here:</p>
-            <input
-              type="text"
-              placeholder="Type your doubt or question..."
-              className="mt-2 w-full rounded-xl border border-line bg-paper/40 px-3 py-2 text-sm text-ink focus:border-brand-400 focus:bg-white focus:outline-none"
-              style={{ height: 'auto' }}
-            />
-            <p className="mt-2 text-xs text-brand-500">Post your doubt and our team will respond!</p>
+          <Card className="mt-3 rounded-xl border border-line bg-paper/50 p-4">
+            <p className="text-xs font-bold text-ink-soft">Got a doubt? Save it here:</p>
+            <div className="mt-2 flex gap-2">
+              <input
+                type="text"
+                value={doubtText}
+                onChange={(e) => setDoubtText(e.target.value)}
+                placeholder="Type your doubt or question..."
+                className="w-full flex-1 rounded-xl border border-line bg-paper/40 px-3 py-2 text-sm text-ink focus:border-brand-400 focus:bg-white focus:outline-none"
+              />
+              <Button
+                size="sm"
+                onClick={() => {
+                  const text = doubtText.trim();
+                  if (!text) return;
+                  const next = [
+                    ...doubts,
+                    { slug: current.slug, prompt: current.prompt, text, at: new Date().toISOString() },
+                  ];
+                  setDoubts(next);
+                  saveDoubts(next);
+                  setDoubtText('');
+                }}
+              >
+                Save
+              </Button>
+            </div>
+            {doubts.filter((d) => d.slug === current.slug).length > 0 && (
+              <ul className="mt-2 space-y-1 text-xs font-medium text-ink-soft">
+                {doubts
+                  .filter((d) => d.slug === current.slug)
+                  .slice(-3)
+                  .map((d) => (
+                    <li key={`${d.slug}-${d.at}`} className="rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-line">
+                      {d.text}
+                    </li>
+                  ))}
+              </ul>
+            )}
           </Card>
         )}
       </Card>
     </div>
+  );
+}
+
+function OneMarkMatch({ items, speed, voiceName, onMatched, seedPrefix }) {
+  const pairs = useMemo(() => buildMatchPairs(items, seedPrefix || 'onemark-match'), [items, seedPrefix]);
+  return (
+    <MatchQuiz
+      pairs={pairs}
+      roundSize={5}
+      seedPrefix={seedPrefix || 'onemark-match'}
+      speed={speed}
+      voiceName={voiceName}
+      onMatched={onMatched}
+      leftLabel="Question"
+      rightLabel="Answer"
+    />
   );
 }

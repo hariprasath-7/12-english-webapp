@@ -1,0 +1,263 @@
+import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, Link2, RotateCcw, XCircle } from 'lucide-react';
+
+import { Alert, Button, Card, ProgressBar } from './ui';
+import { speakText, stopSpeaking } from '../utils/tts';
+import { cn } from '../utils/cn';
+import { seededShuffle } from '../utils/oneMarkQuiz';
+
+function chunkBalanced(items, size) {
+  const out = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  if (out.length > 1 && out[out.length - 1].length === 1) {
+    const last = out.pop();
+    out[out.length - 1] = [...out[out.length - 1], ...last];
+  }
+  return out;
+}
+
+function MatchRound({
+  roundPairs,
+  roundKey,
+  roundNumber,
+  totalRounds,
+  hasNextRound,
+  onNextRound,
+  onReplay,
+  speed,
+  voiceName,
+  onMatched,
+  onRoundComplete,
+  leftLabel,
+  rightLabel,
+  rightLang,
+}) {
+  const [selectedId, setSelectedId] = useState(null);
+  const [matchedIds, setMatchedIds] = useState(() => new Set());
+  const [matchedRightKeys, setMatchedRightKeys] = useState(() => new Set());
+  const [wrongId, setWrongId] = useState(null);
+  const [mistakes, setMistakes] = useState(0);
+  const [showHints, setShowHints] = useState(false);
+
+  useEffect(() => () => stopSpeaking(), []);
+
+  const leftCards = useMemo(() => seededShuffle(roundPairs, `${roundKey}-left`), [roundPairs, roundKey]);
+  const rightCards = useMemo(() => seededShuffle(roundPairs, `${roundKey}-right`), [roundPairs, roundKey]);
+
+  const total = roundPairs.length;
+  const doneCount = matchedIds.size;
+  const complete = total > 0 && doneCount === total;
+
+  const chooseLeft = (pair) => {
+    if (matchedIds.has(pair.id)) return;
+    setSelectedId(pair.id);
+    speakText(pair.left, { speed, voiceName });
+  };
+
+  const chooseRight = (pair) => {
+    if (matchedRightKeys.has(pair.right)) return;
+    speakText(pair.right, { speed, voiceName, lang: rightLang });
+    if (!selectedId) return;
+    const active = roundPairs.find((p) => p.id === selectedId);
+    if (!active) return;
+    if (active.id === pair.id) {
+      onMatched?.(pair.id);
+      setMatchedIds((prev) => new Set([...prev, pair.id]));
+      setMatchedRightKeys((prev) => new Set([...prev, pair.right]));
+      setSelectedId(null);
+      setWrongId(null);
+      if (matchedIds.size + 1 === total) onRoundComplete?.();
+    } else {
+      setMistakes((m) => m + 1);
+      setWrongId(pair.id);
+      window.setTimeout(() => setWrongId(null), 600);
+    }
+  };
+
+  return (
+    <Card className="space-y-4 p-5 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+            <Link2 size={16} aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-sm font-extrabold text-ink">Match Quiz</p>
+            <p className="text-[11px] font-semibold text-ink-soft">
+              Tap a {leftLabel.toLowerCase()} on the left, then its matching {rightLabel.toLowerCase()} on the right.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowHints((h) => !h)}
+            className="rounded-full bg-sun-50 px-2.5 py-1 text-[11px] font-bold text-sun-800 ring-1 ring-sun-200"
+          >
+            {showHints ? 'Hide hints' : 'Hints'}
+          </button>
+          <Button size="sm" variant="secondary" onClick={onReplay}>
+            <RotateCcw size={13} aria-hidden="true" /> Shuffle
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-ink-soft">
+        <span>
+          Matched {doneCount} / {total}
+          {totalRounds > 1 ? ` · Round ${roundNumber} of ${totalRounds}` : ''}
+        </span>
+        <span className="text-rose-600">✕ {mistakes} mistakes</span>
+      </div>
+      <ProgressBar value={total ? (doneCount / total) * 100 : 0} />
+
+      {complete ? (
+        <div className="rounded-2xl border border-mint-200 bg-mint-50 p-5 text-center">
+          <CheckCircle2 className="mx-auto text-mint-600" size={34} aria-hidden="true" />
+          <h3 className="mt-2 text-lg font-extrabold text-ink">Round complete!</h3>
+          <p className="mt-1 text-sm font-semibold text-ink-soft">
+            All {total} pairs matched with {mistakes} mistake{mistakes === 1 ? '' : 's'}.
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {hasNextRound && <Button onClick={onNextRound}>Next Round →</Button>}
+            <Button variant="secondary" onClick={onReplay}>
+              <RotateCcw size={14} aria-hidden="true" /> Play Again
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-2">
+            <p className="text-[10px] font-extrabold tracking-wider text-ink-muted uppercase">{leftLabel}</p>
+            {leftCards.map((pair) => {
+              const matched = matchedIds.has(pair.id);
+              const selected = selectedId === pair.id;
+              return (
+                <button
+                  key={`l-${pair.id}`}
+                  type="button"
+                  disabled={matched}
+                  onClick={() => chooseLeft(pair)}
+                  className={cn(
+                    'w-full rounded-xl border-2 px-3 py-2.5 text-left text-sm font-bold transition',
+                    matched
+                      ? 'border-mint-200 bg-mint-50/70 text-mint-800 opacity-70'
+                      : selected
+                        ? 'border-brand-500 bg-brand-50 text-brand-800 ring-2 ring-brand-200'
+                        : 'border-line bg-white text-ink hover:border-brand-300',
+                  )}
+                >
+                  <span className="flex items-start gap-2">
+                    {matched && <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-mint-600" aria-hidden="true" />}
+                    <span className="flex-1">{pair.left}</span>
+                  </span>
+                  {showHints && pair.note && (
+                    <span className="mt-1 block text-[10px] font-medium text-ink-soft">{pair.note}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <div className="space-y-2">
+            <p className="text-[10px] font-extrabold tracking-wider text-ink-muted uppercase">{rightLabel}</p>
+            {rightCards.map((pair) => {
+              const matched = matchedRightKeys.has(pair.right);
+              const wrong = wrongId === pair.id;
+              return (
+                <button
+                  key={`r-${pair.id}`}
+                  type="button"
+                  disabled={matched}
+                  onClick={() => chooseRight(pair)}
+                  className={cn(
+                    'w-full rounded-xl border-2 px-3 py-2.5 text-left text-sm font-bold transition',
+                    matched
+                      ? 'border-mint-200 bg-mint-50/70 text-mint-800 opacity-70'
+                      : wrong
+                        ? 'border-rose-400 bg-rose-50 text-rose-800'
+                        : 'border-line bg-white text-ink hover:border-brand-300',
+                  )}
+                >
+                  <span className="flex items-start gap-2">
+                    {matched && <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-mint-600" aria-hidden="true" />}
+                    {wrong && <XCircle size={15} className="mt-0.5 shrink-0 text-rose-600" aria-hidden="true" />}
+                    <span className={cn('flex-1', rightLang === 'ta' && 'font-tamil')}>{pair.right}</span>
+                  </span>
+                  {showHints && pair.ta && pair.ta !== pair.right && (
+                    <span className="font-tamil mt-1 block text-[10px] font-medium text-ink-soft">{pair.ta}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * Reusable matching game.
+ * props:
+ *  - pairs: [{ id, left, right, ta?, note? }]
+ *  - roundSize?: number of pairs per round (default 5)
+ *  - seedPrefix?: string for deterministic shuffling
+ *  - speed, voiceName: TTS settings
+ *  - onMatched?: (id) => void — called when a pair is matched correctly
+ *  - onRoundComplete?: () => void
+ *  - leftLabel?, rightLabel?
+ *  - rightLang?: 'en' | 'ta' for speaking right-side text
+ */
+export default function MatchQuiz({
+  pairs = [],
+  roundSize = 5,
+  seedPrefix = 'match',
+  speed,
+  voiceName,
+  onMatched,
+  onRoundComplete,
+  leftLabel = 'Question',
+  rightLabel = 'Answer',
+  rightLang = 'en',
+}) {
+  const [roundIdx, setRoundIdx] = useState(0);
+  const [roundSeed, setRoundSeed] = useState(0);
+
+  const validPairs = useMemo(() => (pairs || []).filter((p) => p && p.id && p.left && p.right), [pairs]);
+
+  const rounds = useMemo(() => {
+    if (!validPairs.length) return [];
+    const shuffled = seededShuffle(validPairs, `${seedPrefix}-rounds-${roundSeed}`);
+    return chunkBalanced(shuffled, Math.max(2, roundSize));
+  }, [validPairs, roundSize, seedPrefix, roundSeed]);
+
+  if (validPairs.length < 2) {
+    return (
+      <Alert tone="error">Need at least 2 items to play Match. This topic does not have enough unique pairs.</Alert>
+    );
+  }
+
+  const roundPairs = rounds[roundIdx] || [];
+  const roundKey = `${seedPrefix}-${roundIdx}-${roundSeed}`;
+  const hasNextRound = roundIdx + 1 < rounds.length;
+
+  return (
+    <MatchRound
+      key={roundKey}
+      roundPairs={roundPairs}
+      roundKey={roundKey}
+      roundNumber={roundIdx + 1}
+      totalRounds={rounds.length}
+      hasNextRound={hasNextRound}
+      onNextRound={() => setRoundIdx((i) => i + 1)}
+      onReplay={() => setRoundSeed((s) => s + 1)}
+      speed={speed}
+      voiceName={voiceName}
+      onMatched={onMatched}
+      onRoundComplete={onRoundComplete}
+      leftLabel={leftLabel}
+      rightLabel={rightLabel}
+      rightLang={rightLang}
+    />
+  );
+}
