@@ -45,4 +45,5 @@ class AdminDashboardOut(BaseModel):
     one_marks_published: int = 0
     prose_qa_published: int = 0
     grammar_published: int = 0
+    spot_errors_published: int = 0
     recent_jobs: list[JobOut] = []

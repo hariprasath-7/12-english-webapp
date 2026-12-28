@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   ArrowLeftRight,
   BookOpen,
   BookText,
@@ -47,6 +48,12 @@ const EXAM_DRAWER_ITEMS = [
     label: 'Grammar (2 Marks)',
     desc: 'Conditional, Voice & Transform · Q.28–30',
     icon: GitBranch,
+  },
+  {
+    to: '/spot-errors',
+    label: 'Spot the Errors',
+    desc: '141 Q.46 sentences + 5 Field Match',
+    icon: AlertTriangle,
   },
   {
     to: '/paragraphs',
@@ -111,9 +118,15 @@ export default function StudentLayout() {
   const [refreshing, setRefreshing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [examDrawerOpen, setExamDrawerOpen] = useState(false);
-  const isExamActive = ['/one-marks', '/poetry', '/prose-qa', '/grammar', '/paragraphs', '/spelling'].some((p) =>
-    location.pathname.startsWith(p),
-  );
+  const isExamActive = [
+    '/one-marks',
+    '/poetry',
+    '/prose-qa',
+    '/grammar',
+    '/spot-errors',
+    '/paragraphs',
+    '/spelling',
+  ].some((p) => location.pathname.startsWith(p));
 
   const handleLogout = async () => {
     await logout();
@@ -169,6 +182,7 @@ export default function StudentLayout() {
             <SidebarLink to="/poetry" icon={Sparkles} label="Poem Q&A" />
             <SidebarLink to="/prose-qa" icon={BookText} label="Prose Q&A" />
             <SidebarLink to="/grammar" icon={GitBranch} label="Grammar" />
+            <SidebarLink to="/spot-errors" icon={AlertTriangle} label="Spot Errors" />
             <SidebarLink to="/paragraphs" icon={FileText} label="5-Mark Paragraphs" />
           </div>
 

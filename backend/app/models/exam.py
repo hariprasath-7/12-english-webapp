@@ -159,3 +159,29 @@ class GrammarItem(Base, UUIDMixin, TimestampMixin):
         CheckConstraint("status IN ('draft', 'published')", name="ck_grammar_items_status"),
         Index("ix_grammar_items_status_topic", "status", "topic"),
     )
+
+
+class SpotErrorItem(Base, UUIDMixin, TimestampMixin):
+    __tablename__ = "spot_error_items"
+
+    slug: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
+    # 'articles' | 'prepositions' | 'concord' | 'degrees' | 'plurals' | 'conjunctions' | 'field'
+    category: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    order_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    incorrect_sentence: Mapped[str] = mapped_column(Text, nullable=False)
+    wrong_word: Mapped[str] = mapped_column(String(120), nullable=False)
+    right_word: Mapped[str] = mapped_column(String(120), nullable=False)
+    corrected_sentence: Mapped[str] = mapped_column(Text, nullable=False)
+    explanation_ta: Mapped[str | None] = mapped_column(Text)
+    rule_tip: Mapped[str | None] = mapped_column(Text)
+    options: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="published", server_default="published")
+
+    __table_args__ = (
+        CheckConstraint(
+            "category IN ('articles', 'prepositions', 'concord', 'degrees', 'plurals', 'conjunctions', 'field')",
+            name="ck_spot_error_items_category",
+        ),
+        CheckConstraint("status IN ('draft', 'published')", name="ck_spot_error_items_status"),
+        Index("ix_spot_error_items_status_category", "status", "category"),
+    )

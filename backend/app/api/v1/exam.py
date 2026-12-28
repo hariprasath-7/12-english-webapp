@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.cache import cache_get, cache_set
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.models.exam import ExamAttempt, ExamParagraph, GrammarItem, OneMarkItem, PoetryItem, ProseQaItem
+from app.models.exam import ExamAttempt, ExamParagraph, GrammarItem, OneMarkItem, PoetryItem, ProseQaItem, SpotErrorItem
 from app.models.profile import Profile
 from app.schemas.exam import (
     ExamBatchAttemptsIn,
@@ -20,6 +20,7 @@ from app.schemas.exam import (
     OneMarkItemOut,
     PoetryItemOut,
     ProseQaItemOut,
+    SpotErrorItemOut,
 )
 
 router = APIRouter(prefix="/exam", tags=["exam"])
@@ -29,6 +30,7 @@ PUBLISHED_POETRY_CACHE_KEY = "exam:published_poetry"
 PUBLISHED_ONE_MARKS_CACHE_KEY = "exam:published_one_marks"
 PUBLISHED_PROSE_QA_CACHE_KEY = "exam:published_prose_qa"
 PUBLISHED_GRAMMAR_CACHE_KEY = "exam:published_grammar"
+PUBLISHED_SPOT_ERRORS_CACHE_KEY = "exam:published_spot_errors"
 
 
 def _published_paragraph_dicts(db: Session) -> list[dict]:
@@ -317,4 +319,43 @@ def list_grammar_items(
         for r in rows
     ]
     cache_set(PUBLISHED_GRAMMAR_CACHE_KEY, items, ttl_seconds=600.0)
+    return items
+
+
+@router.get("/spot-errors", response_model=list[SpotErrorItemOut])
+def list_spot_error_items(
+    response: Response,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[SpotErrorItemOut]:
+    response.headers["Cache-Control"] = "private, max-age=60"
+    cached = cache_get(PUBLISHED_SPOT_ERRORS_CACHE_KEY)
+    if cached is not None:
+        return cached
+    rows = (
+        db.scalars(
+            select(SpotErrorItem)
+            .where(SpotErrorItem.status == "published")
+            .order_by(SpotErrorItem.category.asc(), SpotErrorItem.order_index.asc())
+        )
+        .unique()
+        .all()
+    )
+    items = [
+        SpotErrorItemOut(
+            spot_error_id=r.id,
+            slug=r.slug,
+            category=r.category,
+            order_index=r.order_index,
+            incorrect_sentence=r.incorrect_sentence,
+            wrong_word=r.wrong_word,
+            right_word=r.right_word,
+            corrected_sentence=r.corrected_sentence,
+            explanation_ta=r.explanation_ta,
+            rule_tip=r.rule_tip,
+            options=list(r.options or []),
+        )
+        for r in rows
+    ]
+    cache_set(PUBLISHED_SPOT_ERRORS_CACHE_KEY, items, ttl_seconds=600.0)
     return items

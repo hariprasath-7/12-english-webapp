@@ -28,6 +28,7 @@ from scripts.seed_pdf_antonyms import ANTONYMS  # noqa: E402
 from scripts.seed_pdf_grammar import build_records as build_grammar_records  # noqa: E402
 from scripts.seed_pdf_poetry import build_records as build_poetry_records  # noqa: E402
 from scripts.seed_pdf_prose_qa import build_records as build_prose_qa_records  # noqa: E402
+from scripts.seed_pdf_spot_errors import build_records as build_spot_error_records  # noqa: E402
 from scripts.seed_pdf_vocabulary import WORDS  # noqa: E402
 
 AUDIO_ROOT = REPO_ROOT / "frontend" / "public" / "audio"
@@ -117,6 +118,10 @@ def collect_texts() -> tuple[dict[str, str], dict[str, str]]:
             continue
         add_en(rec["prompt"])
         add_en(rec["answer"])
+        add_ta(rec["explanation_ta"])
+
+    for rec in build_spot_error_records():
+        add_en(rec["corrected_sentence"] if rec["category"] != "field" else rec["incorrect_sentence"])
         add_ta(rec["explanation_ta"])
 
     return en_items, ta_items

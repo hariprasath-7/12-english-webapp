@@ -12,7 +12,7 @@ from app.core.database import get_db
 from app.core.deps import require_admin
 from app.core.exceptions import NotFoundError, ValidationAppError
 from app.models.antonym import AntonymWord
-from app.models.exam import ExamParagraph, GrammarItem, OneMarkItem, PoetryItem, ProseQaItem
+from app.models.exam import ExamParagraph, GrammarItem, OneMarkItem, PoetryItem, ProseQaItem, SpotErrorItem
 from app.models.job import GenerationJob, JobStatus
 from app.models.profile import Profile, ProfileRole
 from app.models.question import Question, QuestionStatus
@@ -79,6 +79,9 @@ def admin_dashboard(response: Response, user: Profile = Depends(require_admin), 
         one_marks_published=_count(db, select(func.count(OneMarkItem.id)).where(OneMarkItem.status == "published")),
         prose_qa_published=_count(db, select(func.count(ProseQaItem.id)).where(ProseQaItem.status == "published")),
         grammar_published=_count(db, select(func.count(GrammarItem.id)).where(GrammarItem.status == "published")),
+        spot_errors_published=_count(
+            db, select(func.count(SpotErrorItem.id)).where(SpotErrorItem.status == "published")
+        ),
         recent_jobs=[JobOut.model_validate(j) for j in recent_jobs],
     )
     cache_set(ADMIN_DASHBOARD_CACHE_KEY, payload, ttl_seconds=60.0)

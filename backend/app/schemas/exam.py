@@ -109,3 +109,17 @@ class GrammarItemOut(BaseModel):
     explanation_ta: str | None = None
     rule_tip: str | None = None
     options: list[str] = Field(default_factory=list)
+
+
+class SpotErrorItemOut(BaseModel):
+    spot_error_id: uuid.UUID
+    slug: str
+    category: str
+    order_index: int
+    incorrect_sentence: str
+    wrong_word: str
+    right_word: str
+    corrected_sentence: str
+    explanation_ta: str | None = None
+    rule_tip: str | None = None
+    options: list[str] = Field(default_factory=list)

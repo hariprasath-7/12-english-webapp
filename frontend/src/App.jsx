@@ -23,6 +23,7 @@ import ParagraphsPage from './pages/student/ParagraphsPage';
 import PoetryPage from './pages/student/PoetryPage';
 import ProseQaPage from './pages/student/ProseQaPage';
 import GrammarPage from './pages/student/GrammarPage';
+import SpotErrorsPage from './pages/student/SpotErrorsPage';
 import OneMarksPage from './pages/student/OneMarksPage';
 import SpellingPracticePage from './pages/student/SpellingPracticePage';
 
@@ -107,6 +108,7 @@ export default function App() {
             <Route path="/poetry" element={<PoetryPage />} />
             <Route path="/prose-qa" element={<ProseQaPage />} />
             <Route path="/grammar" element={<GrammarPage />} />
+            <Route path="/spot-errors" element={<SpotErrorsPage />} />
             <Route path="/one-marks" element={<OneMarksPage />} />
             <Route path="/spelling" element={<SpellingPracticePage />} />
             <Route path="/progress" element={<ProgressPage />} />

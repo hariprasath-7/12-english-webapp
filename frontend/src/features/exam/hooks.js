@@ -61,3 +61,12 @@ export function useGrammarItems() {
     gcTime: 24 * 60 * 60 * 1000,
   });
 }
+
+export function useSpotErrorItems() {
+  return useQuery({
+    queryKey: ['exam', 'spot-errors'],
+    queryFn: examService.listSpotErrors,
+    staleTime: 30 * 60 * 1000,
+    gcTime: 24 * 60 * 60 * 1000,
+  });
+}

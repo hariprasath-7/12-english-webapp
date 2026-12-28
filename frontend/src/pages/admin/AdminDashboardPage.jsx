@@ -34,14 +34,15 @@ export default function AdminDashboardPage() {
     (data.poetry_published ?? 0) +
     (data.one_marks_published ?? 0) +
     (data.prose_qa_published ?? 0) +
-    (data.grammar_published ?? 0);
+    (data.grammar_published ?? 0) +
+    (data.spot_errors_published ?? 0);
 
   return (
     <div className="animate-fade-up">
       <PageHeader
         eyebrow="Admin"
         title="Content dashboard"
-        description={`${totalPublishedItems} published learning items ready for students across Synonyms, Antonyms, One-Marks (15 topics), Prose Q&A, Grammar, Poem Q&A/ERC, and 5-Mark Paragraphs.`}
+        description={`${totalPublishedItems} published learning items ready for students across Synonyms, Antonyms, One-Marks, Prose Q&A, Grammar, Spot Errors, Poem Q&A/ERC, and 5-Mark Paragraphs.`}
       />
 
       {/* Primary live student content metrics */}
@@ -94,8 +95,8 @@ export default function AdminDashboardPage() {
         />
         <StatCard
           label="Prose Q&A / Grammar"
-          value={(data.prose_qa_published ?? 0) + (data.grammar_published ?? 0)}
-          hint={`${data.prose_qa_published ?? 0} Prose · ${data.grammar_published ?? 0} Grammar`}
+          value={(data.prose_qa_published ?? 0) + (data.grammar_published ?? 0) + (data.spot_errors_published ?? 0)}
+          hint={`${data.prose_qa_published ?? 0} Prose · ${data.grammar_published ?? 0} Gram · ${data.spot_errors_published ?? 0} Errors`}
           icon={BookOpen}
           tone="brand"
         />

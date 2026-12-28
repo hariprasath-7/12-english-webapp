@@ -6,5 +6,6 @@ export const examService = {
   listOneMarks: () => apiFetch('/exam/one-marks'),
   listProseQa: () => apiFetch('/exam/prose-qa'),
   listGrammar: () => apiFetch('/exam/grammar'),
+  listSpotErrors: () => apiFetch('/exam/spot-errors'),
   recordBatchAttempts: (attempts) => apiFetch('/exam/attempts/batch', { method: 'POST', body: { attempts } }),
 };
