@@ -84,3 +84,27 @@ class PoetryItem(Base, UUIDMixin, TimestampMixin):
         CheckConstraint("status IN ('draft', 'published')", name="ck_poetry_items_status"),
         Index("ix_poetry_items_status_poem_type", "status", "poem_number", "item_type"),
     )
+
+
+class OneMarkItem(Base, UUIDMixin, TimestampMixin):
+    __tablename__ = "one_mark_items"
+
+    slug: Mapped[str] = mapped_column(String(120), unique=True, nullable=False, index=True)
+    # One of the 15 PDF topic keys:
+    # abbreviation | compound | foreign | blended | british_american | clipped |
+    # definition | prefix | suffix | relative_pronoun | idiom | polite |
+    # phrasal_verb | singular_plural | syllabification
+    topic: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    order_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    meaning_ta: Mapped[str | None] = mapped_column(Text)
+    group_label: Mapped[str | None] = mapped_column(String(80))
+    hint: Mapped[str | None] = mapped_column(Text)
+    options: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="published", server_default="published")
+
+    __table_args__ = (
+        CheckConstraint("status IN ('draft', 'published')", name="ck_one_mark_items_status"),
+        Index("ix_one_mark_items_status_topic", "status", "topic"),
+    )

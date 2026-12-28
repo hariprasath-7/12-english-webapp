@@ -10,14 +10,21 @@ from sqlalchemy.orm import Session
 from app.core.cache import cache_get, cache_set
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.models.exam import ExamAttempt, ExamParagraph, PoetryItem
+from app.models.exam import ExamAttempt, ExamParagraph, OneMarkItem, PoetryItem
 from app.models.profile import Profile
-from app.schemas.exam import ExamBatchAttemptsIn, ExamBatchAttemptsOut, ExamParagraphOut, PoetryItemOut
+from app.schemas.exam import (
+    ExamBatchAttemptsIn,
+    ExamBatchAttemptsOut,
+    ExamParagraphOut,
+    OneMarkItemOut,
+    PoetryItemOut,
+)
 
 router = APIRouter(prefix="/exam", tags=["exam"])
 
 PUBLISHED_PARAGRAPHS_CACHE_KEY = "exam:published_paragraphs"
 PUBLISHED_POETRY_CACHE_KEY = "exam:published_poetry"
+PUBLISHED_ONE_MARKS_CACHE_KEY = "exam:published_one_marks"
 
 
 def _published_paragraph_dicts(db: Session) -> list[dict]:
@@ -190,3 +197,41 @@ def list_poetry_items(
         )
         for item in items
     ]
+
+
+@router.get("/one-marks", response_model=list[OneMarkItemOut])
+def list_one_mark_items(
+    response: Response,
+    user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[OneMarkItemOut]:
+    response.headers["Cache-Control"] = "private, max-age=60"
+    cached = cache_get(PUBLISHED_ONE_MARKS_CACHE_KEY)
+    if cached is not None:
+        return cached
+    rows = (
+        db.scalars(
+            select(OneMarkItem)
+            .where(OneMarkItem.status == "published")
+            .order_by(OneMarkItem.topic.asc(), OneMarkItem.order_index.asc())
+        )
+        .unique()
+        .all()
+    )
+    items = [
+        OneMarkItemOut(
+            one_mark_id=r.id,
+            slug=r.slug,
+            topic=r.topic,
+            order_index=r.order_index,
+            prompt=r.prompt,
+            answer=r.answer,
+            meaning_ta=r.meaning_ta,
+            group_label=r.group_label,
+            hint=r.hint,
+            options=list(r.options or []),
+        )
+        for r in rows
+    ]
+    cache_set(PUBLISHED_ONE_MARKS_CACHE_KEY, items, ttl_seconds=600.0)
+    return items

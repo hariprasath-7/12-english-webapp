@@ -34,3 +34,12 @@ export function useInvalidatePoetryItems() {
     queryClient.invalidateQueries({ queryKey: ['exam', 'poetry'] });
   }, [queryClient]);
 }
+
+export function useOneMarkItems() {
+  return useQuery({
+    queryKey: ['exam', 'one-marks'],
+    queryFn: examService.listOneMarks,
+    staleTime: 30 * 60 * 1000,
+    gcTime: 24 * 60 * 60 * 1000,
+  });
+}

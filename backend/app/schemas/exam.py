@@ -67,3 +67,16 @@ class PoetryItemOut(BaseModel):
     completed_steps: list[str] = Field(default_factory=list)
     correct_count: int = 0
     wrong_count: int = 0
+
+
+class OneMarkItemOut(BaseModel):
+    one_mark_id: uuid.UUID
+    slug: str
+    topic: str
+    order_index: int
+    prompt: str
+    answer: str
+    meaning_ta: str | None = None
+    group_label: str | None = None
+    hint: str | None = None
+    options: list[str] = Field(default_factory=list)

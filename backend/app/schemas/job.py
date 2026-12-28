@@ -42,4 +42,5 @@ class AdminDashboardOut(BaseModel):
     antonyms_published: int = 0
     paragraphs_published: int = 0
     poetry_published: int = 0
+    one_marks_published: int = 0
     recent_jobs: list[JobOut] = []

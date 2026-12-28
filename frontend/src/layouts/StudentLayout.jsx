@@ -8,6 +8,7 @@ import {
   GraduationCap,
   Headphones,
   Keyboard,
+  Layers,
   LineChart,
   LogOut,
   RefreshCw,
@@ -21,6 +22,12 @@ import { cn } from '../utils/cn';
 import { initials } from '../utils/format';
 
 const EXAM_DRAWER_ITEMS = [
+  {
+    to: '/one-marks',
+    label: 'One-Marks Hub (15 Topics)',
+    desc: 'Abbreviations, Compound, Idioms, Plurals & more',
+    icon: Layers,
+  },
   {
     to: '/poetry',
     label: 'Poem Q&A, Figures & ERC',
@@ -90,7 +97,9 @@ export default function StudentLayout() {
   const [refreshing, setRefreshing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [examDrawerOpen, setExamDrawerOpen] = useState(false);
-  const isExamActive = ['/poetry', '/paragraphs', '/spelling'].some((p) => location.pathname.startsWith(p));
+  const isExamActive = ['/one-marks', '/poetry', '/paragraphs', '/spelling'].some((p) =>
+    location.pathname.startsWith(p),
+  );
 
   const handleLogout = async () => {
     await logout();
@@ -135,6 +144,7 @@ export default function StudentLayout() {
             <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">Vocabulary</p>
             <SidebarLink to="/synonyms" icon={Headphones} label="Synonyms" />
             <SidebarLink to="/antonyms" icon={ArrowLeftRight} label="Antonyms" />
+            <SidebarLink to="/one-marks" icon={Layers} label="One-Marks" />
             <SidebarLink to="/spelling" icon={Keyboard} label="Type Synonym" />
           </div>
 

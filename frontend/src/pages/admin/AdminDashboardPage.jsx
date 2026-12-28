@@ -31,14 +31,15 @@ export default function AdminDashboardPage() {
     (data.vocabulary_published ?? 0) +
     (data.antonyms_published ?? 0) +
     (data.paragraphs_published ?? 0) +
-    (data.poetry_published ?? 0);
+    (data.poetry_published ?? 0) +
+    (data.one_marks_published ?? 0);
 
   return (
     <div className="animate-fade-up">
       <PageHeader
         eyebrow="Admin"
         title="Content dashboard"
-        description={`${totalPublishedItems} published learning items ready for students across Synonyms, Antonyms, Poem Q&A/Figures/ERC, and 5-Mark Paragraphs.`}
+        description={`${totalPublishedItems} published learning items ready for students across Synonyms, Antonyms, One-Marks (15 topics), Poem Q&A/Figures/ERC, and 5-Mark Paragraphs.`}
       />
 
       {/* Primary live student content metrics */}
@@ -83,11 +84,11 @@ export default function AdminDashboardPage() {
           tone="mint"
         />
         <StatCard
-          label="Textbooks"
-          value={data.textbooks_total}
-          hint={data.textbooks_processing > 0 ? `${data.textbooks_processing} processing` : 'All processed'}
-          icon={BookOpen}
-          tone="neutral"
+          label="One-Marks"
+          value={data.one_marks_published ?? 0}
+          hint="15 Topics · PDF P4–14"
+          icon={FileStack}
+          tone="sun"
         />
         <StatCard
           label="Questions"
@@ -100,7 +101,7 @@ export default function AdminDashboardPage() {
           label="Jobs"
           value={data.jobs_running}
           hint={`${data.jobs_failed} failed`}
-          icon={FileStack}
+          icon={BookOpen}
           tone={data.jobs_failed > 0 ? 'rose' : 'neutral'}
         />
       </div>
