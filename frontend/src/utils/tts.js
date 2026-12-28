@@ -462,19 +462,21 @@ export function speakText(text, { speed, slow = false, voiceName, lang = 'en' } 
       return playDecodedBuffer(hit, speedObj.rate, String(text), reqId);
     }
 
-    // Cache miss: show truthful 'loading' state and fetch with 1.5s timeout
+    // Cache miss: attempt network fetch with 1.5s timeout, then fallback
     notifyState('loading', String(text));
     loadDecodedBuffer(clipUrl, FETCH_TIMEOUT_MS).then((decoded) => {
       if (reqId !== playRequestId) return;
       if (decoded) {
         playDecodedBuffer(decoded, speedObj.rate, String(text), reqId);
       } else {
+        // Tier 3: Browser SpeechSynthesis fallback - no quotas, always available
         fallbackBrowserSpeak(text, { speed, slow, lang }, reqId);
       }
     });
     return true;
   }
 
+  // No clip URL configured - use Browser SpeechSynthesis directly
   return fallbackBrowserSpeak(text, { speed, slow, lang }, reqId);
 }
 

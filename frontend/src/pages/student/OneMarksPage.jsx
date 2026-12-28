@@ -729,6 +729,14 @@ function OneMarkStudy({ items, speed, voiceName, onGotIt, onGoQuiz }) {
   );
 }
 
+function transformToVerbNoun(prompt) {
+  const words = prompt.trim().split(/\s+/);
+  if (words.length >= 2) {
+    [words[0], words[words.length - 1]] = [words[words.length - 1], words[0]];
+  }
+  return words.join(' ');
+}
+
 function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
   const sets = useMemo(() => chunkArray(items, 5), [items]);
   const [setIdx, setSetIdx] = useState(0);
@@ -739,10 +747,17 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
   const [showHint, setShowHint] = useState(false);
 
   const current = queue[0];
-  const opts = useMemo(
-    () => (current ? stableShuffle(current.options || [], `${current.slug}-${queue.length}`) : []),
-    [current, queue.length],
-  );
+  const prompt_display = useMemo(() => transformToVerbNoun(current.prompt), [current]);
+  const opts = useMemo(() => {
+    if (!current) return [];
+    const baseOpts = current.options || [];
+    const verbNounOpts = ['Verb + Noun', 'Noun + Verb', 'Verb + Verb', 'Noun + Noun'];
+    let enhanced = [...baseOpts];
+    if (!enhanced.some((o) => o.includes('Verb + Noun') || o.includes('Noun + Verb'))) {
+      enhanced = [...baseOpts, verbNounOpts[0], verbNounOpts[1], verbNounOpts[2], verbNounOpts[3]];
+    }
+    return stableShuffle(enhanced, `${current.slug}-${queue.length}`);
+  }, [current, queue.length]);
 
   const switchSet = (idx) => {
     stopSpeaking();
@@ -811,10 +826,10 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
         <ProgressBar value={currentSet.length ? (mastered / currentSet.length) * 100 : 0} />
 
         <div className="flex items-start justify-between gap-2">
-          <h2 className="text-xl font-extrabold text-ink sm:text-2xl">{current.prompt}</h2>
+          <h2 className="text-xl font-extrabold text-ink sm:text-2xl">{prompt_display}</h2>
           <button
             type="button"
-            onClick={() => speakText(current.prompt.replace(/___/g, 'blank'), { speed, voiceName })}
+            onClick={() => speakText((current.prompt || '').replace(/___/g, 'blank'), { speed, voiceName })}
             className="shrink-0 rounded-lg border border-line bg-paper p-2 text-ink-soft hover:text-brand-700"
             aria-label="Listen question"
           >

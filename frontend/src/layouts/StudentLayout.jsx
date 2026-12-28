@@ -10,10 +10,12 @@ import {
   GitBranch,
   GraduationCap,
   Headphones,
+  Home,
   Keyboard,
   Layers,
   LineChart,
   LogOut,
+  PenTool,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -54,6 +56,12 @@ const EXAM_DRAWER_ITEMS = [
     label: 'Spot the Errors',
     desc: '141 Q.46 sentences + 5 Field Match',
     icon: AlertTriangle,
+  },
+  {
+    to: '/writing',
+    label: 'Writing Guides (3 & 5 Marks)',
+    desc: 'Proverbs, Process, Notice, Letters & Bio-Data',
+    icon: PenTool,
   },
   {
     to: '/paragraphs',
@@ -124,6 +132,7 @@ export default function StudentLayout() {
     '/prose-qa',
     '/grammar',
     '/spot-errors',
+    '/writing',
     '/paragraphs',
     '/spelling',
   ].some((p) => location.pathname.startsWith(p));
@@ -166,9 +175,14 @@ export default function StudentLayout() {
           </button>
         </div>
 
-        <nav className="mt-8 flex-1 space-y-6 overflow-y-auto" aria-label="Main navigation">
+        <nav className="mt-8 flex-1 space-y-5 overflow-y-auto" aria-label="Main navigation">
           <div className="space-y-1">
-            <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">Vocabulary</p>
+            <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">Start Here</p>
+            <SidebarLink to="/home" icon={Home} label="Today's Plan" />
+          </div>
+
+          <div className="space-y-1">
+            <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">1-Mark</p>
             <SidebarLink to="/synonyms" icon={Headphones} label="Synonyms" />
             <SidebarLink to="/antonyms" icon={ArrowLeftRight} label="Antonyms" />
             <SidebarLink to="/one-marks" icon={Layers} label="One-Marks" />
@@ -177,12 +191,19 @@ export default function StudentLayout() {
 
           <div className="space-y-1">
             <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">
-              Exam Practice
+              2-Mark &amp; Errors
             </p>
             <SidebarLink to="/poetry" icon={Sparkles} label="Poem Q&A" />
             <SidebarLink to="/prose-qa" icon={BookText} label="Prose Q&A" />
             <SidebarLink to="/grammar" icon={GitBranch} label="Grammar" />
             <SidebarLink to="/spot-errors" icon={AlertTriangle} label="Spot Errors" />
+          </div>
+
+          <div className="space-y-1">
+            <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">
+              3 &amp; 5-Mark
+            </p>
+            <SidebarLink to="/writing" icon={PenTool} label="Writing Guides" />
             <SidebarLink to="/paragraphs" icon={FileText} label="5-Mark Paragraphs" />
           </div>
 
@@ -321,8 +342,8 @@ export default function StudentLayout() {
       >
         <div className="mx-auto grid max-w-md grid-cols-4 px-2 py-1.5">
           {[
+            { to: '/home', label: 'Home', icon: Home },
             { to: '/synonyms', label: 'Synonyms', icon: Headphones },
-            { to: '/antonyms', label: 'Antonyms', icon: ArrowLeftRight },
           ].map((item) => {
             const Icon = item.icon;
             return (

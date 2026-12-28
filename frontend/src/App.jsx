@@ -10,6 +10,8 @@ import { RequireAdmin, RequireAuth, RequireGuest } from './layouts/RouteGuards';
 import LoginPage from './pages/auth/LoginPage';
 import AuthCallbackPage from './pages/auth/AuthCallbackPage';
 import DashboardPage from './pages/student/DashboardPage';
+import HomePage from './pages/student/HomePage';
+import WritingGuidesPage from './pages/student/WritingGuidesPage';
 import LessonsPage from './pages/student/LessonsPage';
 import ChapterDetailPage from './pages/student/ChapterDetailPage';
 import StudyPage from './pages/student/StudyPage';
@@ -95,7 +97,9 @@ export default function App() {
 
         <Route element={<RequireAuth />}>
           <Route element={<StudentLayout />}>
-            <Route path="/" element={<Navigate to="/synonyms" replace />} />
+            <Route path="/" element={<Navigate to="/home" replace />} />
+            <Route path="/home" element={<HomePage />} />
+            <Route path="/writing" element={<WritingGuidesPage />} />
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/lessons" element={<LessonsPage />} />
             <Route path="/lessons/:chapterId" element={<ChapterDetailPage />} />

@@ -124,6 +124,22 @@ def collect_texts() -> tuple[dict[str, str], dict[str, str]]:
         add_en(rec["corrected_sentence"] if rec["category"] != "field" else rec["incorrect_sentence"])
         add_ta(rec["explanation_ta"])
 
+    # Writing Guides (Proverbs + Process steps) read directly from frontend static module
+    wg_path = REPO_ROOT / "frontend" / "src" / "data" / "writingGuides.js"
+    if wg_path.exists():
+        import re
+
+        src = wg_path.read_text(encoding="utf-8")
+        for m in re.finditer(r"proverb:\s*(['\"])(.*?)\1", src):
+            add_en(m.group(2))
+        for m in re.finditer(r"meaningEn:\s*(['\"])(.*?)\1", src):
+            add_en(m.group(2))
+        for m in re.finditer(r"meaningTa:\s*(['\"])(.*?)\1", src):
+            add_ta(m.group(2))
+        for block in re.findall(r"steps:\s*\[(.*?)\]", src, flags=re.DOTALL):
+            for m in re.finditer(r"(['\"])(.*?)\1", block):
+                add_en(m.group(2))
+
     return en_items, ta_items
 
 

@@ -78,7 +78,7 @@ describe('Login flow and protected routes', () => {
     await user.type(screen.getByLabelText(/your name/i), 'Kavya');
     await user.click(screen.getByRole('button', { name: /^sign in$/i }));
 
-    expect(await screen.findByRole('heading', { name: /synonyms \(pdf units 1–6\)/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /ready to learn\?/i })).toBeInTheDocument();
     expect(window.localStorage.getItem('padikkalam_token_v1')).toBe('tok-123');
     expect(callsTo(fetchMock, 'POST', '/api/v1/auth/dev-login')).toHaveLength(1);
   });
@@ -110,7 +110,7 @@ describe('Login flow and protected routes', () => {
         { method: 'GET', path: '/api/v1/practice/words', response: [] },
       ],
     });
-    expect(await screen.findByRole('heading', { name: /synonyms \(pdf units 1–6\)/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /ready to learn\?/i })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /content dashboard/i })).not.toBeInTheDocument();
   });
 
@@ -155,7 +155,7 @@ describe('Login flow and protected routes', () => {
       ],
     });
 
-    expect(await screen.findByRole('heading', { name: /synonyms \(pdf units 1–6\)/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /ready to learn\?/i })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /synonyms/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /type synonym|type/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /progress/i }).length).toBeGreaterThan(0);
