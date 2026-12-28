@@ -48,6 +48,7 @@ const TOPIC_CONFIG = [
     icon: Type,
     strip: 'bg-brand-500',
     tone: 'brand',
+    mbaConnect: 'MBA Need: Quick reference terms for management reports, finance, and operations.',
   },
   {
     key: 'compound',
@@ -56,6 +57,7 @@ const TOPIC_CONFIG = [
     icon: Puzzle,
     strip: 'bg-mint-500',
     tone: 'mint',
+    mbaConnect: 'MBA Need: Core vocabulary for business communication, reports, and proposals.',
   },
   {
     key: 'foreign',
@@ -64,22 +66,25 @@ const TOPIC_CONFIG = [
     icon: Globe2,
     strip: 'bg-sun-400',
     tone: 'sun',
+    mbaConnect: 'MBA Need: Essential for international business, global markets, and cross-border communication.',
   },
   {
     key: 'blended',
     title: 'Blended Words',
-    ta: 'கலப்புச் சொற்கள்',
+    ta: 'கலப்பு சொற்கள்',
     icon: Layers,
     strip: 'bg-rose-500',
     tone: 'rose',
+    mbaConnect: 'MBA Need: Creative thinking and innovation terminology for business development.',
   },
   {
     key: 'british_american',
     title: 'British ↔ American',
-    ta: 'பிரிட்டிஷ் ↔ அமெரிக்கன்',
+    ta: 'பிரിട്ടிஷ் ↔ அமériquesன்',
     icon: ArrowLeftRight,
     strip: 'bg-brand-500',
     tone: 'brand',
+    mbaConnect: 'MBA Need: Standardized English for multinational corporations and global teams.',
   },
   {
     key: 'clipped',
@@ -88,6 +93,7 @@ const TOPIC_CONFIG = [
     icon: Scissors,
     strip: 'bg-mint-500',
     tone: 'mint',
+    mbaConnect: 'MBA Need: Concise communication style for executive summaries and quick briefings.',
   },
   {
     key: 'definition',
@@ -96,6 +102,7 @@ const TOPIC_CONFIG = [
     icon: BookOpen,
     strip: 'bg-sun-400',
     tone: 'sun',
+    mbaConnect: 'MBA Need: Precise terminology for business analysis, market research, and reports.',
   },
   {
     key: 'prefix',
@@ -104,6 +111,7 @@ const TOPIC_CONFIG = [
     icon: Sparkles,
     strip: 'bg-rose-500',
     tone: 'rose',
+    mbaConnect: 'MBA Need: Building technical vocabulary for finance, marketing, and operations terms.',
   },
   {
     key: 'suffix',
@@ -112,6 +120,7 @@ const TOPIC_CONFIG = [
     icon: Sparkles,
     strip: 'bg-brand-500',
     tone: 'brand',
+    mbaConnect: 'MBA Need: Creating professional terminology for reports, analyses, and presentations.',
   },
   {
     key: 'relative_pronoun',
@@ -120,6 +129,7 @@ const TOPIC_CONFIG = [
     icon: Link2,
     strip: 'bg-mint-500',
     tone: 'mint',
+    mbaConnect: 'MBA Need: Clear written communication for emails, proposals, and official documentation.',
   },
   {
     key: 'idiom',
@@ -128,6 +138,7 @@ const TOPIC_CONFIG = [
     icon: MessageSquareQuote,
     strip: 'bg-sun-400',
     tone: 'sun',
+    mbaConnect: 'MBA Need: Natural business English for meetings, negotiations, and informal communications.',
   },
   {
     key: 'polite',
@@ -136,6 +147,7 @@ const TOPIC_CONFIG = [
     icon: ThumbsUp,
     strip: 'bg-rose-500',
     tone: 'rose',
+    mbaConnect: 'MBA Need: Professional email etiquette and corporate communication standards.',
   },
   {
     key: 'phrasal_verb',
@@ -144,6 +156,8 @@ const TOPIC_CONFIG = [
     icon: ClipboardList,
     strip: 'bg-brand-500',
     tone: 'brand',
+    mbaConnect:
+      'MBA Need: Dynamic business English for presentations, discussions, and everyday workplace interactions.',
   },
   {
     key: 'singular_plural',
@@ -152,6 +166,7 @@ const TOPIC_CONFIG = [
     icon: ArrowLeftRight,
     strip: 'bg-mint-500',
     tone: 'mint',
+    mbaConnect: 'MBA Need: Precise counting for inventory, resources, and financial projections.',
   },
   {
     key: 'syllabification',
@@ -160,6 +175,7 @@ const TOPIC_CONFIG = [
     icon: Layers,
     strip: 'bg-sun-400',
     tone: 'sun',
+    mbaConnect: 'MBA Need: Correct pronunciation for brand names, CEO names, and international terms.',
   },
 ];
 
@@ -417,6 +433,11 @@ export default function OneMarksPage() {
                           </span>
                           <h2 className="mt-2 text-base font-extrabold text-ink">{cfg.title}</h2>
                           <p className="font-tamil truncate text-xs font-medium text-ink-soft">{cfg.ta}</p>
+                          {cfg.mbaConnect && (
+                            <p className="mt-1 text-[10px] font-bold text-brand-600 uppercase tracking-wider">
+                              {cfg.mbaConnect}
+                            </p>
+                          )}
                         </div>
                         <Badge tone={cfg.tone}>{list.length}</Badge>
                       </div>
