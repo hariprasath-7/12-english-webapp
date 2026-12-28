@@ -758,6 +758,37 @@ function transformToVerbNoun(prompt) {
   return words.join(' ');
 }
 
+function getOptionDifficulty(topicKey) {
+  const hardTopics = ['abbreviation'];
+  return hardTopics.includes(topicKey) ? 'hard' : 'normal';
+}
+
+function getHardOptions(baseOpts, topicKey) {
+  if (getOptionDifficulty(topicKey) !== 'hard') return [...baseOpts];
+  const hardDistractors = [
+    'Central Processing Memory',
+    'Global Positioning System',
+    'Light Emitting Diode',
+    'Automated Teller Machine',
+    'Random Access Memory',
+    'Basic Input Output',
+    'Super User Privileges',
+    'Hyper Threading',
+  ];
+  let enhanced = [...baseOpts];
+  const alreadyHasCp = enhanced.some((o) => o.includes('Central Processing'));
+  if (!alreadyHasCp && enhanced.length < 6) {
+    enhanced = [...baseOpts, hardDistractors[0], hardDistractors[1]];
+  }
+  if (enhanced.length < 8) {
+    enhanced = [...baseOpts, hardDistractors[2], hardDistractors[3], hardDistractors[4], hardDistractors[5]];
+  }
+  if (enhanced.length < 10) {
+    enhanced = [...baseOpts, hardDistractors[6], hardDistractors[7]];
+  }
+  return enhanced;
+}
+
 function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
   const sets = useMemo(() => chunkArray(items, 5), [items]);
   const [setIdx, setSetIdx] = useState(0);
@@ -766,19 +797,17 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
   const [mastered, setMastered] = useState(0);
   const [picked, setPicked] = useState(null);
   const [showHint, setShowHint] = useState(false);
+  const [showMatch, setShowMatch] = useState(false);
+  const [showDoubts, setShowDoubts] = useState(false);
 
   const current = queue[0];
   const prompt_display = useMemo(() => transformToVerbNoun(current.prompt), [current]);
-  const opts = useMemo(() => {
-    if (!current) return [];
-    const baseOpts = current.options || [];
-    const verbNounOpts = ['Verb + Noun', 'Noun + Verb', 'Verb + Verb', 'Noun + Noun'];
-    let enhanced = [...baseOpts];
-    if (!enhanced.some((o) => o.includes('Verb + Noun') || o.includes('Noun + Verb'))) {
-      enhanced = [...baseOpts, verbNounOpts[0], verbNounOpts[1], verbNounOpts[2], verbNounOpts[3]];
-    }
-    return stableShuffle(enhanced, `${current.slug}-${queue.length}`);
-  }, [current, queue.length]);
+  const baseOpts = current.options || [];
+  const enhancedOpts = useMemo(() => getHardOptions(baseOpts, current.topic), [current.topic, baseOpts]);
+  const opts = useMemo(
+    () => stableShuffle(enhancedOpts, `${current.slug}-${queue.length}`),
+    [current.topic, baseOpts, queue.length],
+  );
 
   const switchSet = (idx) => {
     stopSpeaking();
@@ -864,6 +893,20 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
           </p>
         )}
 
+        {current.related_en && (
+          <p className="mt-2 text-xs font-medium text-brand-600 uppercase tracking-wider">
+            Related: {current.related_en}
+          </p>
+        )}
+
+        {current.related_ta && <p className="mt-1 text-[10px] font-bold text-sun-400">関連: {current.related_ta}</p>}
+
+        {showMatch && !picked && (
+          <p className="mt-2 rounded-xl bg-paper/70 p-3 text-sm font-bold text-ink">
+            Match: Connect the prompt with its answer meaning
+          </p>
+        )}
+
         <div className="grid gap-2.5 sm:grid-cols-2">
           {opts.map((opt, i) => {
             const selected = picked === opt;
@@ -933,7 +976,40 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
             </div>
             {!ok && <p className="text-sm font-bold text-ink">Answer: {current.answer}</p>}
             {current.hint && <p className="text-xs font-medium text-ink-soft">{current.hint}</p>}
+            {current.related_ta && (
+              <p className="mt-1 text-[10px] font-bold text-sun-400">関連: {current.related_ta}</p>
+            )}
           </div>
+        )}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" onClick={() => setShowMatch((m) => !m)}>
+            <RotateCcw size={14} aria-hidden="true" /> Match
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setShowDoubts((d) => !d)}
+            aria-label="Open doubts feature"
+          >
+            Doubts
+          </Button>
+        </div>
+        {showMatch && !picked && (
+          <p className="mt-2 text-xs font-bold text-brand-600 uppercase tracking-wider">
+            Match mode: Connect prompt with answer meaning
+          </p>
+        )}
+        {showDoubts && (
+          <Card className="mt-3 p-4 border border-line bg-paper/50 rounded-xl">
+            <p className="text-xs font-bold text-ink-soft">Got a doubt? Ask here:</p>
+            <input
+              type="text"
+              placeholder="Type your doubt or question..."
+              className="mt-2 w-full rounded-xl border border-line bg-paper/40 px-3 py-2 text-sm text-ink focus:border-brand-400 focus:bg-white focus:outline-none"
+              style={{ height: 'auto' }}
+            />
+            <p className="mt-2 text-xs text-brand-500">Post your doubt and our team will respond!</p>
+          </Card>
         )}
       </Card>
     </div>
