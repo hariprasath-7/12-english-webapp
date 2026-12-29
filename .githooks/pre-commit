@@ -1,0 +1,23 @@
+#!/usr/bin/env sh
+set -eu
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root"
+
+# Run the frontend health & routing test automatically whenever any staged file under frontend/ changes.
+changed_frontend_files=$(git diff --cached --name-only --diff-filter=ACMRD -- frontend/)
+
+if [ -z "$changed_frontend_files" ]; then
+  exit 0
+fi
+
+echo "Frontend changes detected:"
+echo "$changed_frontend_files" | sed 's/^/  /'
+
+if [ ! -d "frontend/node_modules" ]; then
+  echo "Error: frontend/node_modules is missing. Run 'npm --prefix frontend ci' first." >&2
+  exit 1
+fi
+
+echo "Running frontend health test..."
+npm --prefix frontend run test:health
