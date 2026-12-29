@@ -4,20 +4,38 @@ set -eu
 repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root"
 
-# Run the frontend health & routing test automatically whenever any staged file under frontend/ changes.
+# 1. Frontend changes -> run frontend health & routing smoke test
 changed_frontend_files=$(git diff --cached --name-only --diff-filter=ACMRD -- frontend/)
+if [ -n "$changed_frontend_files" ]; then
+  echo "Frontend changes detected:"
+  echo "$changed_frontend_files" | sed 's/^/  /'
 
-if [ -z "$changed_frontend_files" ]; then
-  exit 0
+  if [ ! -d "frontend/node_modules" ]; then
+    echo "Error: frontend/node_modules is missing. Run 'npm --prefix frontend ci' first." >&2
+    exit 1
+  fi
+
+  echo "Running frontend health test..."
+  npm --prefix frontend run test:health
 fi
 
-echo "Frontend changes detected:"
-echo "$changed_frontend_files" | sed 's/^/  /'
+# 2. Backend changes -> run backend health & API smoke test
+changed_backend_files=$(git diff --cached --name-only --diff-filter=ACMRD -- backend/)
+if [ -n "$changed_backend_files" ]; then
+  echo "Backend changes detected:"
+  echo "$changed_backend_files" | sed 's/^/  /'
 
-if [ ! -d "frontend/node_modules" ]; then
-  echo "Error: frontend/node_modules is missing. Run 'npm --prefix frontend ci' first." >&2
-  exit 1
+  if [ -f ".venv/Scripts/python.exe" ]; then
+    python_bin="$repo_root/.venv/Scripts/python.exe"
+  elif [ -x ".venv/bin/python" ]; then
+    python_bin="$repo_root/.venv/bin/python"
+  elif command -v python >/dev/null 2>&1; then
+    python_bin="python"
+  else
+    echo "Error: Python virtual environment not found (.venv). Create .venv and install backend/requirements-dev.txt." >&2
+    exit 1
+  fi
+
+  echo "Running backend health test..."
+  (cd "$repo_root/backend" && "$python_bin" -m pytest tests/test_backend_health.py -q)
 fi
-
-echo "Running frontend health test..."
-npm --prefix frontend run test:health
