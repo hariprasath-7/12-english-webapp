@@ -123,6 +123,21 @@ describe('One-Marks hard MCQ builder', () => {
     expect(q.options).toHaveLength(4);
     expect(q.options).toContain('Noun + Verb');
   });
+
+  it('supports Issue #13 Pattern -> Word mode when 4+ compound patterns exist', () => {
+    const pool = [
+      ...COMPOUND_ITEMS,
+      { slug: 'c2', topic: 'compound', prompt: 'watchman', answer: 'Verb + Noun', options: [] },
+      { slug: 'c3', topic: 'compound', prompt: 'blackboard', answer: 'Adjective + Noun', options: [] },
+      { slug: 'c4', topic: 'compound', prompt: 'walking stick', answer: 'Gerund + Noun', options: [] },
+    ];
+    const q = buildQuestion(pool[0], pool, 'seed-rev', 'pattern_to_word');
+    expect(q.direction).toBe('pattern_to_word');
+    expect(q.prompt).toBe('Noun + Verb');
+    expect(q.answer).toBe('bus stop');
+    expect(q.options).toHaveLength(4);
+    expect(q.options).toContain('bus stop');
+  });
 });
 
 describe('One-Marks match pairs', () => {

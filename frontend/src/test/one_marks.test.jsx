@@ -34,7 +34,7 @@ const MOCK_ONE_MARKS = [
     order_index: 1,
     prompt: 'CPU',
     answer: 'Central Processing Unit',
-    meaning_ta: 'கம்ப்யூட்டர்āvரில்',
+    meaning_ta: 'கணினி மூளை',
     group_label: 'Tech',
     hint: 'Brain of computer',
     options: [
@@ -75,9 +75,10 @@ describe('Drop 2: One-Marks Hub (15 PDF Topics)', () => {
     await user.click(screen.getByText(/Tap card to see answer/i));
     expect(screen.getByText(/bus \(Noun\) \+ stop \(Verb\)/i)).toBeInTheDocument();
 
-    // Quick Quiz tab
+    // Quick Quiz tab — select Word -> Pattern mode and verify answer
     await user.click(screen.getByRole('button', { name: /2\. Quick Quiz/i }));
-    await user.click(await screen.findByRole('button', { name: /Noun \+ Verb/i }));
+    await user.click(await screen.findByRole('button', { name: /Word → Pattern/i }));
+    await user.click(await screen.findByRole('button', { name: /^[A-D]\s*Noun \+ Verb$/i }));
     expect(await screen.findByText(/Correct!/i)).toBeInTheDocument();
 
     // Listen All 3x Travel player inline at top

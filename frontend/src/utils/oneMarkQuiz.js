@@ -536,16 +536,86 @@ function buildTopicOptions(item, allItems, seed) {
   return seededShuffle(opts.slice(0, 4), `${seed}-opts`);
 }
 
+function buildCompoundQuestion(item, allItems, seed, mode = 'mixed') {
+  const wantReverse = mode === 'pattern_to_word' || (mode === 'mixed' && hashString(seed) % 2 === 0);
+  if (!wantReverse) {
+    return {
+      prompt: item.prompt,
+      answer: item.answer,
+      options: buildTopicOptions(item, allItems, seed),
+      direction: 'word_to_pattern',
+      instruction: 'Word given — pick the compound pattern',
+    };
+  }
+
+  // Pattern -> Word (Issue #13: "Question should be Verb + Noun and we select the appropriate word")
+  const samePattern = allItems.filter(
+    (it) => it.topic === 'compound' && it.answer.toLowerCase() === item.answer.toLowerCase(),
+  );
+  const diffPattern = allItems.filter(
+    (it) =>
+      it.topic === 'compound' &&
+      it.answer.toLowerCase() !== item.answer.toLowerCase() &&
+      it.prompt.toLowerCase() !== item.prompt.toLowerCase(),
+  );
+  // Prefer tricky distractors sharing the first or second word part or similar length
+  const parts = String(item.prompt || '')
+    .toLowerCase()
+    .split(/\s+/);
+  const similar = diffPattern.filter((it) => {
+    const low = it.prompt.toLowerCase();
+    return parts.some((p) => p.length > 2 && low.includes(p));
+  });
+  const pool = uniqStrings([
+    ...seededShuffle(
+      similar.map((x) => x.prompt),
+      `${seed}-cmp-sim`,
+    ),
+    ...seededShuffle(
+      diffPattern.map((x) => x.prompt),
+      `${seed}-cmp-diff`,
+    ),
+  ]).filter(
+    (w) =>
+      w.toLowerCase() !== item.prompt.toLowerCase() &&
+      !samePattern.some((sp) => sp.prompt.toLowerCase() === w.toLowerCase()),
+  );
+
+  // Fall back to Word -> Pattern if the filtered pool lacks 3 distinct compound distractors
+  if (pool.length < 3) {
+    return {
+      prompt: item.prompt,
+      answer: item.answer,
+      options: buildTopicOptions(item, allItems, seed),
+      direction: 'word_to_pattern',
+      instruction: 'Word given — pick the compound pattern',
+    };
+  }
+
+  const opts = seededShuffle([item.prompt, ...pool.slice(0, 3)], `${seed}-cmp-opts`);
+  return {
+    prompt: item.answer,
+    answer: item.prompt,
+    options: opts,
+    direction: 'pattern_to_word',
+    instruction: 'Pattern given — pick the matching compound word',
+  };
+}
+
 /**
- * Builds a quiz question for the given item. Abbreviation items become HARD:
- *  - they randomly flip direction (acronym → full form, or full form → acronym)
- *  - distractors are near-miss variants + same-category options (not obvious throwaways)
+ * Builds a quiz question for the given item.
+ *  - Abbreviation items flip direction and use near-miss distractors (Issue #12)
+ *  - Compound items support Pattern -> Word (Issue #13) and Word -> Pattern
+ *  - All other topics prefer same-group / near-miss distractors
  */
-export function buildQuestion(item, allItems = [], seedStr = '') {
+export function buildQuestion(item, allItems = [], seedStr = '', compoundMode = 'mixed') {
   if (!item) return null;
   const seed = `${item.slug}-${seedStr}`;
   if (item.topic === 'abbreviation') {
     return buildAbbreviationQuestion(item, allItems, seed);
+  }
+  if (item.topic === 'compound') {
+    return buildCompoundQuestion(item, allItems, seed, compoundMode);
   }
   return {
     prompt: item.prompt,

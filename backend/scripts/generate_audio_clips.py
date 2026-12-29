@@ -140,6 +140,23 @@ def collect_texts() -> tuple[dict[str, str], dict[str, str]]:
             for m in re.finditer(r"(['\"])(.*?)\1", block):
                 add_en(m.group(2))
 
+    # One-Marks Abbreviations (40 items: prompt, full form, EN + TA "Why we need it")
+    from scripts.seed_pdf_one_marks import ABBREVIATIONS  # noqa: E402
+
+    for acr, full_form, _grp, _hint in ABBREVIATIONS:
+        add_en(acr)
+        add_en(full_form)
+
+    ins_path = REPO_ROOT / "frontend" / "src" / "data" / "oneMarkInsights.js"
+    if ins_path.exists():
+        import re
+
+        src_i = ins_path.read_text(encoding="utf-8")
+        for m in re.finditer(r"whyEn:\s*(['\"])(.*?)\1", src_i):
+            add_en(m.group(2))
+        for m in re.finditer(r"whyTa:\s*(['\"])(.*?)\1", src_i):
+            add_ta(m.group(2))
+
     return en_items, ta_items
 
 

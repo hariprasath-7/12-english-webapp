@@ -38,6 +38,7 @@ import {
   stopSpeaking,
 } from '../../utils/tts';
 import { buildMatchPairs, buildQuestion, getRelatedWords } from '../../utils/oneMarkQuiz';
+import { getItemInsight } from '../../data/oneMarkInsights';
 import { cn } from '../../utils/cn';
 
 const PROGRESS_KEY = 'padikkalam_onemarks_v1';
@@ -50,7 +51,6 @@ const TOPIC_CONFIG = [
     icon: Type,
     strip: 'bg-brand-500',
     tone: 'brand',
-    mbaConnect: 'MBA Need: Quick reference terms for management reports, finance, and operations.',
   },
   {
     key: 'compound',
@@ -59,7 +59,6 @@ const TOPIC_CONFIG = [
     icon: Puzzle,
     strip: 'bg-mint-500',
     tone: 'mint',
-    mbaConnect: 'MBA Need: Core vocabulary for business communication, reports, and proposals.',
   },
   {
     key: 'foreign',
@@ -68,25 +67,22 @@ const TOPIC_CONFIG = [
     icon: Globe2,
     strip: 'bg-sun-400',
     tone: 'sun',
-    mbaConnect: 'MBA Need: Essential for international business, global markets, and cross-border communication.',
   },
   {
     key: 'blended',
     title: 'Blended Words',
-    ta: 'கலப்பு சொற்கள்',
+    ta: 'கலப்புச் சொற்கள்',
     icon: Layers,
     strip: 'bg-rose-500',
     tone: 'rose',
-    mbaConnect: 'MBA Need: Creative thinking and innovation terminology for business development.',
   },
   {
     key: 'british_american',
     title: 'British ↔ American',
-    ta: 'பிரിട്ടிஷ் ↔ அமériquesன்',
+    ta: 'பிரிட்டிஷ் ↔ அமெரிக்கன்',
     icon: ArrowLeftRight,
     strip: 'bg-brand-500',
     tone: 'brand',
-    mbaConnect: 'MBA Need: Standardized English for multinational corporations and global teams.',
   },
   {
     key: 'clipped',
@@ -95,7 +91,6 @@ const TOPIC_CONFIG = [
     icon: Scissors,
     strip: 'bg-mint-500',
     tone: 'mint',
-    mbaConnect: 'MBA Need: Concise communication style for executive summaries and quick briefings.',
   },
   {
     key: 'definition',
@@ -104,7 +99,6 @@ const TOPIC_CONFIG = [
     icon: BookOpen,
     strip: 'bg-sun-400',
     tone: 'sun',
-    mbaConnect: 'MBA Need: Precise terminology for business analysis, market research, and reports.',
   },
   {
     key: 'prefix',
@@ -113,7 +107,6 @@ const TOPIC_CONFIG = [
     icon: Sparkles,
     strip: 'bg-rose-500',
     tone: 'rose',
-    mbaConnect: 'MBA Need: Building technical vocabulary for finance, marketing, and operations terms.',
   },
   {
     key: 'suffix',
@@ -122,7 +115,6 @@ const TOPIC_CONFIG = [
     icon: Sparkles,
     strip: 'bg-brand-500',
     tone: 'brand',
-    mbaConnect: 'MBA Need: Creating professional terminology for reports, analyses, and presentations.',
   },
   {
     key: 'relative_pronoun',
@@ -131,7 +123,6 @@ const TOPIC_CONFIG = [
     icon: Link2,
     strip: 'bg-mint-500',
     tone: 'mint',
-    mbaConnect: 'MBA Need: Clear written communication for emails, proposals, and official documentation.',
   },
   {
     key: 'idiom',
@@ -140,7 +131,6 @@ const TOPIC_CONFIG = [
     icon: MessageSquareQuote,
     strip: 'bg-sun-400',
     tone: 'sun',
-    mbaConnect: 'MBA Need: Natural business English for meetings, negotiations, and informal communications.',
   },
   {
     key: 'polite',
@@ -149,7 +139,6 @@ const TOPIC_CONFIG = [
     icon: ThumbsUp,
     strip: 'bg-rose-500',
     tone: 'rose',
-    mbaConnect: 'MBA Need: Professional email etiquette and corporate communication standards.',
   },
   {
     key: 'phrasal_verb',
@@ -158,8 +147,6 @@ const TOPIC_CONFIG = [
     icon: ClipboardList,
     strip: 'bg-brand-500',
     tone: 'brand',
-    mbaConnect:
-      'MBA Need: Dynamic business English for presentations, discussions, and everyday workplace interactions.',
   },
   {
     key: 'singular_plural',
@@ -168,7 +155,6 @@ const TOPIC_CONFIG = [
     icon: ArrowLeftRight,
     strip: 'bg-mint-500',
     tone: 'mint',
-    mbaConnect: 'MBA Need: Precise counting for inventory, resources, and financial projections.',
   },
   {
     key: 'syllabification',
@@ -177,7 +163,6 @@ const TOPIC_CONFIG = [
     icon: Layers,
     strip: 'bg-sun-400',
     tone: 'sun',
-    mbaConnect: 'MBA Need: Correct pronunciation for brand names, CEO names, and international terms.',
   },
 ];
 
@@ -205,21 +190,28 @@ function chunkArray(items, size) {
   return out;
 }
 
-function RelatedWords({ item, allItems, compact = false }) {
+function RelatedWords({ item, allItems, speed, voiceName, compact = false }) {
   const { en, ta } = useMemo(() => getRelatedWords(item, allItems), [item, allItems]);
   if (!en.length && !ta.length) return null;
   return (
-    <div className={cn('space-y-1.5 text-left', compact ? 'mt-1' : 'mt-3')}>
+    <div className={cn('space-y-1.5 text-left', compact ? 'mt-1.5' : 'mt-3')}>
       {en.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[10px] font-extrabold text-ink-muted uppercase tracking-wider">Related (EN)</span>
           {en.map((word) => (
-            <span
+            <button
               key={`rel-en-${word}`}
-              className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 ring-1 ring-brand-100"
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                speakText(word, { speed, voiceName });
+              }}
+              className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 ring-1 ring-brand-100 transition hover:bg-brand-100"
+              title={`Listen to ${word}`}
             >
+              <Volume2 size={10} aria-hidden="true" />
               {word}
-            </span>
+            </button>
           ))}
         </div>
       )}
@@ -227,15 +219,63 @@ function RelatedWords({ item, allItems, compact = false }) {
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[10px] font-extrabold text-ink-muted uppercase tracking-wider">தொடர்புடையவை (TA)</span>
           {ta.map((word) => (
-            <span
+            <button
               key={`rel-ta-${word}`}
-              className="font-tamil rounded-full bg-sun-50 px-2 py-0.5 text-[11px] font-bold text-sun-800 ring-1 ring-sun-200"
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                speakText(word, { lang: 'ta-IN', speed });
+              }}
+              className="font-tamil inline-flex items-center gap-1 rounded-full bg-sun-50 px-2 py-0.5 text-[11px] font-bold text-sun-800 ring-1 ring-sun-200 transition hover:bg-sun-100"
+              title={`தமிழில் கேளுங்கள்: ${word}`}
             >
+              <Volume2 size={10} aria-hidden="true" />
               {word}
-            </span>
+            </button>
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function ItemInsightBox({ item, speed, voiceName, compact = false }) {
+  const info = useMemo(() => getItemInsight(item), [item]);
+  if (!info) return null;
+  return (
+    <div
+      className={cn(
+        'rounded-xl border border-brand-100 bg-brand-50/40 text-left',
+        compact ? 'mt-2 px-3 py-2' : 'mt-3 px-4 py-3',
+      )}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge tone="brand">{info.fieldEn}</Badge>
+          <span className="font-tamil text-[11px] font-bold text-ink-soft">{info.fieldTa}</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => speakText(`${info.fieldEn}. ${info.whyEn}`, { speed, voiceName })}
+            className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[10px] font-extrabold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
+            aria-label="Listen explanation in English"
+          >
+            <Volume2 size={11} aria-hidden="true" /> EN
+          </button>
+          <button
+            type="button"
+            onClick={() => speakText(info.whyTa, { lang: 'ta-IN', speed })}
+            className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[10px] font-extrabold text-sun-800 ring-1 ring-sun-200 hover:bg-sun-50"
+            aria-label="Listen explanation in Tamil"
+          >
+            <Volume2 size={11} aria-hidden="true" /> தமிழ்
+          </button>
+        </div>
+      </div>
+      <p className="mt-1.5 text-xs font-semibold text-ink">{info.whyEn}</p>
+      <p className="font-tamil mt-0.5 text-xs font-medium text-ink-soft">{info.whyTa}</p>
     </div>
   );
 }
@@ -312,15 +352,18 @@ export default function OneMarksPage() {
     if (!list.length) return;
     setTravelPlaylist({
       title,
-      items: list.map((it) => ({
-        key: it.slug,
-        word: it.prompt.replace(/___/g, 'blank'),
-        answerLabel: it.answer,
-        answerSpeech: it.answer,
-        answerList: [it.answer],
-        meaningTa: it.meaning_ta || '',
-        exampleEn: topicKey === 'compound' || topicKey === 'syllabification' ? it.hint || '' : '',
-      })),
+      items: list.map((it) => {
+        const insight = getItemInsight(it);
+        return {
+          key: it.slug,
+          word: it.prompt.replace(/___/g, 'blank'),
+          answerLabel: it.answer,
+          answerSpeech: it.answer,
+          answerList: [it.answer],
+          meaningTa: insight?.whyTa || it.meaning_ta || '',
+          exampleEn: insight?.whyEn || (topicKey === 'compound' || topicKey === 'syllabification' ? it.hint || '' : ''),
+        };
+      }),
     });
   }, []);
 
@@ -444,7 +487,8 @@ export default function OneMarksPage() {
                         </div>
                         {it.meaning_ta && <p className="font-tamil text-xs text-ink-soft">{it.meaning_ta}</p>}
                         {it.hint && <p className="text-xs text-ink-muted">{it.hint}</p>}
-                        <RelatedWords item={it} allItems={allItems} compact />
+                        <RelatedWords item={it} allItems={allItems} speed={speed} voiceName={voiceName} compact />
+                        <ItemInsightBox item={it} speed={speed} voiceName={voiceName} compact />
                       </div>
                       <button
                         type="button"
@@ -479,11 +523,6 @@ export default function OneMarksPage() {
                           </span>
                           <h2 className="mt-2 text-base font-extrabold text-ink">{cfg.title}</h2>
                           <p className="font-tamil truncate text-xs font-medium text-ink-soft">{cfg.ta}</p>
-                          {cfg.mbaConnect && (
-                            <p className="mt-1 text-[10px] font-bold text-brand-600 uppercase tracking-wider">
-                              {cfg.mbaConnect}
-                            </p>
-                          )}
                         </div>
                         <Badge tone={cfg.tone}>{list.length}</Badge>
                       </div>
@@ -541,9 +580,9 @@ export default function OneMarksPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          {/* 3 Simple Tabs + Listen All 3x */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-line bg-white p-1.5 shadow-sm">
+          {/* 4 Simple Tabs + Listen All 3x — no wrapping overlap */}
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-line bg-white p-1.5 shadow-sm">
               {[
                 { key: 'study', label: '1. Study Cards', icon: BookOpen },
                 { key: 'quiz', label: '2. Quick Quiz', icon: ClipboardList },
@@ -561,7 +600,7 @@ export default function OneMarksPage() {
                       setActiveTab(t.key);
                     }}
                     className={cn(
-                      'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition sm:text-sm',
+                      'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-extrabold transition sm:text-sm',
                       active ? 'bg-ink text-white shadow-sm' : 'text-ink-soft hover:bg-paper hover:text-ink',
                     )}
                   >
@@ -574,6 +613,7 @@ export default function OneMarksPage() {
             <Button
               size="sm"
               variant="secondary"
+              className="shrink-0 self-start whitespace-nowrap sm:self-auto"
               onClick={() => openTravel(activeCfg.key, filteredItems, activeCfg.title)}
             >
               <Headphones size={15} aria-hidden="true" /> Listen All 3×
@@ -582,12 +622,12 @@ export default function OneMarksPage() {
 
           {/* Sub-group filter chips (Compound patterns, Syllable counts, Definition types) */}
           {showGroupFilters && (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap items-center gap-2 py-0.5">
               <button
                 type="button"
                 onClick={() => setGroupFilter('all')}
                 className={cn(
-                  'rounded-full px-3 py-1 text-xs font-bold transition',
+                  'shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold leading-none transition',
                   groupFilter === 'all' ? 'bg-brand-600 text-white' : 'bg-white text-ink-soft ring-1 ring-line',
                 )}
               >
@@ -599,7 +639,7 @@ export default function OneMarksPage() {
                   type="button"
                   onClick={() => setGroupFilter(g)}
                   className={cn(
-                    'rounded-full px-3 py-1 text-xs font-bold transition',
+                    'shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold leading-none transition',
                     groupFilter === g ? 'bg-brand-600 text-white' : 'bg-white text-ink-soft ring-1 ring-line',
                   )}
                 >
@@ -613,6 +653,7 @@ export default function OneMarksPage() {
             <OneMarkStudy
               key={`${selectedTopic}-${groupFilter}`}
               items={filteredItems}
+              allItems={allItems}
               speed={speed}
               voiceName={voiceName}
               onGotIt={markLearned}
@@ -624,6 +665,8 @@ export default function OneMarksPage() {
             <OneMarkQuiz
               key={`${selectedTopic}-${groupFilter}-quiz`}
               items={filteredItems}
+              allItems={allItems}
+              topicKey={selectedTopic}
               speed={speed}
               voiceName={voiceName}
               onMastered={markLearned}
@@ -656,7 +699,8 @@ export default function OneMarksPage() {
                     {it.meaning_ta && <p className="font-tamil mt-0.5 pl-5 text-xs text-ink-soft">{it.meaning_ta}</p>}
                     {it.hint && <p className="mt-0.5 pl-5 text-xs text-ink-muted">{it.hint}</p>}
                     <div className="pl-5">
-                      <RelatedWords item={it} allItems={allItems} compact />
+                      <RelatedWords item={it} allItems={allItems} speed={speed} voiceName={voiceName} compact />
+                      <ItemInsightBox item={it} speed={speed} voiceName={voiceName} compact />
                     </div>
                   </div>
                   <button
@@ -679,7 +723,7 @@ export default function OneMarksPage() {
   );
 }
 
-function OneMarkStudy({ items, speed, voiceName, onGotIt, onGoQuiz }) {
+function OneMarkStudy({ items, allItems, speed, voiceName, onGotIt, onGoQuiz }) {
   const sets = useMemo(() => chunkArray(items, 5), [items]);
   const [setIdx, setSetIdx] = useState(0);
   const currentSet = sets[setIdx] || [];
@@ -715,14 +759,14 @@ function OneMarkStudy({ items, speed, voiceName, onGotIt, onGoQuiz }) {
   return (
     <div className="space-y-3">
       {sets.length > 1 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 py-0.5">
           {sets.map((s, idx) => (
             <button
               key={`om-set-${idx}`}
               type="button"
               onClick={() => switchSet(idx)}
               className={cn(
-                'rounded-lg px-2.5 py-1 text-xs font-extrabold transition',
+                'shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-extrabold leading-none transition',
                 idx === setIdx ? 'bg-brand-600 text-white' : 'border border-line bg-white text-ink-soft',
               )}
             >
@@ -779,7 +823,7 @@ function OneMarkStudy({ items, speed, voiceName, onGotIt, onGoQuiz }) {
             </Button>
           </div>
           <div onClick={(e) => e.stopPropagation()}>
-            <RelatedWords item={current} allItems={items} />
+            <RelatedWords item={current} allItems={allItems || items} speed={speed} voiceName={voiceName} />
           </div>
         </div>
 
@@ -789,10 +833,39 @@ function OneMarkStudy({ items, speed, voiceName, onGotIt, onGoQuiz }) {
             <p className="font-tamil mt-0.5 text-xs text-ink-soft">பதில் பார்க்க அழுத்தவும்</p>
           </div>
         ) : (
-          <div className="space-y-1.5 rounded-2xl border border-mint-200 bg-mint-50 p-4 text-center">
-            <p className="text-lg font-extrabold text-mint-900 sm:text-xl">{current.answer}</p>
-            {current.meaning_ta && <p className="font-tamil text-sm font-bold text-ink">{current.meaning_ta}</p>}
+          <div className="space-y-2 rounded-2xl border border-mint-200 bg-mint-50 p-4 text-center">
+            <div className="flex items-center justify-center gap-2">
+              <p className="text-lg font-extrabold text-mint-900 sm:text-xl">{current.answer}</p>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  speakText(current.answer, { speed, voiceName });
+                }}
+                className="shrink-0 rounded-lg bg-white p-1.5 text-mint-800 ring-1 ring-mint-200 hover:bg-mint-100"
+                aria-label="Listen to answer"
+              >
+                <Volume2 size={14} aria-hidden="true" />
+              </button>
+            </div>
+            {current.meaning_ta && (
+              <div className="flex items-center justify-center gap-1.5">
+                <p className="font-tamil text-sm font-bold text-ink">{current.meaning_ta}</p>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    speakText(current.meaning_ta, { lang: 'ta-IN', speed });
+                  }}
+                  className="shrink-0 rounded-lg bg-white p-1 text-sun-800 ring-1 ring-sun-200 hover:bg-sun-50"
+                  aria-label="Listen Tamil meaning"
+                >
+                  <Volume2 size={12} aria-hidden="true" />
+                </button>
+              </div>
+            )}
             {current.hint && <p className="text-xs font-semibold text-ink-soft">{current.hint}</p>}
+            <ItemInsightBox item={current} speed={speed} voiceName={voiceName} />
           </div>
         )}
 
@@ -828,7 +901,7 @@ function OneMarkStudy({ items, speed, voiceName, onGotIt, onGoQuiz }) {
   );
 }
 
-function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
+function OneMarkQuiz({ items, allItems, topicKey, speed, voiceName, onMastered }) {
   const sets = useMemo(() => chunkArray(items, 5), [items]);
   const [setIdx, setSetIdx] = useState(0);
   const currentSet = sets[setIdx] || [];
@@ -836,14 +909,15 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
   const [mastered, setMastered] = useState(0);
   const [picked, setPicked] = useState(null);
   const [showHint, setShowHint] = useState(false);
+  const [compoundMode, setCompoundMode] = useState('mixed'); // 'mixed' | 'pattern_to_word' | 'word_to_pattern'
   const [showDoubts, setShowDoubts] = useState(false);
   const [doubtText, setDoubtText] = useState('');
   const [doubts, setDoubts] = useState(() => readDoubts());
 
   const current = queue[0];
   const question = useMemo(
-    () => (current ? buildQuestion(current, items, String(queue.length)) : null),
-    [current, items, queue.length],
+    () => (current ? buildQuestion(current, allItems || items, String(queue.length), compoundMode) : null),
+    [current, allItems, items, queue.length, compoundMode],
   );
 
   const switchSet = (idx) => {
@@ -879,18 +953,44 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
   return (
     <div className="space-y-3">
       {sets.length > 1 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 py-0.5">
           {sets.map((s, idx) => (
             <button
               key={`om-qset-${idx}`}
               type="button"
               onClick={() => switchSet(idx)}
               className={cn(
-                'rounded-lg px-2.5 py-1 text-xs font-extrabold transition',
+                'shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-extrabold leading-none transition',
                 idx === setIdx ? 'bg-brand-600 text-white' : 'border border-line bg-white text-ink-soft',
               )}
             >
               Set {idx + 1}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {topicKey === 'compound' && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-extrabold text-ink-muted uppercase tracking-wider">Quiz mode:</span>
+          {[
+            { id: 'mixed', label: 'Mixed' },
+            { id: 'pattern_to_word', label: 'Pattern → Word' },
+            { id: 'word_to_pattern', label: 'Word → Pattern' },
+          ].map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => {
+                setCompoundMode(m.id);
+                setPicked(null);
+              }}
+              className={cn(
+                'shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold transition',
+                compoundMode === m.id ? 'bg-ink text-white' : 'bg-white text-ink-soft ring-1 ring-line',
+              )}
+            >
+              {m.label}
             </button>
           ))}
         </div>
@@ -932,7 +1032,7 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
           </button>
         </div>
 
-        <RelatedWords item={current} allItems={items} />
+        <RelatedWords item={current} allItems={allItems || items} speed={speed} voiceName={voiceName} />
 
         {showHint && !picked && (
           <p className="rounded-xl bg-sun-50 px-3 py-1.5 text-xs font-bold text-sun-900">
@@ -951,24 +1051,38 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
               else cls = 'border-line bg-paper/50 text-ink-muted';
             }
             return (
-              <button
-                key={`${opt}-${i}`}
-                type="button"
-                disabled={picked !== null}
-                onClick={() => {
-                  setPicked(opt);
-                  if (opt === question.answer) onMastered(current.slug);
-                }}
-                className={cn(
-                  'flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-left text-sm font-bold transition',
-                  cls,
-                )}
-              >
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-paper text-[11px] font-extrabold text-ink-soft">
-                  {String.fromCharCode(65 + i)}
-                </span>
-                <span className="flex-1">{opt}</span>
-              </button>
+              <div key={`${opt}-${i}`} className={cn('flex items-stretch rounded-xl border transition', cls)}>
+                <button
+                  type="button"
+                  disabled={picked !== null}
+                  onClick={() => {
+                    setPicked(opt);
+                    if (opt === question.answer) {
+                      onMastered(current.slug);
+                      if (getSavedAutoPlay()) {
+                        speakAnswerThenTamil(question.answer, current.meaning_ta, { speed, voiceName });
+                      }
+                    }
+                  }}
+                  className="flex flex-1 items-start gap-2.5 px-3.5 py-3 text-left text-sm font-bold"
+                >
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-paper text-[11px] font-extrabold text-ink-soft">
+                    {String.fromCharCode(65 + i)}
+                  </span>
+                  <span className="flex-1">{opt}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    speakText(opt, { speed, voiceName });
+                  }}
+                  className="flex shrink-0 items-center px-2.5 text-ink-muted hover:text-brand-700"
+                  aria-label={`Listen option ${opt}`}
+                >
+                  <Volume2 size={14} aria-hidden="true" />
+                </button>
+              </div>
             );
           })}
         </div>
@@ -1009,17 +1123,13 @@ function OneMarkQuiz({ items, speed, voiceName, onMastered }) {
             </div>
             {!ok && <p className="text-sm font-bold text-ink">Answer: {question.answer}</p>}
             {current.hint && <p className="text-xs font-medium text-ink-soft">{current.hint}</p>}
-            <RelatedWords item={current} allItems={items} />
+            <ItemInsightBox item={current} speed={speed} voiceName={voiceName} compact />
+            <RelatedWords item={current} allItems={allItems || items} speed={speed} voiceName={voiceName} compact />
           </div>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setShowDoubts((d) => !d)}
-            aria-label="Open doubts feature"
-          >
-            <MessageSquareQuote size={14} aria-hidden="true" /> Doubts
+          <Button size="sm" variant="ghost" onClick={() => setShowDoubts((d) => !d)} aria-label="Open doubts feature">
+            <MessageSquareQuote size={14} aria-hidden="true" /> {showDoubts ? 'Hide doubt note' : 'Save a doubt'}
           </Button>
         </div>
         {showDoubts && (
