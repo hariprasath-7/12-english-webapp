@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:health": "vitest run src/test/frontend_health.test.jsx",
     "test:watch": "vitest",
     "e2e:verify": "node scripts/e2e-verify.mjs",
     "lint": "eslint .",
