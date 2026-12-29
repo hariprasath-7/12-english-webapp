@@ -65,7 +65,7 @@ describe('Drop 2: One-Marks Hub (15 PDF Topics)', () => {
     await user.clear(search);
 
     // Open Compound Words study cards
-    await user.click(screen.getAllByRole('button', { name: /^Study$/i })[1]);
+    await user.click(screen.getAllByRole('button', { name: /1\. Study/i })[1]);
     expect(await screen.findByText('bus stop')).toBeInTheDocument();
 
     // Related words (English + Tamil) are visible on the study card
@@ -98,7 +98,7 @@ describe('Drop 2: One-Marks Hub (15 PDF Topics)', () => {
     expect(await screen.findByText(/One-Marks Hub \(15 PDF Topics\)/i)).toBeInTheDocument();
 
     // Open Compound Words -> Match tab
-    await user.click(screen.getAllByRole('button', { name: /^Study$/i })[1]);
+    await user.click(screen.getAllByRole('button', { name: /1\. Study/i })[1]);
     expect(await screen.findByText('bus stop')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /4\. Match/i }));
 
@@ -114,5 +114,24 @@ describe('Drop 2: One-Marks Hub (15 PDF Topics)', () => {
     await user.click(screen.getByRole('button', { name: /^Noun \+ Gerund$/i }));
 
     expect(await screen.findByText(/Round complete!/i)).toBeInTheDocument();
+  });
+
+  it('runs Test Mode with score card and 2-point EN+TA memory trick review', async () => {
+    const user = userEvent.setup();
+    renderApp({
+      route: '/one-marks',
+      token: 'student-token',
+      profile: STUDENT_PROFILE,
+      routes: [{ method: 'GET', path: '/api/v1/exam/one-marks', response: MOCK_ONE_MARKS }],
+    });
+
+    expect(await screen.findByText(/One-Marks Hub \(15 PDF Topics\)/i)).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: /4\. Test/i })[0]);
+
+    expect(await screen.findByText(/Question 1 \/ 1/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Submit Test/i }));
+    expect(await screen.findByText(/Test Complete/i)).toBeInTheDocument();
+    expect(screen.getByText(/1\. Where & how it's used/i)).toBeInTheDocument();
+    expect(screen.getByText(/2\. Easy remember trick/i)).toBeInTheDocument();
   });
 });

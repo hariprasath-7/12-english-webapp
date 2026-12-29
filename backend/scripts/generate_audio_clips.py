@@ -156,6 +156,10 @@ def collect_texts() -> tuple[dict[str, str], dict[str, str]]:
             add_en(m.group(2))
         for m in re.finditer(r"whyTa:\s*(['\"])(.*?)\1", src_i):
             add_ta(m.group(2))
+        for m in re.finditer(r"trickEn:\s*(['\"])(.*?)\1", src_i):
+            add_en(m.group(2))
+        for m in re.finditer(r"trickTa:\s*(['\"])(.*?)\1", src_i):
+            add_ta(m.group(2))
 
     return en_items, ta_items
 

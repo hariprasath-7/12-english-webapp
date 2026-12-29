@@ -246,7 +246,7 @@ function ItemInsightBox({ item, speed, voiceName, compact = false }) {
     <div
       className={cn(
         'rounded-xl border border-brand-100 bg-brand-50/40 text-left',
-        compact ? 'mt-2 px-3 py-2' : 'mt-3 px-4 py-3',
+        compact ? 'mt-2 space-y-2 px-3 py-2' : 'mt-3 space-y-2.5 px-4 py-3',
       )}
       onClick={(e) => e.stopPropagation()}
     >
@@ -255,27 +255,65 @@ function ItemInsightBox({ item, speed, voiceName, compact = false }) {
           <Badge tone="brand">{info.fieldEn}</Badge>
           <span className="font-tamil text-[11px] font-bold text-ink-soft">{info.fieldTa}</span>
         </div>
-        <div className="flex items-center gap-1">
+      </div>
+
+      {/* Point 1: Where & how it's used */}
+      <div className="flex items-start justify-between gap-2 rounded-lg bg-white/80 px-2.5 py-2 ring-1 ring-brand-100">
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-extrabold tracking-wider text-brand-700 uppercase">
+            1. Where &amp; how it&apos;s used
+          </p>
+          <p className="mt-0.5 text-xs font-semibold text-ink">{info.whyEn}</p>
+          <p className="font-tamil mt-0.5 text-xs font-medium text-ink-soft">{info.whyTa}</p>
+        </div>
+        <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
           <button
             type="button"
             onClick={() => speakText(`${info.fieldEn}. ${info.whyEn}`, { speed, voiceName })}
-            className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[10px] font-extrabold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
-            aria-label="Listen explanation in English"
+            className="inline-flex items-center gap-1 rounded-md bg-brand-50 px-1.5 py-1 text-[10px] font-extrabold text-brand-700 hover:bg-brand-100"
+            aria-label="Listen usage in English"
           >
             <Volume2 size={11} aria-hidden="true" /> EN
           </button>
           <button
             type="button"
             onClick={() => speakText(info.whyTa, { lang: 'ta-IN', speed })}
-            className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[10px] font-extrabold text-sun-800 ring-1 ring-sun-200 hover:bg-sun-50"
-            aria-label="Listen explanation in Tamil"
+            className="inline-flex items-center gap-1 rounded-md bg-sun-50 px-1.5 py-1 text-[10px] font-extrabold text-sun-800 hover:bg-sun-100"
+            aria-label="Listen usage in Tamil"
           >
             <Volume2 size={11} aria-hidden="true" /> தமிழ்
           </button>
         </div>
       </div>
-      <p className="mt-1.5 text-xs font-semibold text-ink">{info.whyEn}</p>
-      <p className="font-tamil mt-0.5 text-xs font-medium text-ink-soft">{info.whyTa}</p>
+
+      {/* Point 2: Easy Remember Trick */}
+      {info.trickEn && (
+        <div className="flex items-start justify-between gap-2 rounded-lg bg-sun-50/70 px-2.5 py-2 ring-1 ring-sun-200">
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-extrabold tracking-wider text-sun-800 uppercase">2. Easy remember trick</p>
+            <p className="mt-0.5 text-xs font-bold text-ink">{info.trickEn}</p>
+            <p className="font-tamil mt-0.5 text-xs font-medium text-ink-soft">{info.trickTa}</p>
+          </div>
+          <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => speakText(info.trickEn, { speed, voiceName })}
+              className="inline-flex items-center gap-1 rounded-md bg-white px-1.5 py-1 text-[10px] font-extrabold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
+              aria-label="Listen trick in English"
+            >
+              <Volume2 size={11} aria-hidden="true" /> EN
+            </button>
+            <button
+              type="button"
+              onClick={() => speakText(info.trickTa, { lang: 'ta-IN', speed })}
+              className="inline-flex items-center gap-1 rounded-md bg-white px-1.5 py-1 text-[10px] font-extrabold text-sun-800 ring-1 ring-sun-200 hover:bg-sun-50"
+              aria-label="Listen trick in Tamil"
+            >
+              <Volume2 size={11} aria-hidden="true" /> தமிழ்
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -527,7 +565,7 @@ export default function OneMarksPage() {
                         <Badge tone={cfg.tone}>{list.length}</Badge>
                       </div>
                       <ProgressBar value={pct} />
-                      <div className="grid grid-cols-3 gap-1.5">
+                      <div className="grid grid-cols-2 gap-1.5">
                         <Button
                           size="sm"
                           onClick={() => {
@@ -535,21 +573,9 @@ export default function OneMarksPage() {
                             setActiveTab('study');
                             setGroupFilter('all');
                           }}
-                          className="px-1.5 text-xs"
+                          className="px-2 text-xs"
                         >
-                          <BookOpen size={13} aria-hidden="true" /> Study
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => {
-                            setSelectedTopic(cfg.key);
-                            setActiveTab('quiz');
-                            setGroupFilter('all');
-                          }}
-                          className="px-1.5 text-xs"
-                        >
-                          <ClipboardList size={13} aria-hidden="true" /> Quiz
+                          <BookOpen size={13} aria-hidden="true" /> 1. Study
                         </Button>
                         <Button
                           size="sm"
@@ -559,9 +585,33 @@ export default function OneMarksPage() {
                             setActiveTab('match');
                             setGroupFilter('all');
                           }}
-                          className="px-1.5 text-xs"
+                          className="px-2 text-xs"
                         >
-                          <Link2 size={13} aria-hidden="true" /> Match
+                          <Link2 size={13} aria-hidden="true" /> 2. Match
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setSelectedTopic(cfg.key);
+                            setActiveTab('quiz');
+                            setGroupFilter('all');
+                          }}
+                          className="px-2 text-xs"
+                        >
+                          <ClipboardList size={13} aria-hidden="true" /> 3. Quiz
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setSelectedTopic(cfg.key);
+                            setActiveTab('test');
+                            setGroupFilter('all');
+                          }}
+                          className="px-2 text-xs"
+                        >
+                          <CheckCircle2 size={13} aria-hidden="true" /> 4. Test
                         </Button>
                       </div>
                       <button
@@ -588,6 +638,7 @@ export default function OneMarksPage() {
                 { key: 'quiz', label: '2. Quick Quiz', icon: ClipboardList },
                 { key: 'list', label: `3. Full List (${filteredItems.length})`, icon: List },
                 { key: 'match', label: '4. Match', icon: Link2 },
+                { key: 'test', label: '5. Test Mode', icon: CheckCircle2 },
               ].map((t) => {
                 const Icon = t.icon;
                 const active = activeTab === t.key;
@@ -681,6 +732,18 @@ export default function OneMarksPage() {
               voiceName={voiceName}
               onMatched={markLearned}
               seedPrefix={`${selectedTopic}-${groupFilter}`}
+            />
+          )}
+
+          {activeTab === 'test' && (
+            <OneMarkTest
+              key={`${selectedTopic}-${groupFilter}-test`}
+              items={filteredItems}
+              allItems={allItems}
+              topicKey={selectedTopic}
+              speed={speed}
+              voiceName={voiceName}
+              onMastered={markLearned}
             />
           )}
 
@@ -1192,5 +1255,274 @@ function OneMarkMatch({ items, speed, voiceName, onMatched, seedPrefix }) {
       leftLabel="Question"
       rightLabel="Answer"
     />
+  );
+}
+
+function OneMarkTest({ items, allItems, topicKey, speed, voiceName, onMastered }) {
+  const sets = useMemo(() => chunkArray(items, 5), [items]);
+  const [scope, setScope] = useState('set-0'); // 'all' | 'set-0' | ...
+  const [runSeed, setRunSeed] = useState(1);
+  const [wrongSubset, setWrongSubset] = useState(null);
+  const [answers, setAnswers] = useState({});
+  const [idx, setIdx] = useState(0);
+  const [submitted, setSubmitted] = useState(false);
+
+  const activeList = useMemo(() => {
+    if (wrongSubset && wrongSubset.length > 0) return wrongSubset;
+    if (scope === 'all') return items;
+    const setNumber = Number(scope.replace('set-', '')) || 0;
+    return sets[setNumber] || items.slice(0, 5);
+  }, [wrongSubset, scope, items, sets]);
+
+  const questions = useMemo(
+    () =>
+      activeList.map((it) => ({
+        item: it,
+        q: buildQuestion(
+          it,
+          allItems || items,
+          `test-${runSeed}-${it.slug}`,
+          topicKey === 'compound' ? 'pattern_to_word' : 'mixed',
+        ),
+      })),
+    [activeList, allItems, items, runSeed, topicKey],
+  );
+
+  const startScope = (nextScope) => {
+    stopSpeaking();
+    setScope(nextScope);
+    setWrongSubset(null);
+    setAnswers({});
+    setIdx(0);
+    setSubmitted(false);
+    setRunSeed((s) => s + 1);
+  };
+
+  if (!questions.length) {
+    return (
+      <Card className="p-6 text-center">
+        <p className="text-sm font-bold text-ink-soft">No questions available for this test.</p>
+      </Card>
+    );
+  }
+
+  const answeredCount = questions.filter((entry) => answers[entry.item.slug] != null).length;
+  const currentEntry = questions[idx] || questions[0];
+
+  if (submitted) {
+    const rightEntries = questions.filter((entry) => answers[entry.item.slug] === entry.q.answer);
+    const wrongEntries = questions.filter((entry) => answers[entry.item.slug] !== entry.q.answer);
+    const pct = Math.round((rightEntries.length / questions.length) * 100);
+    return (
+      <div className="space-y-4">
+        <Card className="p-6 text-center sm:p-8">
+          <Badge tone={pct >= 80 ? 'mint' : pct >= 50 ? 'sun' : 'rose'}>Test Complete</Badge>
+          <h2 className="mt-2 text-3xl font-extrabold text-ink">
+            {rightEntries.length} / {questions.length} ({pct}%)
+          </h2>
+          <p className="mt-1 text-sm font-semibold text-ink-soft">
+            <span className="text-mint-700">✓ {rightEntries.length} Right</span> ·{' '}
+            <span className="text-rose-700">✕ {wrongEntries.length} Wrong</span>
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            {wrongEntries.length > 0 && (
+              <Button
+                onClick={() => {
+                  setWrongSubset(wrongEntries.map((w) => w.item));
+                  setAnswers({});
+                  setIdx(0);
+                  setSubmitted(false);
+                  setRunSeed((s) => s + 1);
+                }}
+              >
+                <RotateCcw size={15} aria-hidden="true" /> Practice Wrong Again ({wrongEntries.length})
+              </Button>
+            )}
+            <Button variant="secondary" onClick={() => startScope(scope)}>
+              Retake Test
+            </Button>
+          </div>
+        </Card>
+
+        <div className="space-y-3">
+          {questions.map(({ item, q }, i) => {
+            const userPick = answers[item.slug];
+            const isRight = userPick === q.answer;
+            return (
+              <Card
+                key={item.slug}
+                className={cn('p-4', isRight ? 'border-mint-200 bg-mint-50/30' : 'border-rose-200 bg-rose-50/30')}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-extrabold text-ink-muted">Q{i + 1}.</span>
+                      <span className="text-sm font-extrabold text-ink">{q.prompt}</span>
+                      {isRight ? <Badge tone="mint">✓ Correct</Badge> : <Badge tone="rose">✕ Wrong</Badge>}
+                    </div>
+                    <p className="mt-1 text-xs font-bold text-ink-soft">
+                      Your answer:{' '}
+                      <span className={isRight ? 'text-mint-700' : 'text-rose-700'}>{userPick || 'Not answered'}</span>
+                    </p>
+                    {!isRight && <p className="mt-0.5 text-xs font-extrabold text-mint-800">Correct: {q.answer}</p>}
+                    <ItemInsightBox item={item} speed={speed} voiceName={voiceName} compact />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => speakText(`${q.prompt}. ${q.answer}`, { speed, voiceName })}
+                    className="shrink-0 rounded-lg border border-line bg-white p-1.5 text-ink-soft hover:text-brand-700"
+                    aria-label={`Listen answer for ${q.prompt}`}
+                  >
+                    <Volume2 size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  const chosen = answers[currentEntry.item.slug] || null;
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-1.5 py-0.5">
+        {sets.map((s, sIdx) => {
+          const val = `set-${sIdx}`;
+          return (
+            <button
+              key={val}
+              type="button"
+              onClick={() => startScope(val)}
+              className={cn(
+                'shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-extrabold leading-none transition',
+                !wrongSubset && scope === val ? 'bg-brand-600 text-white' : 'border border-line bg-white text-ink-soft',
+              )}
+            >
+              Set {sIdx + 1} ({s.length})
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => startScope('all')}
+          className={cn(
+            'shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-extrabold leading-none transition',
+            !wrongSubset && scope === 'all' ? 'bg-ink text-white' : 'border border-line bg-white text-ink-soft',
+          )}
+        >
+          All ({items.length})
+        </button>
+      </div>
+
+      <Card className="space-y-4 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-ink-soft">
+          <span>
+            {wrongSubset ? 'Retry Wrong Mode · ' : ''}Question {idx + 1} / {questions.length}
+          </span>
+          <span>
+            Answered {answeredCount} / {questions.length}
+          </span>
+        </div>
+        <ProgressBar value={questions.length ? (answeredCount / questions.length) * 100 : 0} />
+
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            {currentEntry.q.instruction && (
+              <p className="text-[11px] font-extrabold tracking-wider text-brand-700 uppercase">
+                {currentEntry.q.instruction}
+              </p>
+            )}
+            <h2 className="mt-1 text-xl font-extrabold text-ink sm:text-2xl">{currentEntry.q.prompt}</h2>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              speakText(String(currentEntry.q.prompt || '').replace(/___/g, 'blank'), { speed, voiceName })
+            }
+            className="shrink-0 rounded-lg border border-line bg-paper p-2 text-ink-soft hover:text-brand-700"
+            aria-label="Listen test question"
+          >
+            <Volume2 size={16} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          {currentEntry.q.options.map((opt, i) => {
+            const selected = chosen === opt;
+            return (
+              <div
+                key={`${opt}-${i}`}
+                className={cn(
+                  'flex items-stretch rounded-xl border transition',
+                  selected
+                    ? 'border-brand-600 bg-brand-50 text-brand-900'
+                    : 'border-line bg-white hover:border-brand-300',
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAnswers((prev) => ({
+                      ...prev,
+                      [currentEntry.item.slug]: opt,
+                    }))
+                  }
+                  className="flex flex-1 items-start gap-2.5 px-3.5 py-3 text-left text-sm font-bold"
+                >
+                  <span
+                    className={cn(
+                      'flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[11px] font-extrabold',
+                      selected ? 'bg-brand-600 text-white' : 'bg-paper text-ink-soft',
+                    )}
+                  >
+                    {String.fromCharCode(65 + i)}
+                  </span>
+                  <span className="flex-1">{opt}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    speakText(opt, { speed, voiceName });
+                  }}
+                  className="flex shrink-0 items-center px-2.5 text-ink-muted hover:text-brand-700"
+                  aria-label={`Listen option ${opt}`}
+                >
+                  <Volume2 size={14} aria-hidden="true" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
+          <Button size="sm" variant="secondary" disabled={idx === 0} onClick={() => setIdx((i) => Math.max(0, i - 1))}>
+            ← Prev
+          </Button>
+          <div className="flex items-center gap-2">
+            {idx + 1 < questions.length ? (
+              <Button size="sm" onClick={() => setIdx((i) => Math.min(questions.length - 1, i + 1))}>
+                Next →
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant={idx + 1 < questions.length ? 'secondary' : 'success'}
+              onClick={() => {
+                stopSpeaking();
+                questions.forEach(({ item, q }) => {
+                  if (answers[item.slug] === q.answer) onMastered(item.slug);
+                });
+                setSubmitted(true);
+              }}
+            >
+              Submit Test ({answeredCount}/{questions.length})
+            </Button>
+          </div>
+        </div>
+      </Card>
+    </div>
   );
 }
