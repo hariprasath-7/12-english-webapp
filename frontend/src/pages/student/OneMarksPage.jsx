@@ -27,6 +27,7 @@ import {
 import { useOneMarkItems } from '../../features/exam/hooks';
 import { Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../components/ui';
 import MatchQuiz from '../../components/MatchQuiz';
+import AbbreviationTypeQuiz from '../../components/AbbreviationTypeQuiz';
 import PartsOfSpeechSheet, { CompoundColorSplit } from '../../components/PartsOfSpeechSheet';
 import SpellingDictationQuiz from '../../components/SpellingDictationQuiz';
 import VoiceControls from '../../components/VoiceControls';
@@ -653,7 +654,13 @@ export default function OneMarksPage() {
                 { key: 'match', label: '4. Match', icon: Link2 },
                 { key: 'test', label: '5. Test Mode', icon: CheckCircle2 },
                 ...(SPELLING_TOPICS.has(selectedTopic)
-                  ? [{ key: 'spell', label: '6. Spell & Type', icon: Keyboard }]
+                  ? [
+                      {
+                        key: 'spell',
+                        label: selectedTopic === 'abbreviation' ? '6. Type & Recall' : '6. Spell & Type',
+                        icon: Keyboard,
+                      },
+                    ]
                   : []),
               ].map((t) => {
                 const Icon = t.icon;
@@ -787,14 +794,38 @@ export default function OneMarksPage() {
               }}
               nextTopicTitle={
                 SPELLING_TOPICS.has(selectedTopic)
-                  ? '6. Spell & Type'
+                  ? selectedTopic === 'abbreviation'
+                    ? '6. Type & Recall'
+                    : '6. Spell & Type'
                   : TOPIC_CONFIG[(TOPIC_CONFIG.findIndex((c) => c.key === selectedTopic) + 1) % TOPIC_CONFIG.length]
                       ?.title
               }
             />
           )}
 
-          {activeTab === 'spell' && (
+          {activeTab === 'spell' && selectedTopic === 'abbreviation' && (
+            <AbbreviationTypeQuiz
+              key={`${selectedTopic}-${groupFilter}-abbr-type`}
+              items={filteredItems}
+              speed={speed}
+              voiceName={voiceName}
+              onMastered={markLearned}
+              onNextSection={() => {
+                stopSpeaking();
+                const curIdx = TOPIC_CONFIG.findIndex((c) => c.key === selectedTopic);
+                const nextCfg = TOPIC_CONFIG[(curIdx + 1) % TOPIC_CONFIG.length];
+                setSelectedTopic(nextCfg.key);
+                setGroupFilter('all');
+                setActiveTab('study');
+              }}
+              nextSectionLabel={`Done! Continue to ${
+                TOPIC_CONFIG[(TOPIC_CONFIG.findIndex((c) => c.key === selectedTopic) + 1) % TOPIC_CONFIG.length]?.title ||
+                'Next Topic'
+              } →`}
+            />
+          )}
+
+          {activeTab === 'spell' && selectedTopic !== 'abbreviation' && (
             <SpellingDictationQuiz
               key={`${selectedTopic}-${groupFilter}-spell`}
               items={filteredItems.map((it) => ({

@@ -561,6 +561,26 @@ export function speakTamil(text, opts = {}) {
 }
 
 /**
+ * Format an acronym for clear letter-by-letter speech (e.g. "IELTS" -> "I, E, L, T, S").
+ * Prevents voices from slurring acronyms like "TNPSC" or "AIBA" as weird words.
+ */
+export function formatAcronymForSpeech(acronym) {
+  const clean = String(acronym || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!clean) return String(acronym || '').trim();
+  return clean.split('').join(', ');
+}
+
+/** Speak an acronym clearly letter-by-letter using browser TTS or fallback. */
+export function speakAcronym(acronym, { speed, slow = false } = {}) {
+  if (!acronym || typeof window === 'undefined') return false;
+  const spaced = formatAcronymForSpeech(acronym);
+  stopSpeaking();
+  const reqId = playRequestId;
+  // Slightly slower rate makes each individual letter crisp and unmistakable
+  return fallbackBrowserSpeak(spaced, { speed: slow ? 'slow' : speed || 'slow', slow: slow || speed === 'slow', lang: 'en' }, reqId);
+}
+
+/**
  * Plays a clip and resolves with `true` when it finishes naturally, or `false` if cancelled/interrupted.
  * Ideal for sequential hands-free Travel / Listen-All mode.
  */

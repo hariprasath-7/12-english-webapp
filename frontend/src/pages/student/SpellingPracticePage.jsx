@@ -150,7 +150,7 @@ export default function SpellingPracticePage() {
           {[
             { key: 'synonyms', label: 'Synonyms (Units 1–6)' },
             { key: 'antonyms', label: 'Antonyms (Opposites)' },
-            { key: 'onemarks', label: 'One-Marks (6 Topics)' },
+            { key: 'onemarks', label: 'One-Marks (5 Topics)' },
           ].map((t) => (
             <button
               key={t.key}
@@ -195,18 +195,16 @@ export default function SpellingPracticePage() {
           key={`hub-onemarks-spelling-${(oneMarksQuery.data || []).length}`}
           items={(oneMarksQuery.data || [])
             .filter((it) =>
-              ['abbreviation', 'compound', 'foreign', 'blended', 'clipped', 'british_american'].includes(it.topic),
+              ['compound', 'foreign', 'blended', 'clipped', 'british_american'].includes(it.topic),
             )
             .map((it) => ({
               id: it.slug,
               word: it.topic === 'british_american' ? it.answer : it.prompt,
               clueTa: it.meaning_ta || '',
               hintEn:
-                it.topic === 'abbreviation'
-                  ? `Full form: ${it.answer}`
-                  : it.topic === 'british_american'
-                    ? `British word: ${it.prompt}`
-                    : it.hint || '',
+                it.topic === 'british_american'
+                  ? `British word: ${it.prompt}`
+                  : it.hint || '',
               label: it.topic.replace('_', ' '),
             }))}
           speed={speed}
