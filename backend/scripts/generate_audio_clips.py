@@ -161,6 +161,16 @@ def collect_texts() -> tuple[dict[str, str], dict[str, str]]:
         for m in re.finditer(r"trickTa:\s*(['\"])(.*?)\1", src_i):
             add_ta(m.group(2))
 
+    # Related (TA) chips from frontend oneMarkQuiz.js so EVERY Tamil chip has instant neural Pallavi audio
+    omq_path = REPO_ROOT / "frontend" / "src" / "utils" / "oneMarkQuiz.js"
+    if omq_path.exists():
+        import re
+
+        src_q = omq_path.read_text(encoding="utf-8")
+        for m in re.finditer(r"ta:\s*\[([^\]]+)\]", src_q):
+            for s in re.finditer(r"(['\"])(.*?)\1", m.group(1)):
+                add_ta(s.group(2))
+
     return en_items, ta_items
 
 

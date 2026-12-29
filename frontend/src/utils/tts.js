@@ -244,9 +244,15 @@ export function listEnglishVoices() {
   }
 }
 
+function isTamilLang(lang) {
+  return String(lang || '')
+    .toLowerCase()
+    .startsWith('ta');
+}
+
 function pickPreferredBrowserVoice(voices, langPrefix = 'en') {
   if (!Array.isArray(voices) || voices.length === 0) return null;
-  if (langPrefix === 'ta') {
+  if (isTamilLang(langPrefix)) {
     return voices.find((v) => v.lang?.toLowerCase().startsWith('ta')) || null;
   }
   const indian = voices.filter((v) => v.lang?.toLowerCase().startsWith('en-in'));
@@ -257,7 +263,7 @@ function pickPreferredBrowserVoice(voices, langPrefix = 'en') {
 function getClipUrl(text, lang = 'en', voiceId) {
   const key = normKey(text);
   if (!key) return null;
-  if (lang === 'ta') {
+  if (isTamilLang(lang)) {
     const hash = audioManifest?.ta?.[key];
     return hash ? `/audio/${TA_FOLDER}/${hash}.mp3` : null;
   }
@@ -396,7 +402,7 @@ function fallbackBrowserSpeak(text, { speed, slow = false, lang = 'en' } = {}, r
     const chosenId = slow ? 'slow' : speed || getSavedVoiceSpeed();
     const speedObj = VOICE_SPEEDS.find((s) => s.id === chosenId) || VOICE_SPEEDS[1];
     const utterance = new SpeechSynthesisUtterance(String(text));
-    utterance.lang = lang === 'ta' ? 'ta-IN' : 'en-IN';
+    utterance.lang = isTamilLang(lang) ? 'ta-IN' : 'en-IN';
     utterance.rate = speedObj.synthRate;
     utterance.pitch = 1;
     const allVoices = window.speechSynthesis.getVoices?.() || [];

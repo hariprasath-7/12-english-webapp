@@ -105,13 +105,13 @@ describe('Drop 2: One-Marks Hub (15 PDF Topics)', () => {
     expect(await screen.findByText(/Match Quiz/i)).toBeInTheDocument();
     expect(screen.getByText(/Matched 0 \/ 2/i)).toBeInTheDocument();
 
-    // Match bus stop -> Noun + Verb, then cat walking -> Noun + Gerund
+    // Match bus stop -> bus (Noun) + stop (Verb), then cat walking -> cat (Noun) + walking (Gerund -ing)
     await user.click(screen.getByRole('button', { name: /^bus stop$/i }));
-    await user.click(screen.getByRole('button', { name: /^Noun \+ Verb$/i }));
+    await user.click(screen.getByRole('button', { name: /^bus \(Noun\) \+ stop \(Verb\)$/i }));
     expect(screen.getByText(/Matched 1 \/ 2/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^cat walking$/i }));
-    await user.click(screen.getByRole('button', { name: /^Noun \+ Gerund$/i }));
+    await user.click(screen.getByRole('button', { name: /^cat \(Noun\) \+ walking \(Gerund -ing\)$/i }));
 
     expect(await screen.findByText(/Round complete!/i)).toBeInTheDocument();
   });

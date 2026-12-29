@@ -32,10 +32,12 @@ function MatchRound({
   rightLabel,
   rightLang,
 }) {
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedLeftId, setSelectedLeftId] = useState(null);
+  const [selectedRightId, setSelectedRightId] = useState(null);
   const [matchedIds, setMatchedIds] = useState(() => new Set());
   const [matchedRightKeys, setMatchedRightKeys] = useState(() => new Set());
-  const [wrongId, setWrongId] = useState(null);
+  const [wrongPair, setWrongPair] = useState(null); // { leftId, rightId }
+  const [feedback, setFeedback] = useState('');
   const [mistakes, setMistakes] = useState(0);
   const [showHints, setShowHints] = useState(false);
 
@@ -48,29 +50,52 @@ function MatchRound({
   const doneCount = matchedIds.size;
   const complete = total > 0 && doneCount === total;
 
+  const tryMatch = (leftP, rightP) => {
+    if (!leftP || !rightP) return;
+    if (leftP.id === rightP.id || leftP.right.toLowerCase() === rightP.right.toLowerCase()) {
+      onMatched?.(leftP.id);
+      setMatchedIds((prev) => new Set([...prev, leftP.id]));
+      setMatchedRightKeys((prev) => new Set([...prev, rightP.right]));
+      setSelectedLeftId(null);
+      setSelectedRightId(null);
+      setWrongPair(null);
+      setFeedback('Nice match!');
+      window.setTimeout(() => setFeedback((f) => (f === 'Nice match!' ? '' : f)), 900);
+      if (matchedIds.size + 1 === total) onRoundComplete?.();
+    } else {
+      setMistakes((m) => m + 1);
+      setWrongPair({ leftId: leftP.id, rightId: rightP.id });
+      setFeedback('Try again!');
+      window.setTimeout(() => {
+        setWrongPair(null);
+        setSelectedLeftId(null);
+        setSelectedRightId(null);
+        setFeedback((f) => (f === 'Try again!' ? '' : f));
+      }, 650);
+    }
+  };
+
   const chooseLeft = (pair) => {
     if (matchedIds.has(pair.id)) return;
-    setSelectedId(pair.id);
     speakText(pair.left, { speed, voiceName });
+    if (selectedRightId) {
+      const rightP = roundPairs.find((p) => p.id === selectedRightId);
+      setSelectedLeftId(pair.id);
+      tryMatch(pair, rightP);
+    } else {
+      setSelectedLeftId((cur) => (cur === pair.id ? null : pair.id));
+    }
   };
 
   const chooseRight = (pair) => {
     if (matchedRightKeys.has(pair.right)) return;
     speakText(pair.right, { speed, voiceName, lang: rightLang });
-    if (!selectedId) return;
-    const active = roundPairs.find((p) => p.id === selectedId);
-    if (!active) return;
-    if (active.id === pair.id) {
-      onMatched?.(pair.id);
-      setMatchedIds((prev) => new Set([...prev, pair.id]));
-      setMatchedRightKeys((prev) => new Set([...prev, pair.right]));
-      setSelectedId(null);
-      setWrongId(null);
-      if (matchedIds.size + 1 === total) onRoundComplete?.();
+    if (selectedLeftId) {
+      const leftP = roundPairs.find((p) => p.id === selectedLeftId);
+      setSelectedRightId(pair.id);
+      tryMatch(leftP, pair);
     } else {
-      setMistakes((m) => m + 1);
-      setWrongId(pair.id);
-      window.setTimeout(() => setWrongId(null), 600);
+      setSelectedRightId((cur) => (cur === pair.id ? null : pair.id));
     }
   };
 
@@ -107,7 +132,19 @@ function MatchRound({
           Matched {doneCount} / {total}
           {totalRounds > 1 ? ` · Round ${roundNumber} of ${totalRounds}` : ''}
         </span>
-        <span className="text-rose-600">✕ {mistakes} mistakes</span>
+        <div className="flex items-center gap-2">
+          {feedback && (
+            <span
+              className={cn(
+                'rounded-full px-2.5 py-0.5 text-[11px] font-extrabold',
+                feedback === 'Nice match!' ? 'bg-mint-100 text-mint-800' : 'bg-rose-100 text-rose-700',
+              )}
+            >
+              {feedback}
+            </span>
+          )}
+          <span className="text-rose-600">✕ {mistakes} mistakes</span>
+        </div>
       </div>
       <ProgressBar value={total ? (doneCount / total) * 100 : 0} />
 
@@ -131,7 +168,8 @@ function MatchRound({
             <p className="text-[10px] font-extrabold tracking-wider text-ink-muted uppercase">{leftLabel}</p>
             {leftCards.map((pair) => {
               const matched = matchedIds.has(pair.id);
-              const selected = selectedId === pair.id;
+              const selected = selectedLeftId === pair.id;
+              const wrong = wrongPair?.leftId === pair.id;
               return (
                 <button
                   key={`l-${pair.id}`}
@@ -141,14 +179,17 @@ function MatchRound({
                   className={cn(
                     'w-full rounded-xl border-2 px-3 py-2.5 text-left text-sm font-bold transition',
                     matched
-                      ? 'border-mint-200 bg-mint-50/70 text-mint-800 opacity-70'
-                      : selected
-                        ? 'border-brand-500 bg-brand-50 text-brand-800 ring-2 ring-brand-200'
-                        : 'border-line bg-white text-ink hover:border-brand-300',
+                      ? 'border-mint-200 bg-mint-50/70 text-mint-800 line-through decoration-mint-400 opacity-75'
+                      : wrong
+                        ? 'border-rose-400 bg-rose-50 text-rose-800'
+                        : selected
+                          ? 'border-brand-500 bg-brand-50 text-brand-800 ring-2 ring-brand-200'
+                          : 'border-line bg-white text-ink hover:border-brand-300',
                   )}
                 >
                   <span className="flex items-start gap-2">
                     {matched && <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-mint-600" aria-hidden="true" />}
+                    {wrong && <XCircle size={15} className="mt-0.5 shrink-0 text-rose-600" aria-hidden="true" />}
                     <span className="flex-1">{pair.left}</span>
                   </span>
                   {showHints && pair.note && (
@@ -162,7 +203,8 @@ function MatchRound({
             <p className="text-[10px] font-extrabold tracking-wider text-ink-muted uppercase">{rightLabel}</p>
             {rightCards.map((pair) => {
               const matched = matchedRightKeys.has(pair.right);
-              const wrong = wrongId === pair.id;
+              const selected = selectedRightId === pair.id;
+              const wrong = wrongPair?.rightId === pair.id;
               return (
                 <button
                   key={`r-${pair.id}`}
@@ -172,10 +214,12 @@ function MatchRound({
                   className={cn(
                     'w-full rounded-xl border-2 px-3 py-2.5 text-left text-sm font-bold transition',
                     matched
-                      ? 'border-mint-200 bg-mint-50/70 text-mint-800 opacity-70'
+                      ? 'border-mint-200 bg-mint-50/70 text-mint-800 line-through decoration-mint-400 opacity-75'
                       : wrong
                         ? 'border-rose-400 bg-rose-50 text-rose-800'
-                        : 'border-line bg-white text-ink hover:border-brand-300',
+                        : selected
+                          ? 'border-brand-500 bg-brand-50 text-brand-800 ring-2 ring-brand-200'
+                          : 'border-line bg-white text-ink hover:border-brand-300',
                   )}
                 >
                   <span className="flex items-start gap-2">

@@ -646,6 +646,10 @@ function matchRightValue(item) {
         .trim() || item.answer
     );
   }
+  if (topic === 'compound') {
+    // Use the exact word-role breakdown (e.g. "bus (Noun) + stop (Verb)") so filtered groups stay playable
+    return item.hint ? String(item.hint).trim() : item.answer;
+  }
   return item.answer;
 }
 
