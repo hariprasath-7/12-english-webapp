@@ -44,7 +44,7 @@ TOPICS_META = {
 # (prompt, answer, group_label, hint)
 ABBREVIATIONS = [
     ("IELTS", "International English Language Testing System", "Exam", "English test abroad"),
-    ("GST", "Goods and Services Tax", "Tax", "One nation one tax"),
+    ("GST", "Goods and Service Tax", "Tax", "One nation one tax (PDF verbatim)"),
     ("TNPSC", "Tamil Nadu Public Service Commission", "Govt", "State govt exams"),
     ("STD", "Subscriber's Trunk Dialing", "Telecom", "National call code"),
     ("ISD", "International Subscriber's Dialing", "Telecom", "Global call code"),
@@ -61,8 +61,8 @@ ABBREVIATIONS = [
     ("NCC", "National Cadet Corps", "School", "Student cadet training"),
     ("LED", "Light Emitting Diode", "Tech", "Bright energy-saving bulb"),
     ("CPU", "Central Processing Unit", "Tech", "Brain of computer"),
-    ("CBSE", "Central Board of Secondary Education", "Education", "National school board"),
-    ("GDP", "Gross Domestic Product", "Economy", "Country's total output"),
+    ("CBSE", "Central Board of Secondary Education", "Education", "National school board (PDF printed CBSC)"),
+    ("GDP", "Gross Domestic Product", "Economy", "Country's total output (PDF printed Process)"),
     ("LCD", "Liquid Crystal Display", "Tech", "Flat TV/monitor screen"),
     ("NRI", "Non-Resident Indian", "Status", "Indian living abroad"),
     ("IIT", "Indian Institute of Technology", "Education", "Top engineering college"),
@@ -70,11 +70,11 @@ ABBREVIATIONS = [
     ("USB", "Universal Serial Bus", "Tech", "Pen drive / cable port"),
     ("RSC", "Referee Stopped Contest", "Sports", "Boxing match stop"),
     ("USA", "United States of America", "Country", "America"),
-    ("AIBA", "International Boxing Association", "Sports", "World boxing body"),
+    ("AIBA", "Association Internationale de Boxe Amateur", "Sports", "World boxing body (PDF: Internationalised Boxe Amateur)"),
     ("ATM", "Automated Teller Machine", "Bank", "Cash machine"),
     ("IAS", "Indian Administrative Service", "Govt", "Civil service officer"),
     ("NEET", "National Eligibility cum Entrance Test", "Exam", "Medical entrance"),
-    ("TOEFL", "Test of English as a Foreign Language", "Exam", "English exam abroad"),
+    ("TOEFL", "Testing of English as a Foreign Language", "Exam", "English exam abroad (PDF verbatim)"),
     ("SAARC", "South Asian Association for Regional Cooperation", "Global", "8 South Asian nations"),
     ("CIA", "Central Intelligence Agency", "Agency", "US intelligence"),
     ("WTC", "World Trade Centre", "Global", "Trade building"),
@@ -82,7 +82,7 @@ ABBREVIATIONS = [
     ("RAW", "Research and Analysis Wing", "Agency", "Indian intelligence"),
     ("ASIS", "Australian Secret Intelligence Service", "Agency", "Australian intelligence"),
     ("MSS", "Ministry of State Security", "Agency", "Security ministry"),
-    ("FSB", "Federal Security Service of Russia", "Agency", "Russian security"),
+    ("FSB", "Federal Security Bureau of Russian Federation", "Agency", "Russian security (PDF verbatim)"),
 ]
 
 # Compound Words: (word, pattern_answer, split_hint)

@@ -431,32 +431,19 @@ function nearMissAcronyms(item, allItems) {
 }
 
 function buildAbbreviationQuestion(item, allItems, seed, forcedDirection = null) {
+  // Strictly Acronym <-> Full Form (no example/clue questions)
   const mode =
-    forcedDirection || (hashString(seed) % 3 === 0 ? 'clue' : hashString(seed) % 2 === 0 ? 'reverse' : 'forward');
+    forcedDirection === 'forward' || forcedDirection === 'reverse'
+      ? forcedDirection
+      : hashString(seed) % 2 === 0
+        ? 'reverse'
+        : 'forward';
   const sameGroup = allItems.filter(
     (it) => it.slug !== item.slug && it.topic === 'abbreviation' && it.group_label === item.group_label,
   );
   const others = allItems.filter(
     (it) => it.slug !== item.slug && it.topic === 'abbreviation' && it.group_label !== item.group_label,
   );
-
-  // Mode 3: Usage Clue -> Acronym (hard! tests real understanding, zero letter giveaways)
-  if (mode === 'clue' && item.hint) {
-    const siblings = seededShuffle(sameGroup.map((it) => it.prompt).filter(Boolean), `${seed}-clue-sib`);
-    const otherAcronyms = seededShuffle(others.map((it) => it.prompt).filter(Boolean), `${seed}-clue-oth`);
-    const distractors = uniqStrings([...siblings, ...otherAcronyms])
-      .filter((x) => x.toUpperCase() !== item.prompt.toUpperCase())
-      .slice(0, 3);
-    if (distractors.length === 3) {
-      return {
-        prompt: `Which acronym means: "${item.hint}"?`,
-        answer: item.prompt,
-        options: seededShuffle([item.prompt, ...distractors], `${seed}-clue-opts`),
-        direction: 'clue',
-        instruction: 'Real-life clue — pick the right acronym',
-      };
-    }
-  }
 
   if (mode === 'reverse') {
     const near = seededShuffle(nearMissAcronyms(item, allItems), `${seed}-near-acr`);
@@ -668,10 +655,6 @@ function matchRightValue(item) {
   if (topic === 'compound') {
     // Use the exact word-role breakdown (e.g. "bus (Noun) + stop (Verb)") so filtered groups stay playable
     return item.hint ? String(item.hint).trim() : item.answer;
-  }
-  if (topic === 'abbreviation' && item.hint) {
-    // Match Acronym <-> Real-life Meaning / Usage so kids can't cheat by matching first letters!
-    return String(item.hint).trim();
   }
   return item.answer;
 }

@@ -721,6 +721,10 @@ export default function OneMarksPage() {
               speed={speed}
               voiceName={voiceName}
               onMastered={markLearned}
+              onNextSection={() => {
+                stopSpeaking();
+                setActiveTab('match');
+              }}
             />
           )}
 
@@ -732,6 +736,10 @@ export default function OneMarksPage() {
               voiceName={voiceName}
               onMatched={markLearned}
               seedPrefix={`${selectedTopic}-${groupFilter}`}
+              onNextSection={() => {
+                stopSpeaking();
+                setActiveTab('test');
+              }}
             />
           )}
 
@@ -744,6 +752,17 @@ export default function OneMarksPage() {
               speed={speed}
               voiceName={voiceName}
               onMastered={markLearned}
+              onNextTopic={() => {
+                stopSpeaking();
+                const curIdx = TOPIC_CONFIG.findIndex((c) => c.key === selectedTopic);
+                const nextCfg = TOPIC_CONFIG[(curIdx + 1) % TOPIC_CONFIG.length];
+                setSelectedTopic(nextCfg.key);
+                setGroupFilter('all');
+                setActiveTab('study');
+              }}
+              nextTopicTitle={
+                TOPIC_CONFIG[(TOPIC_CONFIG.findIndex((c) => c.key === selectedTopic) + 1) % TOPIC_CONFIG.length]?.title
+              }
             />
           )}
 
@@ -964,7 +983,7 @@ function OneMarkStudy({ items, allItems, speed, voiceName, onGotIt, onGoQuiz }) 
   );
 }
 
-function OneMarkQuiz({ items, allItems, topicKey, speed, voiceName, onMastered }) {
+function OneMarkQuiz({ items, allItems, topicKey, speed, voiceName, onMastered, onNextSection }) {
   const sets = useMemo(() => chunkArray(items, 5), [items]);
   const [setIdx, setSetIdx] = useState(0);
   const currentSet = sets[setIdx] || [];
@@ -1000,12 +1019,17 @@ function OneMarkQuiz({ items, allItems, topicKey, speed, voiceName, onMastered }
         <h3 className="mt-2 text-lg font-extrabold text-ink">
           Mastered {currentSet.length} / {currentSet.length}!
         </h3>
+        <p className="mt-1 text-xs font-semibold text-ink-soft">Great job! Ready for the next section?</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
-          {setIdx + 1 < sets.length ? (
-            <Button onClick={() => switchSet(setIdx + 1)}>Next: Set {setIdx + 2} →</Button>
-          ) : (
-            <Button onClick={() => switchSet(0)}>Practice Again</Button>
+          {setIdx + 1 < sets.length && <Button onClick={() => switchSet(setIdx + 1)}>Next: Set {setIdx + 2} →</Button>}
+          {onNextSection && (
+            <Button variant={setIdx + 1 < sets.length ? 'secondary' : 'primary'} onClick={onNextSection}>
+              Continue to 4. Match →
+            </Button>
           )}
+          <Button variant="ghost" onClick={() => switchSet(0)}>
+            Practice Again
+          </Button>
         </div>
       </Card>
     );
@@ -1242,23 +1266,32 @@ function OneMarkQuiz({ items, allItems, topicKey, speed, voiceName, onMastered }
   );
 }
 
-function OneMarkMatch({ items, speed, voiceName, onMatched, seedPrefix }) {
+function OneMarkMatch({ items, speed, voiceName, onMatched, seedPrefix, onNextSection }) {
   const pairs = useMemo(() => buildMatchPairs(items, seedPrefix || 'onemark-match'), [items, seedPrefix]);
   return (
-    <MatchQuiz
-      pairs={pairs}
-      roundSize={5}
-      seedPrefix={seedPrefix || 'onemark-match'}
-      speed={speed}
-      voiceName={voiceName}
-      onMatched={onMatched}
-      leftLabel={seedPrefix?.startsWith('abbreviation') ? 'Acronym' : 'Question'}
-      rightLabel={seedPrefix?.startsWith('abbreviation') ? 'Real-Life Meaning (+2 traps)' : 'Answer'}
-    />
+    <div className="space-y-3">
+      <MatchQuiz
+        pairs={pairs}
+        roundSize={5}
+        seedPrefix={seedPrefix || 'onemark-match'}
+        speed={speed}
+        voiceName={voiceName}
+        onMatched={onMatched}
+        leftLabel={seedPrefix?.startsWith('abbreviation') ? 'Acronym' : 'Question'}
+        rightLabel={seedPrefix?.startsWith('abbreviation') ? 'Full Form (+2 traps)' : 'Answer'}
+      />
+      {onNextSection && (
+        <div className="flex justify-end">
+          <Button variant="soft" size="sm" onClick={onNextSection}>
+            Continue to 5. Test Mode →
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 
-function OneMarkTest({ items, allItems, topicKey, speed, voiceName, onMastered }) {
+function OneMarkTest({ items, allItems, topicKey, speed, voiceName, onMastered, onNextTopic, nextTopicTitle }) {
   const sets = useMemo(() => chunkArray(items, 5), [items]);
   const [scope, setScope] = useState('set-0'); // 'all' | 'set-0' | ...
   const [runSeed, setRunSeed] = useState(1);
@@ -1275,7 +1308,8 @@ function OneMarkTest({ items, allItems, topicKey, speed, voiceName, onMastered }
   }, [wrongSubset, scope, items, sets]);
 
   const questions = useMemo(() => {
-    const abbrModes = ['forward', 'reverse', 'clue'];
+    // Strictly 50/50 mix of Acronym -> Full Form & Full Form -> Acronym (no example/clue questions)
+    const abbrModes = ['forward', 'reverse'];
     const entries = activeList.map((it, i) => ({
       item: it,
       q: buildQuestion(
@@ -1347,6 +1381,11 @@ function OneMarkTest({ items, allItems, topicKey, speed, voiceName, onMastered }
             <Button variant="secondary" onClick={() => startScope(scope)}>
               Retake Test
             </Button>
+            {onNextTopic && (
+              <Button variant="primary" onClick={onNextTopic}>
+                Continue to {nextTopicTitle || 'Next Topic'} →
+              </Button>
+            )}
           </div>
         </Card>
 

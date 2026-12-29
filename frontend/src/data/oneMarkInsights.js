@@ -16,9 +16,9 @@ export const ABBREVIATION_INSIGHTS = {
   GST: {
     fieldEn: 'Tax & Business Finance',
     fieldTa: 'வரி & வணிக நிதி',
-    whyEn: 'Printed on every shop bill in India — one tax for goods (things) and services (work).',
+    whyEn: 'Printed on every shop bill in India — one tax for goods and service (PDF uses singular Service).',
     whyTa: 'இந்தியாவில் எல்லாக் கடை ரசீதுகளிலும் இருக்கும். பொருட்களுக்கும் சேவைகளுக்கும் விதிக்கப்படும் ஒரே வரி இது.',
-    trickEn: 'Look at your pizza or shop receipt: Goods + Services = GST Tax!',
+    trickEn: 'Look at your shop receipt: Goods + Service = GST Tax!',
     trickTa: 'பொருட்களும் சேவைகளும் சேர்த்து ஒரே வரி என்பதைக் கடை ரசீதைப் பார்த்து நினைவில் வையுங்கள்.',
   },
   TNPSC: {
@@ -224,10 +224,10 @@ export const ABBREVIATION_INSIGHTS = {
   AIBA: {
     fieldEn: 'World Sports Body',
     fieldTa: 'உலக விளையாட்டு அமைப்பு',
-    whyEn: 'Appears in TN12 Unit 3 (Mary Kom / boxing) — governs world boxing rules.',
+    whyEn: 'French-named world boxing organization listed verbatim in the PDF (note: PDF spells it Internationalised).',
     whyTa: 'உலகக் குத்துச்சண்டைப் போட்டிகள் மற்றும் விதிகளை நிர்வகிக்கும் சர்வதேச அமைப்பு.',
-    trickEn: 'Remember the "B" = Boxing! International Boxing Association (French order A–I–B–A).',
-    trickTa: 'குத்துச்சண்டைப் போட்டிகளை நடத்தும் சர்வதேசச் சங்கம் என்று நினைவில் வையுங்கள்.',
+    trickEn: 'French order A–I–B–A: Association Internationale de Boxe Amateur (Boxe = Boxing!).',
+    trickTa: 'குத்துச்சண்டைப் போட்டிகளை நடத்தும் பிரெஞ்சுப் பெயர் கொண்ட சர்வதேசச் சங்கம் என்று நினைவில் வையுங்கள்.',
   },
   ATM: {
     fieldEn: 'Banking & Daily Life',
@@ -256,9 +256,9 @@ export const ABBREVIATION_INSIGHTS = {
   TOEFL: {
     fieldEn: 'Study Abroad Exam',
     fieldTa: 'வெளிநாட்டுக் கல்வித் தேர்வு',
-    whyEn: 'English exam taken by non-native students joining US & global colleges.',
-    whyTa: 'அமெரிக்கா மற்றும் வெளிநாட்டுக் கல்லூரிகளில் சேர உதவும் ஆங்கிலத் தகுதித் தேர்வு.',
-    trickEn: 'Read the letters: Test Of English as a Foreign Language!',
+    whyEn: 'English exam taken by students joining US & global colleges (PDF writes "Testing of English").',
+    whyTa: 'அமெரிக்கா மற்றும் வெளிநாட்டுக் கல்லூரிகளில் சேர உதவும் ஆங்கிலத் தேர்வு.',
+    trickEn: 'Read the PDF letters: Testing Of English as a Foreign Language!',
     trickTa: 'ஆங்கிலத்தை அயல் மொழியாகக் கொண்ட மாணவர் எழுதும் தேர்வு என்று நினைவில் வையுங்கள்.',
   },
   SAARC: {
@@ -320,10 +320,10 @@ export const ABBREVIATION_INSIGHTS = {
   FSB: {
     fieldEn: 'World Security',
     fieldTa: 'உலகப் பாதுகாப்பு',
-    whyEn: 'Russia’s main internal security service guarding borders & national safety.',
+    whyEn: 'Russia’s main internal security bureau guarding borders & national safety (PDF exact form).',
     whyTa: 'ரஷ்யாவின் முக்கிய உள்நாட்டுப் பாதுகாப்பு மற்றும் எல்லைக் காவல் அமைப்பு.',
-    trickEn: 'Remember "R" in Russia → FSB = Federal Security Service of Russia!',
-    trickTa: 'ரஷ்யாவின் கூட்டாட்சிப் பாதுகாப்புச் சேவை என்பதை நினைவில் வையுங்கள்.',
+    trickEn: 'F = Federal · S = Security · B = Bureau · of Russian Federation!',
+    trickTa: 'ரஷ்யாவின் கூட்டாட்சிப் பாதுகாப்புப் பணியகம் என்பதை நினைவில் வையுங்கள்.',
   },
 };
 
