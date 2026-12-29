@@ -115,7 +115,9 @@ export function EmptyState({ icon: Icon = Inbox, title, description, action, cla
 }
 
 export function ErrorState({ error, onRetry, className }) {
-  const message = typeof error === 'string' ? error : error?.message || 'Something went wrong.';
+  const isAuthError = error?.status === 401 || /authentication required|sign in again/i.test(error?.message || '');
+  const rawMessage = typeof error === 'string' ? error : error?.message || 'Something went wrong.';
+  const message = isAuthError ? 'Your session has expired. Please sign in again to continue.' : rawMessage;
   return (
     <div
       className={cn(
@@ -126,11 +128,21 @@ export function ErrorState({ error, onRetry, className }) {
     >
       <AlertCircle size={28} className="text-rose-600" aria-hidden="true" />
       <p className="mt-3 max-w-md text-sm font-medium text-rose-800">{message}</p>
-      {onRetry && (
-        <Button variant="secondary" size="sm" className="mt-4" onClick={onRetry}>
-          <RefreshCw size={14} aria-hidden="true" /> Try again
-        </Button>
-      )}
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        {isAuthError && (
+          <a
+            href="/login"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand-600 px-4 text-xs font-bold text-white transition hover:bg-brand-700"
+          >
+            Sign in again
+          </a>
+        )}
+        {onRetry && (
+          <Button variant="secondary" size="sm" onClick={onRetry}>
+            <RefreshCw size={14} aria-hidden="true" /> Try again
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

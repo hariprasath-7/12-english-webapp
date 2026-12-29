@@ -1,4 +1,4 @@
-import { getToken } from './authStore';
+import { getToken, isTokenExpired, notifyAuthExpired, refreshAccessToken } from './authStore';
 
 export const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
 
@@ -11,11 +11,19 @@ export class ApiError extends Error {
   }
 }
 
+const PUBLIC_AUTH_PATHS = new Set(['/auth/config', '/auth/dev-login']);
+
+function isAuthProtectedPath(path) {
+  return !PUBLIC_AUTH_PATHS.has(path);
+}
+
 /**
  * Fetch wrapper for the FastAPI backend.
- * Attaches the bearer token, parses JSON, and normalises errors.
+ * - Proactively refreshes missing/expiring Supabase access tokens.
+ * - Automatically retries ONCE on 401 with a refreshed token.
+ * - Notifies AuthContext when a session has truly expired so guards redirect cleanly.
  */
-export async function apiFetch(path, { method = 'GET', body, params, signal, headers = {} } = {}) {
+export async function apiFetch(path, { method = 'GET', body, params, signal, headers = {}, _retried = false } = {}) {
   const url = new URL(`${API_BASE}/api/v1${path}`);
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
@@ -25,7 +33,12 @@ export async function apiFetch(path, { method = 'GET', body, params, signal, hea
     });
   }
 
-  const token = getToken();
+  let token = getToken();
+  if (isAuthProtectedPath(path) && (!token || isTokenExpired(token))) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) token = refreshed;
+  }
+
   const requestHeaders = { Accept: 'application/json', ...headers };
   if (token) requestHeaders.Authorization = `Bearer ${token}`;
 
@@ -47,6 +60,17 @@ export async function apiFetch(path, { method = 'GET', body, params, signal, hea
     throw new ApiError('Could not reach the server. Please check your connection and try again.', 0);
   }
 
+  // On 401 for protected endpoints, try refreshing the Supabase session ONCE and replaying.
+  if (response.status === 401 && isAuthProtectedPath(path) && !_retried) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed && refreshed !== token) {
+      return apiFetch(path, { method, body, params, signal, headers, _retried: true });
+    }
+    if (path !== '/auth/me') {
+      notifyAuthExpired();
+    }
+  }
+
   const text = await response.text();
   let data = null;
   if (text) {
@@ -61,7 +85,7 @@ export async function apiFetch(path, { method = 'GET', body, params, signal, hea
     const message =
       (data && typeof data.detail === 'string' && data.detail) ||
       (response.status === 401
-        ? 'Please sign in again to continue.'
+        ? 'Your session has expired. Please sign in again.'
         : response.status === 403
           ? 'You do not have permission to do that.'
           : 'Something went wrong. Please try again.');

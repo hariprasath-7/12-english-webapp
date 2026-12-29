@@ -7,6 +7,7 @@ import {
   VOICE_SPEEDS,
   getAudioEngineLabel,
   getAudioSourceForText,
+  getLastPlaybackDiagnostic,
   getSavedAutoPlay,
   getSavedVoiceName,
   idleWarmupVoice,
@@ -21,7 +22,7 @@ import { cn } from '../utils/cn';
 export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoiceChange }) {
   const [localVoice, setLocalVoice] = useState(() => voiceName ?? getSavedVoiceName());
   const [autoPlay, setAutoPlay] = useState(() => getSavedAutoPlay());
-  const [audioState, setAudioState] = useState({ status: 'idle', text: '', source: '', warning: '' });
+  const [audioState, setAudioState] = useState({ status: 'idle', text: '', source: '', warning: '', error: '' });
   const [diag, setDiag] = useState('');
 
   const activeVoice = voiceName !== undefined ? voiceName : localVoice;
@@ -48,9 +49,15 @@ export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoice
     const engine = getAudioEngineLabel();
     const enSrc = getAudioSourceForText(TEST_VOICE_EN, 'en', activeVoice);
     const taSrc = getAudioSourceForText(TEST_VOICE_TA, 'ta', activeVoice);
-    const enLabel = enSrc === 'neural' ? `EN ✓ ${engine}` : enSrc === 'browser' ? 'EN Backup' : 'EN Off';
+    const enLabel = enSrc === 'neural' ? `EN ✓ ${engine}` : enSrc === 'browser' ? 'EN Backup TTS' : 'EN Off';
     const taLabel =
-      taSrc === 'neural' ? `TA ✓ ${engine}` : taSrc === 'no-tamil-voice' ? 'TA Missing' : taSrc === 'browser' ? 'TA Backup' : 'TA Off';
+      taSrc === 'neural'
+        ? `TA ✓ ${engine}`
+        : taSrc === 'no-tamil-voice'
+          ? 'TA Missing'
+          : taSrc === 'browser'
+            ? 'TA Backup TTS'
+            : 'TA Off';
     setDiag(`${enLabel} · ${taLabel}`);
     speakSequence(
       [
@@ -58,7 +65,14 @@ export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoice
         { text: TEST_VOICE_TA, lang: 'ta' },
       ],
       { speed, voiceName: activeVoice },
-    );
+    ).then(() => {
+      const live = getLastPlaybackDiagnostic();
+      if (live.error) {
+        setDiag(`${enLabel} · ${taLabel} · Err: ${live.error}`);
+      } else if (live.engine) {
+        setDiag(`EN ✓ ${live.engine} · TA ✓ ${live.engine}`);
+      }
+    });
   };
 
   return (

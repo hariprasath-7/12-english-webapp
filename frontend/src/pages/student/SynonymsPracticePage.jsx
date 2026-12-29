@@ -1862,13 +1862,18 @@ function ListenAndMatch({ lessonNumber, unitTotalWords = 0, cachedWords, speed }
 
   // Eagerly preload all visible Match round words + synonyms into RAM!
   const matchPreloadKey = round
-    ? `${(round.words || []).map((w) => w.word).join('|')}::${(round.options || round.synonyms || []).join('|')}`
+    ? `${(round.words || []).map((w) => w.word).join('|')}::${(round.options || round.synonyms || []).map((o) => (typeof o === 'string' ? o : o?.text || o?.synonym || '')).join('|')}`
     : '';
   useEffect(() => {
     if (!round) return;
     const items = [];
-    for (const w of round.words || []) items.push({ text: w.word, lang: 'en' });
-    for (const opt of round.options || round.synonyms || []) items.push({ text: opt, lang: 'en' });
+    for (const w of round.words || []) {
+      if (typeof w?.word === 'string' && w.word) items.push({ text: w.word, lang: 'en' });
+    }
+    for (const opt of round.options || round.synonyms || []) {
+      const label = typeof opt === 'string' ? opt : opt?.text || opt?.synonym;
+      if (typeof label === 'string' && label) items.push({ text: label, lang: 'en' });
+    }
     preloadAudioPriority(items);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchPreloadKey]);

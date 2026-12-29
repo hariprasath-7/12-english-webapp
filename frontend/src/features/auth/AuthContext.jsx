@@ -4,7 +4,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { authService } from '../../services/authService';
 import { practiceService } from '../../services/practiceService';
 import { antonymService } from '../../services/antonymService';
-import { clearToken, getToken, setToken } from '../../services/authStore';
+import {
+  clearToken,
+  getToken,
+  isTokenExpired,
+  registerAuthExpiredHandler,
+  registerTokenRefresher,
+  setToken,
+} from '../../services/authStore';
 import { supabase, isSupabaseConfigured } from '../../services/supabase';
 import { clearPersistedQueryCache } from '../../utils/queryCache';
 import { clearStudyProgress } from '../../utils/studyProgress';
@@ -46,8 +53,14 @@ export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState(() => readCachedUser());
   const [authConfig, setAuthConfig] = useState(DEFAULT_CONFIG);
-  // Instant 0ms shell when user profile is cached locally; verify silently in background.
-  const [loading, setLoading] = useState(() => Boolean(getToken()) && !readCachedUser());
+  // Instant 0ms shell when user profile & unexpired token are cached locally;
+  // if token is missing or expired, wait for silent Supabase session sync first (prevents 401 flash).
+  const [loading, setLoading] = useState(() => {
+    const cached = readCachedUser();
+    const token = getToken();
+    if (!cached) return Boolean(token);
+    return !token || isTokenExpired(token);
+  });
 
   const persistUser = useCallback((profile) => {
     writeCachedUser(profile);
@@ -96,8 +109,35 @@ export function AuthProvider({ children }) {
     }
   }, [persistUser]);
 
+  // Wire apiClient's automatic Supabase token refresh + 401 session-expired cleanup.
+  useEffect(() => {
+    registerTokenRefresher(async () => {
+      if (!supabase) return null;
+      const { data: current } = await supabase.auth.getSession();
+      const existing = current?.session?.access_token;
+      if (existing && !isTokenExpired(existing)) {
+        return existing;
+      }
+      const { data: refreshed, error } = await supabase.auth.refreshSession();
+      if (error || !refreshed?.session?.access_token) return null;
+      return refreshed.session.access_token;
+    });
+    registerAuthExpiredHandler(() => {
+      clearToken();
+      writeCachedUser(null);
+      clearPersistedQueryCache();
+      setUser(null);
+      queryClient.removeQueries({ queryKey: ['admin'] });
+    });
+    return () => {
+      registerTokenRefresher(null);
+      registerAuthExpiredHandler(null);
+    };
+  }, [queryClient]);
+
   useEffect(() => {
     let cancelled = false;
+    let subscription = null;
     warmupVoices();
 
     const init = async () => {
@@ -106,20 +146,35 @@ export function AuthProvider({ children }) {
         const configPromise = authService.getConfig().catch(() => DEFAULT_CONFIG);
         const sessionPromise = (async () => {
           if (supabase) {
-            supabase.auth.onAuthStateChange((_event, session) => {
+            const { data: subData } = supabase.auth.onAuthStateChange((event, session) => {
+              if (event === 'SIGNED_OUT') {
+                clearToken();
+                persistUser(null);
+                return;
+              }
               if (session?.access_token) {
                 setToken(session.access_token);
-                refreshUser().catch(() => {});
+                if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+                  refreshUser().catch(() => {});
+                }
               }
             });
+            subscription = subData?.subscription || null;
             const { data } = await supabase.auth.getSession();
             if (data?.session?.access_token) {
               setToken(data.session.access_token);
+            } else if (getToken() && isTokenExpired(getToken())) {
+              const { data: refreshed } = await supabase.auth.refreshSession();
+              if (refreshed?.session?.access_token) {
+                setToken(refreshed.session.access_token);
+              }
             }
           }
           if (getToken()) {
             const profile = await refreshUser().catch(() => null);
             if (profile) prefetchStudentData();
+          } else {
+            persistUser(null);
           }
         })();
 
@@ -134,8 +189,9 @@ export function AuthProvider({ children }) {
     init();
     return () => {
       cancelled = true;
+      subscription?.unsubscribe?.();
     };
-  }, [refreshUser, prefetchStudentData]);
+  }, [refreshUser, prefetchStudentData, persistUser]);
 
   const loginWithDev = useCallback(
     async (email, fullName) => {

@@ -1,11 +1,13 @@
 /**
- * Ultra-fast Web Audio API + Cache API TTS player for Padikkalam 12.
+ * Universal cross-device TTS player for Padikkalam 12 (Android, iPhone/iOS, Mac, Windows/Linux).
  *
- * - Plays pre-generated Indian English (en-IN Neerja / Prabhat) and Tamil (ta-IN Pallavi) MP3 clips.
- * - Tier 1: In-memory decoded AudioBuffer cache (1-5 ms replay, zero buffering).
- * - Tier 2: Browser Cache API ('padikkalam-audio-v1') for instant repeat visits & offline use.
- * - Max 2 concurrent background preloads so Chrome's media/network pipeline NEVER stalls.
- * - Hard 1.5s fetch timeout with graceful browser SpeechSynthesis fallback (+ resume() fix).
+ * Primary engine: Single reusable HTML5 <audio> element (playsInline, hardware decoder, volume=1.0)
+ *   - Immune to Android Chrome Web Audio 24 kHz mono bugs & gainNode clipping.
+ *   - Immune to iOS Safari AudioContext suspension & silent-playback bugs.
+ *   - Tier 1: In-memory Blob URL cache (1-5 ms instant replay, LRU 250 clips).
+ *   - Tier 2: Browser Cache API ('padikkalam-audio-v1') for instant repeat visits & offline use.
+ *   - Tier 3: Direct streaming MP3 URL via <audio src={url}> if Blob fetch fails or times out.
+ *   - Tier 4: Fixed browser SpeechSynthesis fallback (no cancel()+resume() Android silent bug!).
  */
 
 import audioManifest from './audioManifest.json';
@@ -14,9 +16,13 @@ const SPEED_STORAGE_KEY = 'padikkalam_tts_speed_v2';
 const VOICE_STORAGE_KEY = 'padikkalam_tts_voice_v2';
 const AUTOPLAY_STORAGE_KEY = 'padikkalam_tts_autoplay_v2';
 const CACHE_NAME = 'padikkalam-audio-v1';
-const FETCH_TIMEOUT_MS = 5000;
-const MAX_BUFFER_CACHE = 400;
+const FETCH_TIMEOUT_MS = 6000;
+const MAX_BLOB_CACHE = 250;
 const MAX_CONCURRENT_PRELOADS = 4;
+
+// Minimal valid silent WAV (44 bytes + 2 bytes silence) used strictly once to unlock mobile <audio>
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 export const TEST_VOICE_EN = 'Voice check ready. Listen and learn English easily.';
 export const TEST_VOICE_TA = 'தமிழ் குரல் சோதனை தயாராக உள்ளது.';
@@ -34,24 +40,25 @@ export const NEURAL_VOICES = [
 
 const TA_FOLDER = 'ta-in-pallavi';
 
-// Web Audio state
-let audioCtx = null;
-let gainNode = null;
-let activeSource = null;
-let activeHtmlAudio = null;
+// Single reusable HTML5 <audio> element (keeps mobile user-gesture unlock across tracks!)
+let sharedAudioEl = null;
 let audioUnlocked = false;
 let playRequestId = 0;
 let activeResolve = null;
-const VOICE_GAIN = 1.25; // Gentle loudness boost for travelling / phone speakers
-const bufferCache = new Map(); // url -> AudioBuffer (LRU)
-const inFlight = new Map(); // url -> Promise<AudioBuffer | null>
+let synthDelayTimer = null;
+let lastEngine = '';
+let lastError = '';
 
-// Concurrency-limited preload queue (never chokes browser connections)
+// Blob URL cache: url -> { objectUrl, blobUrl? } (LRU)
+const blobCache = new Map();
+const inFlight = new Map(); // url -> Promise<string | null>
+
+// Concurrency-limited preload queue
 const preloadQueue = [];
 let activePreloads = 0;
 
-// Truthful UI state: { status: 'idle' | 'loading' | 'playing', text: string, source?: string, warning?: string }
-let audioState = { status: 'idle', text: '', source: '', warning: '' };
+// Truthful UI state: { status: 'idle' | 'loading' | 'playing', text, source, warning, error }
+let audioState = { status: 'idle', text: '', source: '', warning: '', error: '' };
 const stateListeners = new Set();
 
 function notifyState(status, text = '', extra = {}) {
@@ -60,6 +67,7 @@ function notifyState(status, text = '', extra = {}) {
     text: status === 'idle' ? '' : text,
     source: extra.source ?? '',
     warning: extra.warning ?? '',
+    error: extra.error ?? '',
   };
   for (const listener of stateListeners) {
     try {
@@ -82,6 +90,145 @@ export function subscribeSpeaking(listener) {
   return subscribeAudioState((st) => listener(st.status === 'idle' ? '' : st.text));
 }
 
+export function getLastPlaybackDiagnostic() {
+  return { engine: lastEngine || getAudioEngineLabel(), error: lastError };
+}
+
+function getSharedAudioElement() {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  if (!sharedAudioEl) {
+    try {
+      const el = new Audio();
+      el.preload = 'auto';
+      el.volume = 1.0;
+      el.setAttribute('playsinline', '');
+      el.setAttribute('webkit-playsinline', '');
+      el.playsInline = true;
+      sharedAudioEl = el;
+    } catch {
+      return null;
+    }
+  }
+  return sharedAudioEl;
+}
+
+function clearAudioHandlers(el) {
+  if (!el) return;
+  el.onended = null;
+  el.onerror = null;
+  el.onplaying = null;
+  el.oncanplay = null;
+}
+
+function settleActivePromise(finished = false) {
+  if (activeResolve) {
+    const resolve = activeResolve;
+    activeResolve = null;
+    resolve(finished);
+  }
+}
+
+function clearSynthDelay() {
+  if (synthDelayTimer) {
+    clearTimeout(synthDelayTimer);
+    synthDelayTimer = null;
+  }
+}
+
+function describeMediaError(el) {
+  const code = el?.error?.code;
+  if (code === 1) return 'ABORTED (1)';
+  if (code === 2) return 'NETWORK (2)';
+  if (code === 3) return 'DECODE (3)';
+  if (code === 4) return 'UNSUPPORTED (4)';
+  return code ? `MEDIA (${code})` : '';
+}
+
+function getPlatformHint() {
+  if (typeof navigator === 'undefined') return '';
+  const ua = navigator.userAgent || '';
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'Check iPhone ring/silent switch & media volume.';
+  if (/Android/i.test(ua)) return 'Check Android media volume & tap speaker again.';
+  return 'Check device volume & browser site sound permission.';
+}
+
+export function getAudioEngineLabel() {
+  if (typeof window === 'undefined') return 'Unavailable';
+  if (lastEngine) return lastEngine;
+  if (typeof Audio !== 'undefined') return 'HTML5 MP3';
+  if (canSpeak()) return 'Browser TTS';
+  return 'Unavailable';
+}
+
+/**
+ * Synchronously unlock the reusable HTML5 <audio> element on a user gesture.
+ * Never steals focus from an active clip that is already playing.
+ */
+export function unlockAudio() {
+  if (typeof window === 'undefined') return;
+  const el = getSharedAudioElement();
+  if (el && !audioUnlocked && el.paused && !el.src) {
+    audioUnlocked = true;
+    try {
+      el.src = SILENT_WAV_DATA_URI;
+      el.volume = 1.0;
+      const p = el.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          // Clear silent clip only if no real audio replaced it
+          if (el.src === SILENT_WAV_DATA_URI) {
+            el.pause();
+            el.removeAttribute('src');
+          }
+        }).catch(() => {
+          audioUnlocked = false;
+        });
+      }
+    } catch {
+      audioUnlocked = false;
+    }
+  }
+  warmupVoices();
+}
+
+// Automatically unlock audio on the user's very first interaction anywhere on the site
+if (typeof window !== 'undefined') {
+  const onFirstGesture = () => {
+    unlockAudio();
+    window.removeEventListener('pointerdown', onFirstGesture);
+    window.removeEventListener('touchstart', onFirstGesture);
+    window.removeEventListener('keydown', onFirstGesture);
+  };
+  window.addEventListener('pointerdown', onFirstGesture, { passive: true, once: true });
+  window.addEventListener('touchstart', onFirstGesture, { passive: true, once: true });
+  window.addEventListener('keydown', onFirstGesture, { passive: true, once: true });
+}
+
+export function stopSpeaking() {
+  playRequestId += 1;
+  clearSynthDelay();
+  const el = sharedAudioEl;
+  if (el) {
+    try {
+      clearAudioHandlers(el);
+      el.pause();
+    } catch {
+      // Ignore HTML5 pause errors.
+    }
+  }
+  if (canSpeak()) {
+    try {
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
+    } catch {
+      // Ignore cancellation errors.
+    }
+  }
+  notifyState('idle');
+  settleActivePromise(false);
+}
+
 /**
  * Speak a sequence of segments cleanly without overlap (e.g. synonym -> Tamil meaning).
  */
@@ -94,7 +241,6 @@ export async function speakAnswerThenTamil(answerText, tamilText, { speed, voice
 
 /**
  * Play a list of single-phrase segments cleanly back-to-back without concatenation.
- * Keeps every phrase hitting its exact neural MP3 manifest entry!
  */
 export async function speakSequence(segments = [], { speed, voiceName, gapMs = 200 } = {}) {
   const list = (segments || []).filter((s) => s && s.text);
@@ -107,9 +253,10 @@ export async function speakSequence(segments = [], { speed, voiceName, gapMs = 2
       await new Promise((resolve) => setTimeout(resolve, gapMs));
       if (playRequestId !== myRun + i) return;
     }
-    const opts = seg.lang && String(seg.lang).toLowerCase().startsWith('ta')
-      ? { speed, lang: 'ta' }
-      : { speed, voiceName, lang: seg.lang || 'en' };
+    const opts =
+      seg.lang && String(seg.lang).toLowerCase().startsWith('ta')
+        ? { speed, lang: 'ta' }
+        : { speed, voiceName, lang: seg.lang || 'en' };
     await speakTextAsync(seg.text, opts);
     if (playRequestId > myRun + i + 1) return;
   }
@@ -128,7 +275,6 @@ export function getAudioSourceForText(text, lang = 'en', voiceName) {
 
 export function idleWarmupVoice(voiceName) {
   if (typeof window === 'undefined') return;
-  // Never waste bandwidth on Data Saver connections
   if (navigator?.connection?.saveData) return;
   const run = () => {
     warmupVoices();
@@ -227,110 +373,6 @@ export function canSpeak() {
   );
 }
 
-function getAudioContext() {
-  if (typeof window === 'undefined') return null;
-  const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (!Ctx) return null;
-  if (!audioCtx) {
-    try {
-      audioCtx = new Ctx();
-      if (typeof audioCtx.createGain === 'function') {
-        gainNode = audioCtx.createGain();
-        gainNode.gain.value = VOICE_GAIN;
-        gainNode.connect(audioCtx.destination);
-      }
-    } catch {
-      return null;
-    }
-  }
-  return audioCtx;
-}
-
-function settleActivePromise(finished = false) {
-  if (activeResolve) {
-    const resolve = activeResolve;
-    activeResolve = null;
-    resolve(finished);
-  }
-}
-
-export function getAudioEngineLabel() {
-  if (typeof window === 'undefined') return 'Unavailable';
-  if (getAudioContext() && audioCtx.state === 'running') return 'Neural MP3';
-  if (typeof Audio !== 'undefined') return 'HTML5 Audio';
-  if (canSpeak()) return 'Browser TTS';
-  return 'Unavailable';
-}
-
-/** Synchronously resume Web Audio inside a user gesture (critical for iOS Safari & Android Chrome). */
-export function unlockAudio() {
-  if (typeof window === 'undefined') return;
-  const ctx = getAudioContext();
-  if (ctx && ctx.state === 'suspended') {
-    ctx.resume().catch(() => {});
-  }
-  if (ctx && !audioUnlocked) {
-    audioUnlocked = true;
-    try {
-      const buf = ctx.createBuffer(1, 1, 22050);
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.connect(ctx.destination);
-      src.start(0);
-    } catch {
-      // Ignore silent-unlock errors on restricted devices.
-    }
-  }
-  warmupVoices();
-}
-
-// Automatically unlock audio on the user's very first interaction anywhere on the site
-if (typeof window !== 'undefined') {
-  const onFirstGesture = () => {
-    unlockAudio();
-    window.removeEventListener('pointerdown', onFirstGesture);
-    window.removeEventListener('touchstart', onFirstGesture);
-    window.removeEventListener('keydown', onFirstGesture);
-  };
-  window.addEventListener('pointerdown', onFirstGesture, { passive: true, once: true });
-  window.addEventListener('touchstart', onFirstGesture, { passive: true, once: true });
-  window.addEventListener('keydown', onFirstGesture, { passive: true, once: true });
-}
-
-export function stopSpeaking() {
-  playRequestId += 1;
-  if (activeSource) {
-    try {
-      activeSource.onended = null;
-      activeSource.stop(0);
-      activeSource.disconnect();
-    } catch {
-      // Ignore already-stopped source errors.
-    }
-    activeSource = null;
-  }
-  if (activeHtmlAudio) {
-    try {
-      activeHtmlAudio.onended = null;
-      activeHtmlAudio.onerror = null;
-      activeHtmlAudio.pause();
-      activeHtmlAudio.src = '';
-    } catch {
-      // Ignore HTML5 cleanup errors.
-    }
-    activeHtmlAudio = null;
-  }
-  if (canSpeak()) {
-    try {
-      window.speechSynthesis.cancel();
-    } catch {
-      // Ignore cancellation errors.
-    }
-  }
-  notifyState('idle');
-  settleActivePromise(false);
-}
-
 function voiceScore(v) {
   const name = (v?.name || '').toLowerCase();
   const lang = (v?.lang || '').toLowerCase();
@@ -370,10 +412,13 @@ function pickPreferredBrowserVoice(voices, langPrefix = 'en') {
   }
   const indian = voices.filter((v) => v.lang?.toLowerCase().startsWith('en-in'));
   if (indian.length > 0) return [...indian].sort((a, b) => voiceScore(b) - voiceScore(a))[0];
-  return [...voices].sort((a, b) => voiceScore(b) - voiceScore(a))[0];
+  const english = voices.filter((v) => v.lang?.toLowerCase().startsWith('en'));
+  if (english.length > 0) return [...english].sort((a, b) => voiceScore(b) - voiceScore(a))[0];
+  return null;
 }
 
 function getClipUrl(text, lang = 'en', voiceId) {
+  if (typeof text !== 'string') return null;
   const key = normKey(text);
   if (!key) return null;
   if (isTamilLang(lang)) {
@@ -387,67 +432,75 @@ function getClipUrl(text, lang = 'en', voiceId) {
   return `/audio/${chosenVoice.folder}/${hash}.mp3`;
 }
 
-function setBufferCached(url, buffer) {
-  if (bufferCache.has(url)) bufferCache.delete(url);
-  bufferCache.set(url, buffer);
-  if (bufferCache.size > MAX_BUFFER_CACHE) {
-    const oldestKey = bufferCache.keys().next().value;
-    bufferCache.delete(oldestKey);
-  }
-}
-
-async function fetchArrayBufferWithCache(url, timeoutMs = FETCH_TIMEOUT_MS) {
-  // Tier 2: Browser Cache API (instant offline / repeat visit)
-  if (typeof caches !== 'undefined') {
-    try {
-      const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match(url);
-      if (cached) {
-        return await cached.arrayBuffer();
-      }
-    } catch {
-      // Ignore cache API errors (e.g., private browsing restrictions).
-    }
-  }
-
-  // Network fetch with hard timeout so slow connections never stall UI
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
-  try {
-    const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    if (typeof caches !== 'undefined') {
+function setBlobCached(url, objectUrl) {
+  if (blobCache.has(url)) blobCache.delete(url);
+  blobCache.set(url, objectUrl);
+  if (blobCache.size > MAX_BLOB_CACHE) {
+    const oldestKey = blobCache.keys().next().value;
+    const oldObjUrl = blobCache.get(oldestKey);
+    blobCache.delete(oldestKey);
+    if (oldObjUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
       try {
-        const cache = await caches.open(CACHE_NAME);
-        cache.put(url, res.clone()).catch(() => {});
+        URL.revokeObjectURL(oldObjUrl);
       } catch {
-        // Ignore cache write errors.
+        // Ignore revoke errors.
       }
     }
-    return await res.arrayBuffer();
-  } finally {
-    if (timer) clearTimeout(timer);
   }
 }
 
-async function loadDecodedBuffer(url, timeoutMs = FETCH_TIMEOUT_MS) {
-  if (bufferCache.has(url)) {
-    const hit = bufferCache.get(url);
-    bufferCache.delete(url);
-    bufferCache.set(url, hit);
+async function fetchBlobUrlWithCache(url, timeoutMs = FETCH_TIMEOUT_MS) {
+  if (blobCache.has(url)) {
+    const hit = blobCache.get(url);
+    blobCache.delete(url);
+    blobCache.set(url, hit);
     return hit;
   }
   if (inFlight.has(url)) return inFlight.get(url);
-
-  const ctx = getAudioContext();
-  if (!ctx) return null;
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return null;
 
   const task = (async () => {
     try {
-      const raw = await fetchArrayBufferWithCache(url, timeoutMs);
-      const decoded = await ctx.decodeAudioData(raw.slice(0));
-      setBufferCached(url, decoded);
-      return decoded;
+      // Tier 2: Browser Cache API (instant offline / repeat visit)
+      if (typeof caches !== 'undefined') {
+        try {
+          const cache = await caches.open(CACHE_NAME);
+          const cached = await cache.match(url);
+          if (cached) {
+            const blob = await cached.blob();
+            if (blob && blob.size > 0) {
+              const objUrl = URL.createObjectURL(blob);
+              setBlobCached(url, objUrl);
+              return objUrl;
+            }
+          }
+        } catch {
+          // Ignore cache API errors (private browsing, storage quota).
+        }
+      }
+
+      // Network fetch with timeout
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+      try {
+        const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (typeof caches !== 'undefined') {
+          try {
+            const cache = await caches.open(CACHE_NAME);
+            cache.put(url, res.clone()).catch(() => {});
+          } catch {
+            // Ignore cache write errors.
+          }
+        }
+        const blob = await res.blob();
+        if (!blob || blob.size === 0) return null;
+        const objUrl = URL.createObjectURL(blob);
+        setBlobCached(url, objUrl);
+        return objUrl;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     } catch {
       return null;
     } finally {
@@ -459,177 +512,185 @@ async function loadDecodedBuffer(url, timeoutMs = FETCH_TIMEOUT_MS) {
   return task;
 }
 
-function playHtml5Audio(url, rate, labelText, reqId, onFail) {
-  if (typeof Audio === 'undefined' || reqId !== playRequestId) {
-    onFail?.();
+/**
+ * Play an MP3 URL (Blob URL or direct HTTPS URL) on the single reusable HTML5 <audio> element.
+ */
+function playHtml5Src(src, rate, labelText, reqId, engineTag, onFail) {
+  const el = getSharedAudioElement();
+  if (!el || reqId !== playRequestId) {
+    onFail?.('NO_AUDIO_EL');
     return false;
   }
+
+  let settled = false;
+  const finishFail = (errLabel) => {
+    if (settled) return;
+    settled = true;
+    clearAudioHandlers(el);
+    if (reqId === playRequestId) {
+      lastError = errLabel || '';
+      onFail?.(errLabel);
+    }
+  };
+
   try {
-    const audio = new Audio(url);
-    audio.playbackRate = rate;
-    audio.preload = 'auto';
-    activeHtmlAudio = audio;
-    const cleanup = () => {
-      if (activeHtmlAudio === audio) activeHtmlAudio = null;
-    };
-    audio.onended = () => {
-      cleanup();
+    clearAudioHandlers(el);
+    el.pause();
+    el.src = src;
+    el.volume = 1.0;
+    el.muted = false;
+    el.defaultPlaybackRate = rate;
+    el.playbackRate = rate;
+    try {
+      el.currentTime = 0;
+    } catch {
+      // Some mobile browsers throw before metadata loads.
+    }
+
+    el.onplaying = () => {
       if (reqId === playRequestId) {
+        lastEngine = engineTag;
+        lastError = '';
+        notifyState('playing', labelText, { source: engineTag });
+      }
+    };
+    el.onended = () => {
+      if (settled) return;
+      settled = true;
+      clearAudioHandlers(el);
+      if (reqId === playRequestId) {
+        lastEngine = engineTag;
+        lastError = '';
         notifyState('idle');
         settleActivePromise(true);
       }
     };
-    audio.onerror = () => {
-      cleanup();
-      if (reqId === playRequestId) onFail?.();
+    el.onerror = () => {
+      const codeLabel = describeMediaError(el) || 'MEDIA_ERR';
+      finishFail(codeLabel);
     };
-    notifyState('playing', labelText, { source: 'html5' });
-    const p = audio.play();
+
+    lastEngine = engineTag;
+    notifyState('playing', labelText, { source: engineTag });
+    const p = el.play();
     if (p && typeof p.catch === 'function') {
-      p.catch(() => {
-        cleanup();
-        if (reqId === playRequestId) {
-          notifyState('idle', '', { warning: 'Sound blocked — check mute switch & tap again.' });
-          onFail?.();
-        }
+      p.catch((err) => {
+        const name = err?.name || 'PLAY_ERR';
+        // AbortError occurs harmlessly when user rapidly taps next clip
+        if (name === 'AbortError' && reqId !== playRequestId) return;
+        finishFail(name === 'NotAllowedError' ? 'BLOCKED' : name);
       });
     }
     return true;
-  } catch {
-    onFail?.();
+  } catch (err) {
+    finishFail(err?.name || 'THROW');
     return false;
   }
 }
 
-function playDecodedBuffer(buffer, rate, labelText, reqId, fallbackUrl) {
-  const ctx = getAudioContext();
-  if (!ctx || reqId !== playRequestId) return false;
-  const start = () => {
+/**
+ * Fixed cross-device Browser SpeechSynthesis fallback.
+ *
+ * CRITICAL ANDROID FIX:
+ * Chromium Android fires `onstart` silently (shows "Playing..." with ZERO sound!) if you call
+ * `speechSynthesis.cancel()` when idle immediately followed by `resume()` + `speak()`.
+ * So we ONLY call `cancel()` when an utterance is actually speaking/pending, and wait 60ms
+ * in that case before speaking the new utterance.
+ */
+function fallbackBrowserSpeak(text, { speed, slow = false, lang = 'en' } = {}, reqId) {
+  if (!text || !canSpeak()) {
+    const warn = isTamilLang(lang) ? 'No Tamil voice on this device.' : 'Voice unavailable on this device.';
+    lastError = 'NO_TTS';
+    if (reqId === playRequestId) {
+      notifyState('idle', '', { warning: warn, error: 'NO_TTS' });
+      settleActivePromise(false);
+    }
+    return false;
+  }
+
+  const startUtterance = () => {
     if (reqId !== playRequestId) return;
     try {
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
-      source.playbackRate.value = rate;
-      source.connect(gainNode || ctx.destination);
-      activeSource = source;
-      source.onended = () => {
-        if (activeSource === source) {
-          activeSource = null;
-          notifyState('idle');
-          settleActivePromise(true);
+      const chosenId = slow ? 'slow' : speed || getSavedVoiceSpeed();
+      const speedObj = VOICE_SPEEDS.find((s) => s.id === chosenId) || VOICE_SPEEDS[1];
+      const utterance = new SpeechSynthesisUtterance(String(text));
+      utterance.lang = isTamilLang(lang) ? 'ta-IN' : 'en-IN';
+      utterance.rate = speedObj.synthRate;
+      utterance.pitch = 1;
+      utterance.volume = 1;
+
+      const allVoices = window.speechSynthesis.getVoices?.() || [];
+      const chosen = pickPreferredBrowserVoice(allVoices, lang);
+      const missingVoice =
+        allVoices.length > 0 && !chosen && (isTamilLang(lang) || !allVoices.some((v) => v.lang?.toLowerCase().startsWith('en')));
+      if (chosen) {
+        utterance.voice = chosen;
+        utterance.lang = chosen.lang || utterance.lang;
+      }
+
+      let safetyTimer = null;
+      const finish = (ok = true, errCode = '') => {
+        if (safetyTimer) {
+          clearTimeout(safetyTimer);
+          safetyTimer = null;
+        }
+        if (reqId === playRequestId) {
+          if (errCode) lastError = errCode;
+          notifyState('idle', '', {
+            warning: missingVoice
+              ? isTamilLang(lang)
+                ? 'No Tamil voice pack on this device.'
+                : 'No English voice pack on this device.'
+              : '',
+            error: errCode,
+          });
+          settleActivePromise(ok);
         }
       };
-      notifyState('playing', labelText, { source: 'neural' });
-      source.start(0);
-    } catch {
-      if (reqId === playRequestId) {
-        if (fallbackUrl) {
-          playHtml5Audio(fallbackUrl, rate, labelText, reqId, () => {
-            notifyState('idle');
-            settleActivePromise(false);
+
+      utterance.onstart = () => {
+        if (reqId === playRequestId) {
+          lastEngine = 'Browser TTS';
+          lastError = '';
+          notifyState('playing', String(text), {
+            source: 'browser',
+            warning: missingVoice ? (isTamilLang(lang) ? 'No Tamil voice pack on this device.' : 'No English voice pack on this device.') : '',
           });
-        } else {
-          notifyState('idle');
-          settleActivePromise(false);
         }
+      };
+      utterance.onend = () => finish(true);
+      utterance.onerror = (ev) => finish(false, ev?.error || 'TTS_ERR');
+
+      // Safety net: clear stuck 'Playing...' pill if a mobile browser drops onend silently.
+      const maxMs = Math.min(12000, Math.max(3500, String(text).length * 140));
+      safetyTimer = setTimeout(() => finish(false, 'TTS_TIMEOUT'), maxMs);
+
+      lastEngine = 'Browser TTS';
+      notifyState('playing', String(text), {
+        source: 'browser',
+        warning: missingVoice ? (isTamilLang(lang) ? 'No Tamil voice pack on this device.' : 'No English voice pack on this device.') : '',
+      });
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      lastError = 'TTS_THROW';
+      if (reqId === playRequestId) {
+        notifyState('idle', '', { warning: getPlatformHint(), error: 'TTS_THROW' });
+        settleActivePromise(false);
       }
     }
   };
-  if (ctx.state === 'suspended') {
-    ctx
-      .resume()
-      .then(() => {
-        if (ctx.state === 'running') start();
-        else if (fallbackUrl) {
-          playHtml5Audio(fallbackUrl, rate, labelText, reqId, () => {
-            notifyState('idle', '', { warning: 'Sound blocked — check mute switch & tap again.' });
-            settleActivePromise(false);
-          });
-        } else {
-          notifyState('idle', '', { warning: 'Sound blocked — check mute switch & tap again.' });
-          settleActivePromise(false);
-        }
-      })
-      .catch(() => {
-        if (reqId === playRequestId && fallbackUrl) {
-          playHtml5Audio(fallbackUrl, rate, labelText, reqId, () => {
-            notifyState('idle', '', { warning: 'Sound blocked — check mute switch & tap again.' });
-            settleActivePromise(false);
-          });
-        } else if (reqId === playRequestId) {
-          notifyState('idle', '', { warning: 'Sound blocked — check mute switch & tap again.' });
-          settleActivePromise(false);
-        }
-      });
-    return true;
-  }
-  start();
-  return true;
-}
 
-function fallbackBrowserSpeak(text, { speed, slow = false, lang = 'en' } = {}, reqId) {
-  if (!text || !canSpeak()) {
-    if (reqId === playRequestId) {
-      notifyState('idle', '', { warning: isTamilLang(lang) ? 'No Tamil voice on this device.' : '' });
-    }
-    return false;
-  }
   try {
-    window.speechSynthesis.cancel();
-    if (typeof window.speechSynthesis.resume === 'function') {
-      window.speechSynthesis.resume();
-    }
-    const chosenId = slow ? 'slow' : speed || getSavedVoiceSpeed();
-    const speedObj = VOICE_SPEEDS.find((s) => s.id === chosenId) || VOICE_SPEEDS[1];
-    const utterance = new SpeechSynthesisUtterance(String(text));
-    utterance.lang = isTamilLang(lang) ? 'ta-IN' : 'en-IN';
-    utterance.rate = speedObj.synthRate;
-    utterance.pitch = 1;
-    const allVoices = window.speechSynthesis.getVoices?.() || [];
-    const chosen = pickPreferredBrowserVoice(allVoices, lang);
-    const missingTamilVoice = isTamilLang(lang) && !chosen;
-    if (chosen) {
-      utterance.voice = chosen;
-      utterance.lang = chosen.lang || utterance.lang;
-    }
-    let safetyTimer = null;
-    const finish = () => {
-      if (safetyTimer) {
-        clearTimeout(safetyTimer);
-        safetyTimer = null;
-      }
-      if (reqId === playRequestId) {
-        notifyState('idle', '', {
-          warning: missingTamilVoice ? 'No Tamil voice pack on this device.' : '',
-        });
-        settleActivePromise(true);
-      }
-    };
-    utterance.onstart = () => {
-      if (reqId === playRequestId) {
-        notifyState('playing', String(text), {
-          source: 'browser',
-          warning: missingTamilVoice ? 'No Tamil voice pack on this device.' : '',
-        });
-      }
-    };
-    utterance.onend = finish;
-    utterance.onerror = finish;
-    // Safety net: clear stuck 'Playing...' pill if Chrome drops onend silently.
-    const maxMs = Math.min(12000, Math.max(3500, String(text).length * 140));
-    safetyTimer = setTimeout(finish, maxMs);
-    notifyState('playing', String(text), {
-      source: 'browser',
-      warning: missingTamilVoice ? 'No Tamil voice pack on this device.' : '',
-    });
-    // Call speak() synchronously inside the user gesture so iOS Safari & strict mobile browsers never drop it!
-    try {
-      if (typeof window.speechSynthesis.resume === 'function') {
-        window.speechSynthesis.resume();
-      }
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      if (reqId === playRequestId) notifyState('idle');
+    const busy = Boolean(window.speechSynthesis.speaking || window.speechSynthesis.pending);
+    if (busy) {
+      window.speechSynthesis.cancel();
+      clearSynthDelay();
+      synthDelayTimer = setTimeout(() => {
+        synthDelayTimer = null;
+        startUtterance();
+      }, 60);
+    } else {
+      startUtterance();
     }
     return true;
   } catch {
@@ -640,8 +701,7 @@ function fallbackBrowserSpeak(text, { speed, slow = false, lang = 'en' } = {}, r
 
 export function speakText(text, { speed, slow = false, voiceName, lang = 'en' } = {}) {
   if (!text || typeof window === 'undefined') return false;
-  // Unlock AudioContext synchronously inside user tap BEFORE any async fetch()
-  unlockAudio();
+  // Stop previous clip first; only run silent WAV unlock if we do NOT have an MP3 clip ready to play right now.
   stopSpeaking();
   const reqId = playRequestId;
 
@@ -651,38 +711,59 @@ export function speakText(text, { speed, slow = false, voiceName, lang = 'en' } 
   const clipUrl = getClipUrl(text, lang, resolvedVoice);
 
   if (clipUrl) {
-    if (getAudioContext()) {
-      // Tier 1 hit: instant synchronous 1-5 ms playback!
-      if (bufferCache.has(clipUrl)) {
-        const hit = bufferCache.get(clipUrl);
-        bufferCache.delete(clipUrl);
-        bufferCache.set(clipUrl, hit);
-        return playDecodedBuffer(hit, speedObj.rate, String(text), reqId, clipUrl);
-      }
-
-      // Cache miss: attempt network fetch with 5s timeout, then HTML5 <audio> / Browser TTS fallback
-      notifyState('loading', String(text));
-      loadDecodedBuffer(clipUrl, FETCH_TIMEOUT_MS).then((decoded) => {
-        if (reqId !== playRequestId) return;
-        if (decoded) {
-          playDecodedBuffer(decoded, speedObj.rate, String(text), reqId, clipUrl);
-        } else {
-          // Tier 2.5: HTML5 <audio> fallback before dropping to browser TTS
-          playHtml5Audio(clipUrl, speedObj.rate, String(text), reqId, () => {
-            fallbackBrowserSpeak(text, { speed, slow, lang }, reqId);
-          });
+    audioUnlocked = true;
+    warmupVoices();
+    // Tier 1 hit: instant Blob URL replay directly inside user gesture (1-5 ms, all devices!)
+    if (blobCache.has(clipUrl)) {
+      const objUrl = blobCache.get(clipUrl);
+      blobCache.delete(clipUrl);
+      blobCache.set(clipUrl, objUrl);
+      return playHtml5Src(objUrl, speedObj.rate, String(text), reqId, 'HTML5 Blob MP3', (errCode) => {
+        if (errCode === 'BLOCKED') {
+          notifyState('idle', '', { warning: `Sound blocked — ${getPlatformHint()}`, error: errCode });
+          settleActivePromise(false);
+          return;
         }
+        // If Blob URL became stale/revoked, fall back to direct HTTPS MP3 URL before Browser TTS
+        playHtml5Src(clipUrl, speedObj.rate, String(text), reqId, 'HTML5 MP3', (err2) => {
+          if (err2 === 'BLOCKED') {
+            notifyState('idle', '', { warning: `Sound blocked — ${getPlatformHint()}`, error: err2 });
+            settleActivePromise(false);
+            return;
+          }
+          fallbackBrowserSpeak(text, { speed, slow, lang }, reqId);
+        });
       });
-      return true;
     }
 
-    // No AudioContext available (older WebView) -> play MP3 via HTML5 <audio> directly!
-    return playHtml5Audio(clipUrl, speedObj.rate, String(text), reqId, () => {
-      fallbackBrowserSpeak(text, { speed, slow, lang }, reqId);
+    // Cache miss: IMMEDIATELY play the direct MP3 URL synchronously inside the user gesture!
+    // (Preserves Android/iOS autoplay permission — zero async wait before .play()!)
+    // Meanwhile, warm the Blob/Cache API in the background for instant replays.
+    preloadAudioClip(text, { voiceName: resolvedVoice, lang, priority: true });
+
+    const playedDirect = playHtml5Src(clipUrl, speedObj.rate, String(text), reqId, 'HTML5 MP3', (errCode) => {
+      if (errCode === 'BLOCKED') {
+        notifyState('idle', '', { warning: `Sound blocked — ${getPlatformHint()}`, error: errCode });
+        settleActivePromise(false);
+        return;
+      }
+      // Network/decode issue on direct MP3 — try Blob cache (offline) or Browser TTS
+      fetchBlobUrlWithCache(clipUrl, FETCH_TIMEOUT_MS).then((objUrl) => {
+        if (reqId !== playRequestId) return;
+        if (objUrl) {
+          playHtml5Src(objUrl, speedObj.rate, String(text), reqId, 'HTML5 Blob MP3', () => {
+            fallbackBrowserSpeak(text, { speed, slow, lang }, reqId);
+          });
+        } else {
+          fallbackBrowserSpeak(text, { speed, slow, lang }, reqId);
+        }
+      });
     });
+
+    if (playedDirect) return true;
   }
 
-  // No clip URL configured - use Browser SpeechSynthesis directly
+  // No clip URL in manifest - use fixed Browser SpeechSynthesis fallback
   return fallbackBrowserSpeak(text, { speed, slow, lang }, reqId);
 }
 
@@ -692,28 +773,42 @@ export function speakTamil(text, opts = {}) {
 
 /**
  * Format an acronym for clear letter-by-letter speech (e.g. "IELTS" -> "I, E, L, T, S").
- * Prevents voices from slurring acronyms like "TNPSC" or "AIBA" as weird words.
  */
 export function formatAcronymForSpeech(acronym) {
-  const clean = String(acronym || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const clean = String(acronym || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
   if (!clean) return String(acronym || '').trim();
   return clean.split('').join(', ');
 }
 
-/** Speak an acronym clearly letter-by-letter using browser TTS or fallback. */
-export function speakAcronym(acronym, { speed, slow = false } = {}) {
+/**
+ * Speak an acronym clearly — checks neural MP3 manifest FIRST so Android/iOS never hit
+ * silent browser SpeechSynthesis when an MP3 clip exists!
+ */
+export function speakAcronym(acronym, { speed, slow = false, voiceName } = {}) {
   if (!acronym || typeof window === 'undefined') return false;
-  unlockAudio();
-  const spaced = formatAcronymForSpeech(acronym);
+  const raw = String(acronym).trim();
+  const spaced = formatAcronymForSpeech(raw);
+  const resolvedVoice = voiceName || getSavedVoiceName();
+  const effectiveSpeed = slow ? 'slow' : speed || 'slow';
+
+  if (getClipUrl(spaced, 'en', resolvedVoice)) {
+    return speakText(spaced, { speed: effectiveSpeed, slow: slow || speed === 'slow', voiceName: resolvedVoice, lang: 'en' });
+  }
+  if (getClipUrl(raw, 'en', resolvedVoice)) {
+    return speakText(raw, { speed: effectiveSpeed, slow: slow || speed === 'slow', voiceName: resolvedVoice, lang: 'en' });
+  }
+
   stopSpeaking();
+  unlockAudio();
   const reqId = playRequestId;
-  // Slightly slower rate makes each individual letter crisp and unmistakable
-  return fallbackBrowserSpeak(spaced, { speed: slow ? 'slow' : speed || 'slow', slow: slow || speed === 'slow', lang: 'en' }, reqId);
+  return fallbackBrowserSpeak(spaced, { speed: effectiveSpeed, slow: slow || speed === 'slow', lang: 'en' }, reqId);
 }
 
 /**
  * Plays a clip and resolves with `true` when it finishes naturally, or `false` if cancelled/interrupted.
- * Ideal for sequential hands-free Travel / Listen-All mode.
  */
 export function speakTextAsync(text, opts = {}) {
   if (!text || typeof window === 'undefined') return Promise.resolve(false);
@@ -739,20 +834,22 @@ export function warmupVoices() {
 function drainPreloadQueue() {
   while (activePreloads < MAX_CONCURRENT_PRELOADS && preloadQueue.length > 0) {
     const url = preloadQueue.shift();
-    if (!url || bufferCache.has(url) || inFlight.has(url)) continue;
+    if (!url || blobCache.has(url) || inFlight.has(url)) continue;
     activePreloads += 1;
-    loadDecodedBuffer(url, 3000).finally(() => {
+    fetchBlobUrlWithCache(url, 3500).finally(() => {
       activePreloads -= 1;
       drainPreloadQueue();
     });
   }
 }
 
-/** Gently preload a clip (max 6 parallel HTTP/2 fetches, never chokes active playback). */
+/** Gently preload a clip into Blob + Cache API (never blocks active playback). */
 export function preloadAudioClip(text, { voiceName, lang = 'en', priority = false } = {}) {
-  if (typeof window === 'undefined' || !text || !getAudioContext()) return;
+  if (typeof window === 'undefined' || !text || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    return;
+  }
   const url = getClipUrl(text, lang, voiceName || getSavedVoiceName());
-  if (!url || bufferCache.has(url) || inFlight.has(url)) return;
+  if (!url || blobCache.has(url) || inFlight.has(url)) return;
   const existingIdx = preloadQueue.indexOf(url);
   if (existingIdx !== -1) {
     if (priority && existingIdx > 0) {
@@ -768,9 +865,8 @@ export function preloadAudioClip(text, { voiceName, lang = 'en', priority = fals
 
 /** Gently preload a small list of clips (e.g., current card + next card). */
 export function preloadAudioBatch(items, { voiceName, priority = false } = {}) {
-  if (typeof window === 'undefined' || !Array.isArray(items) || !getAudioContext()) return;
+  if (typeof window === 'undefined' || !Array.isArray(items)) return;
   const resolvedVoice = voiceName || getSavedVoiceName();
-  // Push priority items in reverse order to unshift so first item stays at head of queue
   const list = priority ? [...items].reverse() : items;
   for (const item of list) {
     if (!item) continue;
@@ -782,10 +878,7 @@ export function preloadAudioBatch(items, { voiceName, priority = false } = {}) {
   }
 }
 
-/**
- * Eagerly preload everything currently visible on screen (highest priority).
- * Used when entering a Test question, Quick Quiz, Match round, or Flashcard.
- */
+/** Eagerly preload everything currently visible on screen (highest priority). */
 export function preloadAudioPriority(items, { voiceName } = {}) {
   preloadAudioBatch(items, { voiceName, priority: true });
 }
