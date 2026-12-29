@@ -14,9 +14,12 @@ const SPEED_STORAGE_KEY = 'padikkalam_tts_speed_v2';
 const VOICE_STORAGE_KEY = 'padikkalam_tts_voice_v2';
 const AUTOPLAY_STORAGE_KEY = 'padikkalam_tts_autoplay_v2';
 const CACHE_NAME = 'padikkalam-audio-v1';
-const FETCH_TIMEOUT_MS = 1500;
-const MAX_BUFFER_CACHE = 350;
-const MAX_CONCURRENT_PRELOADS = 6;
+const FETCH_TIMEOUT_MS = 5000;
+const MAX_BUFFER_CACHE = 400;
+const MAX_CONCURRENT_PRELOADS = 4;
+
+export const TEST_VOICE_EN = 'Voice check ready. Listen and learn English easily.';
+export const TEST_VOICE_TA = 'தமிழ் குரல் சோதனை தயாராக உள்ளது.';
 
 export const VOICE_SPEEDS = [
   { id: 'slow', label: 'Slow', rate: 0.78, synthRate: 0.72 },
@@ -45,12 +48,17 @@ const inFlight = new Map(); // url -> Promise<AudioBuffer | null>
 const preloadQueue = [];
 let activePreloads = 0;
 
-// Truthful UI state: { status: 'idle' | 'loading' | 'playing', text: string }
-let audioState = { status: 'idle', text: '' };
+// Truthful UI state: { status: 'idle' | 'loading' | 'playing', text: string, source?: string, warning?: string }
+let audioState = { status: 'idle', text: '', source: '', warning: '' };
 const stateListeners = new Set();
 
-function notifyState(status, text = '') {
-  audioState = { status, text: status === 'idle' ? '' : text };
+function notifyState(status, text = '', extra = {}) {
+  audioState = {
+    status,
+    text: status === 'idle' ? '' : text,
+    source: extra.source ?? '',
+    warning: extra.warning ?? '',
+  };
   for (const listener of stateListeners) {
     try {
       listener(audioState);
@@ -76,17 +84,66 @@ export function subscribeSpeaking(listener) {
  * Speak a sequence of segments cleanly without overlap (e.g. synonym -> Tamil meaning).
  */
 export async function speakAnswerThenTamil(answerText, tamilText, { speed, voiceName } = {}) {
+  const segments = [];
+  if (answerText) segments.push({ text: answerText, lang: 'en' });
+  if (tamilText) segments.push({ text: tamilText, lang: 'ta' });
+  return speakSequence(segments, { speed, voiceName });
+}
+
+/**
+ * Play a list of single-phrase segments cleanly back-to-back without concatenation.
+ * Keeps every phrase hitting its exact neural MP3 manifest entry!
+ */
+export async function speakSequence(segments = [], { speed, voiceName, gapMs = 200 } = {}) {
+  const list = (segments || []).filter((s) => s && s.text);
+  if (!list.length || typeof window === 'undefined') return;
   const myRun = playRequestId + 1;
   stopSpeaking();
-  const speechOpts = voiceName ? { speed, voiceName } : { speed };
-  if (answerText) {
-    await speakTextAsync(answerText, speechOpts);
+  for (let i = 0; i < list.length; i += 1) {
+    const seg = list[i];
+    if (i > 0 && gapMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, gapMs));
+      if (playRequestId !== myRun + i) return;
+    }
+    const opts = seg.lang && String(seg.lang).toLowerCase().startsWith('ta')
+      ? { speed, lang: 'ta' }
+      : { speed, voiceName, lang: seg.lang || 'en' };
+    await speakTextAsync(seg.text, opts);
+    if (playRequestId > myRun + i + 1) return;
   }
-  if (!tamilText) return;
-  // Wait briefly and ensure user didn't interrupt with another click
-  await new Promise((resolve) => setTimeout(resolve, 260));
-  if (playRequestId > myRun + 1) return;
-  await speakTextAsync(tamilText, { speed, lang: 'ta' });
+}
+
+export function getAudioSourceForText(text, lang = 'en', voiceName) {
+  const url = getClipUrl(text, lang, voiceName || getSavedVoiceName());
+  if (url) return 'neural';
+  if (!canSpeak()) return 'unavailable';
+  const voices = window.speechSynthesis.getVoices?.() || [];
+  if (isTamilLang(lang) && !voices.some((v) => v.lang?.toLowerCase().startsWith('ta'))) {
+    return 'no-tamil-voice';
+  }
+  return 'browser';
+}
+
+export function idleWarmupVoice(voiceName) {
+  if (typeof window === 'undefined') return;
+  // Never waste bandwidth on Data Saver connections
+  if (navigator?.connection?.saveData) return;
+  const run = () => {
+    warmupVoices();
+    const resolved = voiceName || getSavedVoiceName();
+    preloadAudioBatch(
+      [
+        { text: TEST_VOICE_EN, lang: 'en' },
+        { text: TEST_VOICE_TA, lang: 'ta' },
+      ],
+      { voiceName: resolved },
+    );
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(run, { timeout: 2500 });
+  } else {
+    setTimeout(run, 1200);
+  }
 }
 
 function normKey(text) {
@@ -391,7 +448,9 @@ function playDecodedBuffer(buffer, rate, labelText, reqId) {
 
 function fallbackBrowserSpeak(text, { speed, slow = false, lang = 'en' } = {}, reqId) {
   if (!text || !canSpeak()) {
-    if (reqId === playRequestId) notifyState('idle');
+    if (reqId === playRequestId) {
+      notifyState('idle', '', { warning: isTamilLang(lang) ? 'No Tamil voice on this device.' : '' });
+    }
     return false;
   }
   try {
@@ -407,6 +466,7 @@ function fallbackBrowserSpeak(text, { speed, slow = false, lang = 'en' } = {}, r
     utterance.pitch = 1;
     const allVoices = window.speechSynthesis.getVoices?.() || [];
     const chosen = pickPreferredBrowserVoice(allVoices, lang);
+    const missingTamilVoice = isTamilLang(lang) && !chosen;
     if (chosen) {
       utterance.voice = chosen;
       utterance.lang = chosen.lang || utterance.lang;
@@ -418,19 +478,29 @@ function fallbackBrowserSpeak(text, { speed, slow = false, lang = 'en' } = {}, r
         safetyTimer = null;
       }
       if (reqId === playRequestId) {
-        notifyState('idle');
+        notifyState('idle', '', {
+          warning: missingTamilVoice ? 'No Tamil voice pack on this device.' : '',
+        });
         settleActivePromise(true);
       }
     };
     utterance.onstart = () => {
-      if (reqId === playRequestId) notifyState('playing', String(text));
+      if (reqId === playRequestId) {
+        notifyState('playing', String(text), {
+          source: 'browser',
+          warning: missingTamilVoice ? 'No Tamil voice pack on this device.' : '',
+        });
+      }
     };
     utterance.onend = finish;
     utterance.onerror = finish;
     // Safety net: clear stuck 'Playing...' pill if Chrome drops onend silently.
     const maxMs = Math.min(12000, Math.max(3500, String(text).length * 140));
     safetyTimer = setTimeout(finish, maxMs);
-    notifyState('playing', String(text));
+    notifyState('playing', String(text), {
+      source: 'browser',
+      warning: missingTamilVoice ? 'No Tamil voice pack on this device.' : '',
+    });
     setTimeout(() => {
       if (reqId !== playRequestId) return;
       try {

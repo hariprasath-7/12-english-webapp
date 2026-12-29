@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../features/auth/AuthContext';
 import { clearPersistedQueryCache } from '../utils/queryCache';
+import { getSavedVoiceName, idleWarmupVoice } from '../utils/tts';
 import { cn } from '../utils/cn';
 import { initials } from '../utils/format';
 
@@ -134,6 +135,11 @@ export default function StudentLayout() {
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [examDrawerOpen, setExamDrawerOpen] = useState(false);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
+
+  // Quietly warm up voice audio once after the page is idle (zero slowdown on first paint)
+  useEffect(() => {
+    idleWarmupVoice(getSavedVoiceName());
+  }, []);
   const isExamActive = [
     '/one-marks',
     '/poetry',

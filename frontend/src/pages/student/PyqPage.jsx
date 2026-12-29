@@ -31,6 +31,7 @@ import { pyqService } from '../../services/pyqService';
 import {
   getSavedVoiceName,
   getSavedVoiceSpeed,
+  preloadAudioBatch,
   setSavedVoiceName,
   setSavedVoiceSpeed,
   speakTamil,
@@ -272,6 +273,19 @@ export default function PyqPage() {
   }, [detailQuery.data?.questions, activeMode, retrySlugs]);
 
   const currentQuestion = scopedQuestions[currentIdx] || null;
+
+  // Quietly preload current & next PYQ explanations so taps play instantly without slowing initial load
+  useEffect(() => {
+    if (viewStage !== 'active' || !currentQuestion) return;
+    const nextQ = scopedQuestions[currentIdx + 1];
+    const items = [];
+    for (const q of [currentQuestion, nextQ]) {
+      if (!q) continue;
+      if (q.explanation_en) items.push({ text: q.explanation_en, lang: 'en' });
+      if (q.explanation_ta) items.push({ text: q.explanation_ta, lang: 'ta' });
+    }
+    if (items.length) preloadAudioBatch(items, { voiceName });
+  }, [viewStage, currentQuestion, scopedQuestions, currentIdx, voiceName]);
 
   // Timer tick during active timed mode
   useEffect(() => {

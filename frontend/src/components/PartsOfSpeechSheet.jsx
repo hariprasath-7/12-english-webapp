@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, Sparkles, Volume2 } from 'lucide-react';
 
 import { Card } from './ui';
 import { COMPOUND_DEMOS, POS_BY_KEY, PARTS_OF_SPEECH } from '../data/partsOfSpeech';
-import { speakTamil, speakText } from '../utils/tts';
+import { speakSequence, speakText } from '../utils/tts';
 import { cn } from '../utils/cn';
 
 /**
@@ -22,7 +22,13 @@ export function CompoundColorSplit({ parts, speed, voiceName, compact = false })
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                speakText(`${part.text}, ${part.roleLabel}`, { speed, voiceName });
+                speakSequence(
+                  [
+                    { text: part.text, lang: 'en' },
+                    { text: part.roleLabel, lang: 'en' },
+                  ],
+                  { speed, voiceName },
+                );
               }}
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 ring-1 transition hover:brightness-95',
@@ -103,7 +109,15 @@ export default function PartsOfSpeechSheet({ speed, voiceName }) {
                   </span>
                   <button
                     type="button"
-                    onClick={() => speakText(`${pos.label}. ${pos.shortEn}. Examples: ${pos.examples.join(', ')}`, { speed, voiceName })}
+                    onClick={() =>
+                      speakSequence(
+                        [
+                          { text: pos.label, lang: 'en' },
+                          { text: pos.shortEn, lang: 'en' },
+                        ],
+                        { speed, voiceName },
+                      )
+                    }
                     className="rounded-lg bg-white/90 p-1 text-ink-soft ring-1 ring-line hover:text-brand-700"
                     aria-label={`Listen ${pos.label}`}
                   >
@@ -116,7 +130,15 @@ export default function PartsOfSpeechSheet({ speed, voiceName }) {
                   <p className="font-tamil text-[10px] font-medium leading-snug text-ink-soft">{pos.shortTa}</p>
                   <button
                     type="button"
-                    onClick={() => speakTamil(`${pos.taName}. ${pos.shortTa}`, { speed })}
+                    onClick={() =>
+                      speakSequence(
+                        [
+                          { text: pos.taName, lang: 'ta' },
+                          { text: pos.shortTa, lang: 'ta' },
+                        ],
+                        { speed },
+                      )
+                    }
                     className="shrink-0 rounded bg-white/80 px-1 py-0.5 text-[10px] font-bold text-sun-800 ring-1 ring-sun-200"
                     aria-label={`Listen Tamil ${pos.label}`}
                   >

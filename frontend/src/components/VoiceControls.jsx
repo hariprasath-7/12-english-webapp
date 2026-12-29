@@ -2,11 +2,16 @@ import { useEffect, useState } from 'react';
 import { Volume2 } from 'lucide-react';
 import {
   NEURAL_VOICES,
+  TEST_VOICE_EN,
+  TEST_VOICE_TA,
   VOICE_SPEEDS,
+  getAudioSourceForText,
   getSavedAutoPlay,
   getSavedVoiceName,
+  idleWarmupVoice,
   setSavedAutoPlay,
   setSavedVoiceName,
+  speakSequence,
   subscribeAudioState,
 } from '../utils/tts';
 import { cn } from '../utils/cn';
@@ -14,11 +19,15 @@ import { cn } from '../utils/cn';
 export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoiceChange }) {
   const [localVoice, setLocalVoice] = useState(() => voiceName ?? getSavedVoiceName());
   const [autoPlay, setAutoPlay] = useState(() => getSavedAutoPlay());
-  const [audioState, setAudioState] = useState({ status: 'idle', text: '' });
+  const [audioState, setAudioState] = useState({ status: 'idle', text: '', source: '', warning: '' });
+  const [diag, setDiag] = useState('');
 
   const activeVoice = voiceName !== undefined ? voiceName : localVoice;
 
   useEffect(() => subscribeAudioState(setAudioState), []);
+  useEffect(() => {
+    idleWarmupVoice(activeVoice);
+  }, [activeVoice]);
 
   const handleVoiceChange = (next) => {
     setSavedVoiceName(next);
@@ -32,8 +41,24 @@ export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoice
     setSavedAutoPlay(next);
   };
 
+  const handleTestVoice = () => {
+    const enSrc = getAudioSourceForText(TEST_VOICE_EN, 'en', activeVoice);
+    const taSrc = getAudioSourceForText(TEST_VOICE_TA, 'ta', activeVoice);
+    const enLabel = enSrc === 'neural' ? 'EN ✓ Neural' : enSrc === 'browser' ? 'EN Backup' : 'EN Off';
+    const taLabel =
+      taSrc === 'neural' ? 'TA ✓ Neural' : taSrc === 'no-tamil-voice' ? 'TA Missing' : taSrc === 'browser' ? 'TA Backup' : 'TA Off';
+    setDiag(`${enLabel} · ${taLabel}`);
+    speakSequence(
+      [
+        { text: TEST_VOICE_EN, lang: 'en' },
+        { text: TEST_VOICE_TA, lang: 'ta' },
+      ],
+      { speed, voiceName: activeVoice },
+    );
+  };
+
   return (
-    <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap">
+    <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-wrap sm:justify-end">
       {audioState.status !== 'idle' && (
         <span
           className={cn(
@@ -47,6 +72,21 @@ export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoice
         >
           <Volume2 size={12} className="animate-pulse" aria-hidden="true" />
           {audioState.status === 'loading' ? 'Loading…' : 'Playing…'}
+        </span>
+      )}
+
+      {audioState.warning && (
+        <span
+          className="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 ring-1 ring-rose-200"
+          role="status"
+        >
+          {audioState.warning}
+        </span>
+      )}
+
+      {diag && (
+        <span className="inline-flex items-center rounded-full bg-paper px-2.5 py-1 text-[11px] font-bold text-ink-soft ring-1 ring-line">
+          {diag}
         </span>
       )}
 
@@ -99,6 +139,15 @@ export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoice
         )}
       >
         Auto-Read: {autoPlay ? 'On' : 'Off'}
+      </button>
+
+      <button
+        type="button"
+        onClick={handleTestVoice}
+        title="Test English and Tamil voice audio"
+        className="inline-flex items-center gap-1 rounded-xl border border-line bg-white px-2.5 py-1.5 text-xs font-bold text-ink-soft transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+      >
+        <Volume2 size={13} aria-hidden="true" /> Test Voice
       </button>
     </div>
   );

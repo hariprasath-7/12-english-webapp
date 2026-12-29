@@ -32,6 +32,7 @@ import {
   preloadAudioPriority,
   setSavedVoiceSpeed,
   speakAnswerThenTamil,
+  speakSequence,
   speakTamil,
   speakText,
   stopSpeaking,
@@ -596,7 +597,15 @@ function AntonymStudyFlow({ setNumber, onlyWeak, setWords, allWords, totalWordsC
                   </div>
                   <button
                     type="button"
-                    onClick={() => speakText(`${w.word}. Opposite: ${w.antonym_display}`, { speed })}
+                    onClick={() =>
+                      speakSequence(
+                        [
+                          { text: w.word, lang: 'en' },
+                          { text: w.antonym_display, lang: 'en' },
+                        ],
+                        { speed },
+                      )
+                    }
                     className="shrink-0 rounded-lg p-1.5 text-brand-700 hover:bg-brand-50"
                     aria-label={`Listen to ${w.word} and opposite`}
                   >

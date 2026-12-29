@@ -36,8 +36,10 @@ import {
   getSavedAutoPlay,
   getSavedVoiceName,
   getSavedVoiceSpeed,
+  preloadAudioBatch,
   setSavedVoiceSpeed,
   speakAnswerThenTamil,
+  speakSequence,
   speakText,
   stopSpeaking,
 } from '../../utils/tts';
@@ -274,7 +276,7 @@ function ItemInsightBox({ item, speed, voiceName, compact = false }) {
         <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
           <button
             type="button"
-            onClick={() => speakText(`${info.fieldEn}. ${info.whyEn}`, { speed, voiceName })}
+            onClick={() => speakText(info.whyEn, { speed, voiceName })}
             className="inline-flex items-center gap-1 rounded-md bg-brand-50 px-1.5 py-1 text-[10px] font-extrabold text-brand-700 hover:bg-brand-100"
             aria-label="Listen usage in English"
           >
@@ -536,7 +538,13 @@ export default function OneMarksPage() {
                       <button
                         type="button"
                         onClick={() =>
-                          speakText(`${it.prompt.replace(/___/g, 'blank')}. ${it.answer}`, { speed, voiceName })
+                          speakSequence(
+                            [
+                              { text: it.prompt.replace(/___/g, 'blank'), lang: 'en' },
+                              { text: it.answer, lang: 'en' },
+                            ],
+                            { speed, voiceName },
+                          )
                         }
                         className="shrink-0 rounded-lg border border-line bg-paper p-1.5 text-ink-soft hover:text-brand-700"
                         aria-label={`Listen ${it.prompt}`}
@@ -852,7 +860,13 @@ export default function OneMarksPage() {
                   <button
                     type="button"
                     onClick={() =>
-                      speakText(`${it.prompt.replace(/___/g, 'blank')}. ${it.answer}`, { speed, voiceName })
+                      speakSequence(
+                        [
+                          { text: it.prompt.replace(/___/g, 'blank'), lang: 'en' },
+                          { text: it.answer, lang: 'en' },
+                        ],
+                        { speed, voiceName },
+                      )
                     }
                     className="shrink-0 rounded-lg border border-line bg-paper p-1.5 text-ink-soft hover:text-brand-700"
                     aria-label={`Listen ${it.prompt}`}
@@ -886,6 +900,25 @@ function OneMarkStudy({ items, allItems, speed, voiceName, onGotIt, onGoQuiz }) 
   };
 
   const current = queue[0];
+
+  // Quietly preload current + next card audio so Flip/Listen plays in 1-5ms
+  useEffect(() => {
+    if (!current) return;
+    const nextCard = queue[1];
+    const batch = [];
+    for (const card of [current, nextCard]) {
+      if (!card) continue;
+      batch.push({ text: String(card.prompt || '').replace(/___/g, 'blank'), lang: 'en' });
+      batch.push({ text: card.answer, lang: 'en' });
+      if (card.meaning_ta) batch.push({ text: card.meaning_ta, lang: 'ta' });
+      const ins = getItemInsight(card);
+      if (ins?.whyEn) batch.push({ text: ins.whyEn, lang: 'en' });
+      if (ins?.whyTa) batch.push({ text: ins.whyTa, lang: 'ta' });
+      if (ins?.trickEn) batch.push({ text: ins.trickEn, lang: 'en' });
+      if (ins?.trickTa) batch.push({ text: ins.trickTa, lang: 'ta' });
+    }
+    if (batch.length) preloadAudioBatch(batch, { voiceName });
+  }, [current, queue, voiceName]);
 
   if (!current) {
     return (
@@ -1067,6 +1100,25 @@ function OneMarkQuiz({ items, allItems, topicKey, speed, voiceName, onMastered, 
   const [doubts, setDoubts] = useState(() => readDoubts());
 
   const current = queue[0];
+
+  // Quietly preload current + next card audio so Flip/Listen plays in 1-5ms
+  useEffect(() => {
+    if (!current) return;
+    const nextCard = queue[1];
+    const batch = [];
+    for (const card of [current, nextCard]) {
+      if (!card) continue;
+      batch.push({ text: String(card.prompt || '').replace(/___/g, 'blank'), lang: 'en' });
+      batch.push({ text: card.answer, lang: 'en' });
+      if (card.meaning_ta) batch.push({ text: card.meaning_ta, lang: 'ta' });
+      const ins = getItemInsight(card);
+      if (ins?.whyEn) batch.push({ text: ins.whyEn, lang: 'en' });
+      if (ins?.whyTa) batch.push({ text: ins.whyTa, lang: 'ta' });
+      if (ins?.trickEn) batch.push({ text: ins.trickEn, lang: 'en' });
+      if (ins?.trickTa) batch.push({ text: ins.trickTa, lang: 'ta' });
+    }
+    if (batch.length) preloadAudioBatch(batch, { voiceName });
+  }, [current, queue, voiceName]);
   const question = useMemo(
     () => (current ? buildQuestion(current, allItems || items, String(queue.length), compoundMode) : null),
     [current, allItems, items, queue.length, compoundMode],
@@ -1477,7 +1529,15 @@ function OneMarkTest({ items, allItems, topicKey, speed, voiceName, onMastered, 
                   </div>
                   <button
                     type="button"
-                    onClick={() => speakText(`${q.prompt}. ${q.answer}`, { speed, voiceName })}
+                    onClick={() =>
+                      speakSequence(
+                        [
+                          { text: q.prompt.replace(/___/g, 'blank'), lang: 'en' },
+                          { text: q.answer, lang: 'en' },
+                        ],
+                        { speed, voiceName },
+                      )
+                    }
                     className="shrink-0 rounded-lg border border-line bg-white p-1.5 text-ink-soft hover:text-brand-700"
                     aria-label={`Listen answer for ${q.prompt}`}
                   >
