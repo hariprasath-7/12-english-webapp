@@ -107,7 +107,7 @@ export const ABBREVIATION_INSIGHTS = {
     whyEn: 'India’s top government colleges for studying MBA and becoming business leaders.',
     whyTa: 'இந்தியாவின் தலைசிறந்த மேலாண்மை உயர்கல்வி நிறுவனங்கள் இவை.',
     trickEn: 'Compare: IIT = Tech (Engineering) · IIM = Management (MBA)!',
-    trickTa: 'முதல் நிறுவனம் பொறியியல் என்றால் இது மேலாண்மைக் கல்விக்கான இந்திய நிறுவனம்.',
+    trickTa: 'இந்தியத் தொழில்நுட்ப நிறுவனம் பொறியியலுக்கு; இது இந்திய மேலாண்மை நிறுவனம் என்பதை நினைவில் வையுங்கள்.',
   },
   MRI: {
     fieldEn: 'Medical Imaging',
@@ -331,50 +331,50 @@ const TOPIC_INSIGHTS = {
   compound: {
     fieldEn: 'Word Formation & Grammar',
     fieldTa: 'சொல் உருவாக்கம் & இலக்கணம்',
-    whyEn: 'Combining two simple words creates everyday terms like bus stop or watchman.',
+    whyEn: 'Combining two simple words creates everyday terms used in exams and daily speech.',
     whyTa: 'இரு எளிய சொற்களை இணைத்துத் தெளிவான அன்றாடச் சொற்களை உருவாக்க உதவுகிறது.',
     trickEn: 'Split the word in two and check each half: Noun (thing), Verb (action), Gerund (-ing).',
-    trickTa: 'சொல்லை இரண்டாகப் பிரித்துப் பொருள், செயல் அல்லது வினைப்பெயர் எனச் சரிபாருங்கள்.',
+    trickTa: 'சொல்லை இரண்டாகப் பிரித்துப் பெயர்ச்சொல், வினைச்சொல் அல்லது தொழிற்பெயர் எனச் சரிபாருங்கள்.',
   },
   foreign: {
     fieldEn: 'Global English & Literature',
     fieldTa: 'உலகளாவிய ஆங்கிலம்',
     whyEn: 'English borrows phrases from French, Latin & German used in news and essays.',
     whyTa: 'செய்திகளிலும் கட்டுரைகளிலும் பயன்படும் பிறமொழிச் சொற்களைப் புரிந்துகொள்ள உதவுகிறது.',
-    trickEn: 'Link each foreign phrase to one daily story (e.g. "bon voyage" = happy journey!).',
-    trickTa: 'ஒவ்வொரு பிறமொழிச் சொல்லையும் ஒரு சிறிய சூழலுடன் சேர்த்து நினைவில் கொள்ளுங்கள்.',
+    trickEn: 'Link each foreign phrase to its real-life situation to remember it easily.',
+    trickTa: 'ஒவ்வொரு பிறமொழிச் சொல்லையும் அதன் அன்றாடப் பொருளுடன் இணைத்து நினைவில் கொள்ளுங்கள்.',
   },
   blended: {
     fieldEn: 'Modern Vocabulary',
     fieldTa: 'நவீன ஆங்கிலச் சொற்கள்',
-    whyEn: 'Blends like brunch and motel make speaking shorter and easier in daily life.',
-    whyTa: 'இரு சொற்களின் பகுதிகளை இணைத்துப் புதிய எளிய சொற்களைப் புரிந்துகொள்ள உதவுகிறது.',
-    trickEn: 'Front of word 1 + end of word 2 (br + unch = breakfast + lunch).',
+    whyEn: 'Blends join parts of two words to make speaking shorter and easier in daily life.',
+    whyTa: 'இரு சொற்களின் பகுதிகளை இணைத்துப் புதிய எளிய சொற்களை உருவாக்க உதவுகிறது.',
+    trickEn: 'Take the front part of word 1 and join it with the end part of word 2.',
     trickTa: 'முதல் சொல்லின் முன் பகுதியும் இரண்டாம் சொல்லின் பின் பகுதியும் சேர்கின்றன.',
   },
   british_american: {
     fieldEn: 'Global Communication',
     fieldTa: 'சர்வதேச ஆங்கிலம்',
-    whyEn: 'Helps you read movies, exams, and websites from both UK and USA.',
+    whyEn: 'Helps you read exams, books, and websites from both the UK and the USA.',
     whyTa: 'பிரிட்டிஷ் மற்றும் அமெரிக்க ஆங்கில வேறுபாட்டைக் குழப்பமின்றி அறிய உதவுகிறது.',
-    trickEn: 'Think UK = colour/lift/lorry · US = color/elevator/truck.',
-    trickTa: 'பழைய பாடப் புத்தக வழக்கம் பிரிட்டிஷ், நவீனத் திரைப்பட வழக்கம் அமெரிக்கன்.',
+    trickEn: 'Pair the British word and American word together as one team in your mind.',
+    trickTa: 'வண்ணம், தூக்கி, சரக்குவண்டி போன்ற பிரிட்டிஷ் சொற்களை அமெரிக்க ஆங்கிலச் சொற்களுடன் இணையாகப் படியுங்கள்.',
   },
   clipped: {
     fieldEn: 'Everyday Spoken English',
     fieldTa: 'அன்றாடப் பேச்சு ஆங்கிலம்',
-    whyEn: 'Short forms like lab, exam, and phone are used everywhere in school and work.',
+    whyEn: 'Shortened everyday words appear in school, newspapers, and daily talk.',
     whyTa: 'பள்ளியிலும் அன்றாடப் பேச்சிலும் பயன்படுத்தும் சுருக்கிய சொற்களை அறிய உதவுகிறது.',
-    trickEn: 'Cut the long tail or head of the word: laboratory → lab, telephone → phone.',
+    trickEn: 'Spot whether the beginning, end, or both ends of the long word were trimmed.',
     trickTa: 'நீண்ட சொல்லின் முன் அல்லது பின் பகுதியை வெட்டிச் சுருக்கிப் படியுங்கள்.',
   },
   definition: {
     fieldEn: 'One-Word Substitution',
     fieldTa: 'ஒரு சொல் வரையறை',
-    whyEn: 'Replaces a long sentence with one smart word like cardiologist or phobia.',
+    whyEn: 'Replaces a long description with one exact, smart vocabulary word.',
     whyTa: 'நீண்ட விளக்கத்திற்குப் பதிலாக ஒரே துல்லியமான சொல்லைப் பயன்படுத்த உதவுகிறது.',
-    trickEn: '-ologist = expert · -phobia = fear · -mania = craze · -cide = killing.',
-    trickTa: 'சொல்லின் கடைசி எழுத்து நிபுணர், பயம், வெறி அல்லது கொலை என்பதைக் காட்டும்.',
+    trickEn: 'Watch the ending: -ologist (expert), -phobia (fear), -mania (craze), -cide (killing).',
+    trickTa: 'சொல்லின் கடைசிப் பகுதி நிபுணர், பயம், வெறி அல்லது கொலை என்பதைக் காட்டும்.',
   },
   prefix: {
     fieldEn: 'Opposites & Word Power',
@@ -419,8 +419,8 @@ const TOPIC_INSIGHTS = {
   phrasal_verb: {
     fieldEn: 'Fluent Speaking & Reading',
     fieldTa: 'இயல்பான ஆங்கிலம்',
-    whyEn: 'Verb + preposition combos like give up or look after appear in every exam.',
-    whyTa: 'வினைச்சொல் துணைச் சொல்லோடு இணைந்து புதிய பொருளைத் தருவதால் தேர்வில் அவசியம்.',
+    whyEn: 'Verb + preposition combos appear in every board exam sentence.',
+    whyTa: 'ஒரு வினைச்சொல்லுடன் சிறிய இடைச்சொல் சேர்ந்து புதிய பொருள் தருவதை நினைவில் வையுங்கள்.',
     trickEn: 'Watch the tiny second word (up/off/out/in) — it changes the whole meaning!',
     trickTa: 'இரண்டாவது சிறிய சொல்லே முழுத் தொடரின் அர்த்தத்தையும் மாற்றும்.',
   },
@@ -464,12 +464,58 @@ export function getItemInsight(item) {
   }
   const base = TOPIC_INSIGHTS[item.topic];
   if (!base) return null;
+
+  const p = String(item.prompt || '').trim();
+  const a = String(item.answer || '').trim();
+  const taMeaning = String(item.meaning_ta || '').trim();
+  let whyEn = base.whyEn;
+  let whyTa = base.whyTa;
+  let trickEn = base.trickEn;
+  let trickTa = base.trickTa;
+
+  if (item.topic === 'blended' && p && a) {
+    whyEn = `"${p}" is a blended word formed from "${a}" for shorter everyday English.`;
+    trickEn = `Match parts of "${a}" together to form "${p}"!`;
+  } else if (item.topic === 'compound' && p && a) {
+    whyEn = `"${p}" joins two words in the pattern "${a}".`;
+    if (item.hint) {
+      trickEn = `Split it clearly: ${item.hint} → ${a}!`;
+    }
+  } else if (item.topic === 'clipped' && p && a) {
+    whyEn = `"${a}" is the everyday short (clipped) form of "${p}".`;
+    trickEn = `Keep the key letters of "${p}" to remember "${a}"!`;
+  } else if (item.topic === 'british_american' && p && a) {
+    whyEn = `British English says "${p}", while American English says "${a}".`;
+    trickEn = `Pair them together: UK "${p}" ↔ US "${a}"!`;
+  } else if (item.topic === 'foreign' && p && a) {
+    whyEn = `Borrowed phrase "${p}" means "${a}" in English essays and news.`;
+    if (taMeaning) {
+      whyTa = `பிறமொழிச் சொல்லான இதன் நேரடித் தமிழ் பொருள்: ${taMeaning}.`;
+    }
+    trickEn = `Link "${p}" straight to its meaning: "${a}"!`;
+  } else if (item.topic === 'singular_plural' && p && a) {
+    whyEn = `Singular "${p}" changes to plural "${a}" in formal exam grammar.`;
+    trickEn = `Notice the ending change: "${p}" → "${a}"!`;
+  } else if (item.topic === 'syllabification' && p && a) {
+    whyEn = `"${p}" breaks into sound beats counted as "${a}".`;
+    trickEn = `Say "${p}" slowly and clap once for every vowel sound → ${a}!`;
+  } else if (item.topic === 'polite' && p && a) {
+    whyEn = `Instead of the blunt word "${p}", polite English uses "${a}".`;
+    trickEn = `Swap harsh "${p}" for gentle "${a}"!`;
+  } else if (item.topic === 'prefix' && p && a) {
+    whyEn = `Adding prefix "${a}" at the start changes the meaning of "${p}".`;
+    trickEn = `Say "${a}" + "${p}" aloud to hear the natural word!`;
+  } else if (item.topic === 'suffix' && p && a) {
+    whyEn = `Adding suffix "${a}" at the end changes the word form of "${p}".`;
+    trickEn = `Watch the ending spelling when joining "${p}" + "${a}"!`;
+  }
+
   return {
     fieldEn: item.group_label ? `${base.fieldEn} · ${item.group_label}` : base.fieldEn,
     fieldTa: base.fieldTa,
-    whyEn: base.whyEn,
-    whyTa: base.whyTa,
-    trickEn: base.trickEn,
-    trickTa: base.trickTa,
+    whyEn,
+    whyTa,
+    trickEn,
+    trickTa,
   };
 }

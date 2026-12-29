@@ -58,23 +58,23 @@ const TOPIC_RELATED = {
   },
   compound: {
     en: ['compound word', 'combined word', 'two words joined'],
-    ta: ['கூட்டுச்சொல்', 'இணைச்சொல்', 'இரண்டு சொற்களின் கூட்டு'],
+    ta: ['கூட்டுச்சொல்', 'இருசொல் இணைப்பு', 'இரண்டு சொற்களின் கூட்டு'],
   },
   foreign: {
     en: ['foreign phrase', 'borrowed word', 'loanword'],
-    ta: ['வேற்றுமொழிச் சொல்', 'அயல்சொல்', 'கடன் வாங்கிய சொல்'],
+    ta: ['பிறமொழிச் சொல்', 'வேற்றுமொழிச் சொல்', 'அயல்மொழிச் சொல்'],
   },
   blended: {
     en: ['portmanteau', 'word blend', 'combined word'],
-    ta: ['கலப்புச்சொல்', 'கலவைச்சொல்', 'இணைச்சொல்'],
+    ta: ['கலப்புச்சொல்', 'இணைந்த சொல்', 'சுருக்க இணைப்பு'],
   },
   british_american: {
     en: ['UK English', 'US English', 'spelling difference'],
-    ta: ['பிரிட்டிஷ் ஆங்கிலம்', 'அமெரிக்க ஆங்கிலம்', 'வேற்றுமை எழுத்து'],
+    ta: ['பிரிட்டிஷ் ஆங்கிலம்', 'அமெரிக்க ஆங்கிலம்', 'எழுத்துக்கூட்டு வேறுபாடு'],
   },
   clipped: {
     en: ['shortened word', 'short form', 'abbreviation'],
-    ta: ['சுருக்கிய சொல்', 'குறுக்கச்சொல்', 'சுருக்கம்'],
+    ta: ['சுருக்கிய சொல்', 'குறுக்கிய சொல்', 'குறுஞ்சொல்'],
   },
   definition: {
     en: ['word meaning', 'definition', 'term'],
@@ -90,11 +90,11 @@ const TOPIC_RELATED = {
   },
   relative_pronoun: {
     en: ['relative clause', 'joining word', 'connector'],
-    ta: ['தொடர்புச்சொல்', 'இணைப்புச்சொல்', 'இடைச்சொல்'],
+    ta: ['தொடர்புப் பெயர்ச்சொல்', 'இணைப்புச்சொல்', 'தொடர் இணைப்பு'],
   },
   idiom: {
     en: ['phrase', 'expression', 'figure of speech'],
-    ta: ['மரபுத்தொடர்', 'பழமொழி', 'உருவகம்'],
+    ta: ['மரபுத்தொடர்', 'சொற்றொடர் பொருள்', 'உள்ளுறைப் பொருள்'],
   },
   polite: {
     en: ['courtesy word', 'respectful phrase', 'etiquette'],
@@ -102,7 +102,7 @@ const TOPIC_RELATED = {
   },
   phrasal_verb: {
     en: ['verb + particle', 'multi-word verb', 'idiomatic verb'],
-    ta: ['வினைச் சொற்றொடர்', 'கூட்டுவினை', 'இணைவினை'],
+    ta: ['வினைச்சொற்றொடர்', 'கூட்டுவினை', 'துணைவினைத் தொடர்'],
   },
   singular_plural: {
     en: ['singular', 'plural', 'singular to plural'],
@@ -157,7 +157,7 @@ const ABBR_GROUP = {
   },
   Status: {
     en: ['citizen status', 'resident'],
-    ta: ['அந்தஸ்து', 'குடியுரிமை', 'வெளிநாட்டு வாழ்வு'],
+    ta: ['அந்தஸ்து', 'குடியுரிமை', 'குடிமகன் நிலை'],
   },
   Sports: {
     en: ['sports body', 'tournament'],
@@ -177,7 +177,7 @@ const ABBR_GROUP = {
   },
   Country: {
     en: ['nation', 'country'],
-    ta: ['நாடு', 'நாடு / தேசம்'],
+    ta: ['நாடு', 'தேசம்'],
   },
   Service: {
     en: ['volunteer service', 'welfare'],
@@ -192,19 +192,19 @@ const ABBR_GROUP = {
 const COMPOUND_ROLE_TA = {
   Noun: 'பெயர்ச்சொல்',
   Verb: 'வினைச்சொல்',
-  Gerund: 'பெயர்வினை',
-  Adjective: 'உரிச்சொல்',
-  Adverb: 'வினையுரிச்சொல்',
-  Preposition: 'முன்னிடைச்சொல்',
+  Gerund: 'தொழிற்பெயர்',
+  Adjective: 'பெயரடை',
+  Adverb: 'வினையடை',
+  Preposition: 'முன்இடைச்சொல்',
 };
 
 const SYLLABLE_TA = {
   'Monosyllabic (1)': 'ஓரசை (1)',
   'Disyllabic (2)': 'ஈரசை (2)',
   'Trisyllabic (3)': 'மூவசை (3)',
-  'Tetrasyllabic (4)': 'நாறசை (4)',
+  'Tetrasyllabic (4)': 'நாலசை (4)',
   'Pentasyllabic (5)': 'ஐந்தசை (5)',
-  'Polysyllabic (6)': 'பல அசை (6+)',
+  'Polysyllabic (6)': 'பல்லசை (6+)',
 };
 
 const DEFINITION_GROUP = {
