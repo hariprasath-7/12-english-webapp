@@ -119,25 +119,27 @@ export default function HomePage() {
 
   return (
     <div className="animate-fade-up space-y-6">
-      {/* Friendly Hero */}
-      <Card className="overflow-hidden border-0 bg-ink p-6 text-white shadow-soft sm:p-8">
+      {/* Friendly Hero — dark midnight ink section (never overridden by Card's bg-white) */}
+      <section className="overflow-hidden rounded-3xl bg-ink p-6 text-white shadow-soft sm:p-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-[11px] font-extrabold tracking-widest text-sun-400 uppercase">Today&apos;s Plan</p>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">Hi {firstName}! Ready to learn?</h1>
-            <p className="mt-1.5 text-sm text-white/75">
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              Hi {firstName}! Ready to learn?
+            </h1>
+            <p className="mt-1.5 text-sm text-white/80">
               Just 10 easy minutes a day. Follow these 3 small steps — no rush, no confusion.
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-3 rounded-2xl bg-white/10 px-4 py-3">
+          <div className="flex shrink-0 items-center gap-3 rounded-2xl bg-white/12 px-4 py-3">
             <CheckCircle2 size={22} className="text-mint-400" aria-hidden="true" />
             <div>
-              <p className="text-lg font-extrabold leading-none">{stats.totalMastered}</p>
-              <p className="text-[11px] font-semibold text-white/70">Mastered locally</p>
+              <p className="text-lg font-extrabold leading-none text-white">{stats.totalMastered}</p>
+              <p className="text-[11px] font-semibold text-white/75">Mastered locally</p>
             </div>
           </div>
         </div>
-      </Card>
+      </section>
 
       {/* Today's 3 Easy Steps */}
       <section className="space-y-3">

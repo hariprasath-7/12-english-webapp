@@ -1252,8 +1252,8 @@ function OneMarkMatch({ items, speed, voiceName, onMatched, seedPrefix }) {
       speed={speed}
       voiceName={voiceName}
       onMatched={onMatched}
-      leftLabel="Question"
-      rightLabel="Answer"
+      leftLabel={seedPrefix?.startsWith('abbreviation') ? 'Acronym' : 'Question'}
+      rightLabel={seedPrefix?.startsWith('abbreviation') ? 'Real-Life Meaning (+2 traps)' : 'Answer'}
     />
   );
 }
@@ -1274,19 +1274,25 @@ function OneMarkTest({ items, allItems, topicKey, speed, voiceName, onMastered }
     return sets[setNumber] || items.slice(0, 5);
   }, [wrongSubset, scope, items, sets]);
 
-  const questions = useMemo(
-    () =>
-      activeList.map((it) => ({
-        item: it,
-        q: buildQuestion(
-          it,
-          allItems || items,
-          `test-${runSeed}-${it.slug}`,
-          topicKey === 'compound' ? 'pattern_to_word' : 'mixed',
-        ),
-      })),
-    [activeList, allItems, items, runSeed, topicKey],
-  );
+  const questions = useMemo(() => {
+    const abbrModes = ['forward', 'reverse', 'clue'];
+    const entries = activeList.map((it, i) => ({
+      item: it,
+      q: buildQuestion(
+        it,
+        allItems || items,
+        `test-${runSeed}-${it.slug}`,
+        topicKey === 'compound' ? 'pattern_to_word' : 'mixed',
+        topicKey === 'abbreviation' ? abbrModes[(i + runSeed) % abbrModes.length] : null,
+      ),
+    }));
+    // Shuffle order deterministically per run so question types never clump together
+    for (let i = entries.length - 1; i > 0; i -= 1) {
+      const j = (runSeed * (i + 7) + 3) % (i + 1);
+      [entries[i], entries[j]] = [entries[j], entries[i]];
+    }
+    return entries;
+  }, [activeList, allItems, items, runSeed, topicKey]);
 
   const startScope = (nextScope) => {
     stopSpeaking();

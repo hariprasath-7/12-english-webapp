@@ -143,9 +143,10 @@ def collect_texts() -> tuple[dict[str, str], dict[str, str]]:
     # One-Marks Abbreviations (40 items: prompt, full form, EN + TA "Why we need it")
     from scripts.seed_pdf_one_marks import ABBREVIATIONS  # noqa: E402
 
-    for acr, full_form, _grp, _hint in ABBREVIATIONS:
+    for acr, full_form, _grp, hint in ABBREVIATIONS:
         add_en(acr)
         add_en(full_form)
+        add_en(hint)
 
     ins_path = REPO_ROOT / "frontend" / "src" / "data" / "oneMarkInsights.js"
     if ins_path.exists():

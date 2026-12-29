@@ -16,8 +16,22 @@ function chunkBalanced(items, size) {
   return out;
 }
 
+function derangedShuffle(list, seed) {
+  const arr = seededShuffle(list, seed);
+  if (arr.length < 2) return arr;
+  // Guarantee NO card sits in the exact same row as its matching left card!
+  for (let i = 0; i < arr.length; i += 1) {
+    if (arr[i].id === list[i]?.id) {
+      const swapIdx = (i + 1) % arr.length;
+      [arr[i], arr[swapIdx]] = [arr[swapIdx], arr[i]];
+    }
+  }
+  return arr;
+}
+
 function MatchRound({
   roundPairs,
+  extraRightPool,
   roundKey,
   roundNumber,
   totalRounds,
@@ -44,7 +58,15 @@ function MatchRound({
   useEffect(() => () => stopSpeaking(), []);
 
   const leftCards = useMemo(() => seededShuffle(roundPairs, `${roundKey}-left`), [roundPairs, roundKey]);
-  const rightCards = useMemo(() => seededShuffle(roundPairs, `${roundKey}-right`), [roundPairs, roundKey]);
+  const rightCards = useMemo(() => {
+    const usedRights = new Set(roundPairs.map((p) => p.right.toLowerCase()));
+    const extras = seededShuffle(
+      (extraRightPool || []).filter((p) => p && !usedRights.has(p.right.toLowerCase())),
+      `${roundKey}-extras`,
+    ).slice(0, 2);
+    const base = derangedShuffle(roundPairs, `${roundKey}-right`);
+    return extras.length > 0 ? derangedShuffle([...base, ...extras], `${roundKey}-right-all`) : base;
+  }, [roundPairs, extraRightPool, roundKey]);
 
   const total = roundPairs.length;
   const doneCount = matchedIds.size;
@@ -289,6 +311,7 @@ export default function MatchQuiz({
     <MatchRound
       key={roundKey}
       roundPairs={roundPairs}
+      extraRightPool={validPairs.filter((p) => !roundPairs.some((rp) => rp.id === p.id))}
       roundKey={roundKey}
       roundNumber={roundIdx + 1}
       totalRounds={rounds.length}

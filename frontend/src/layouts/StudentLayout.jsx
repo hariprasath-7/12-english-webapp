@@ -15,6 +15,7 @@ import {
   Layers,
   LineChart,
   LogOut,
+  Menu,
   PenTool,
   RefreshCw,
   ShieldCheck,
@@ -126,6 +127,7 @@ export default function StudentLayout() {
   const [refreshing, setRefreshing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [examDrawerOpen, setExamDrawerOpen] = useState(false);
+  const [navDrawerOpen, setNavDrawerOpen] = useState(false);
   const isExamActive = [
     '/one-marks',
     '/poetry',
@@ -249,8 +251,18 @@ export default function StudentLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Header */}
         <header className="sticky top-0 z-40 border-b border-white/10 bg-ink md:hidden">
-          <div className="flex h-14 items-center justify-between gap-2 px-4">
-            <BrandMark tone="dark" />
+          <div className="flex h-14 items-center justify-between gap-2 px-3">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setNavDrawerOpen(true)}
+                className="rounded-xl p-2 text-white/80 hover:bg-white/10 hover:text-white"
+                aria-label="Open navigation menu"
+              >
+                <Menu size={21} aria-hidden="true" />
+              </button>
+              <BrandMark tone="dark" />
+            </div>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -277,6 +289,95 @@ export default function StudentLayout() {
             </div>
           </div>
         </header>
+
+        {/* Mobile Full Slide-Out Navbar Drawer (all divisions) */}
+        {navDrawerOpen && (
+          <div
+            className="fixed inset-0 z-50 flex bg-ink/60 backdrop-blur-[2px] md:hidden"
+            onClick={() => setNavDrawerOpen(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="All divisions navigation"
+          >
+            <aside
+              className="flex h-full w-72 max-w-[85vw] flex-col bg-ink px-4 py-5 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between px-1">
+                <BrandMark tone="dark" />
+                <button
+                  type="button"
+                  onClick={() => setNavDrawerOpen(false)}
+                  className="rounded-xl p-2 text-white/70 hover:bg-white/10 hover:text-white"
+                  aria-label="Close navigation menu"
+                >
+                  <X size={20} aria-hidden="true" />
+                </button>
+              </div>
+
+              <nav
+                className="mt-6 flex-1 space-y-5 overflow-y-auto"
+                aria-label="Mobile all divisions"
+                onClick={() => setNavDrawerOpen(false)}
+              >
+                <div className="space-y-1">
+                  <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">
+                    Start Here
+                  </p>
+                  <SidebarLink to="/home" icon={Home} label="Today's Plan" />
+                </div>
+                <div className="space-y-1">
+                  <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">1-Mark</p>
+                  <SidebarLink to="/synonyms" icon={Headphones} label="Synonyms" />
+                  <SidebarLink to="/antonyms" icon={ArrowLeftRight} label="Antonyms" />
+                  <SidebarLink to="/one-marks" icon={Layers} label="One-Marks" />
+                  <SidebarLink to="/spelling" icon={Keyboard} label="Type Synonym" />
+                </div>
+                <div className="space-y-1">
+                  <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">
+                    2-Mark &amp; Errors
+                  </p>
+                  <SidebarLink to="/poetry" icon={Sparkles} label="Poem Q&A" />
+                  <SidebarLink to="/prose-qa" icon={BookText} label="Prose Q&A" />
+                  <SidebarLink to="/grammar" icon={GitBranch} label="Grammar" />
+                  <SidebarLink to="/spot-errors" icon={AlertTriangle} label="Spot Errors" />
+                </div>
+                <div className="space-y-1">
+                  <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">
+                    3 &amp; 5-Mark
+                  </p>
+                  <SidebarLink to="/writing" icon={PenTool} label="Writing Guides" />
+                  <SidebarLink to="/paragraphs" icon={FileText} label="5-Mark Paragraphs" />
+                </div>
+                <div className="space-y-1">
+                  <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">
+                    My Score
+                  </p>
+                  <SidebarLink to="/progress" icon={LineChart} label="Progress" />
+                </div>
+              </nav>
+
+              <div className="space-y-2 border-t border-white/10 pt-4">
+                {user?.role === 'admin' && (
+                  <Link
+                    to="/admin"
+                    onClick={() => setNavDrawerOpen(false)}
+                    className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-white/75 hover:bg-white/10 hover:text-white"
+                  >
+                    <ShieldCheck size={17} aria-hidden="true" /> Admin Panel
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-white/75 hover:bg-white/10 hover:text-white"
+                >
+                  <LogOut size={17} aria-hidden="true" /> Sign out
+                </button>
+              </div>
+            </aside>
+          </div>
+        )}
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-28 sm:px-6 sm:py-8 md:pb-12">
           <Outlet />
