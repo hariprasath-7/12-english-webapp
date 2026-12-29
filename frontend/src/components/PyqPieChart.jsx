@@ -1,6 +1,63 @@
-/** Clean SVG Pie Chart for PYQ visual questions (e.g., 2025 Q.39 School Annual Day). */
+/** Clean SVG Pie Chart & Data Table renderer for PYQ visual questions (2022–2026). */
 export default function PyqPieChart({ chartData }) {
-  if (!chartData || chartData.type !== 'pie' || !Array.isArray(chartData.items) || chartData.items.length === 0) {
+  if (!chartData || typeof chartData !== 'object') {
+    return null;
+  }
+
+  if (chartData.type === 'table' && Array.isArray(chartData.rows) && chartData.rows.length > 0) {
+    const headers = Array.isArray(chartData.headers) ? chartData.headers : [];
+    return (
+      <div className="my-4 rounded-2xl border border-line bg-paper p-4">
+        {chartData.title && <p className="mb-3 text-center text-sm font-extrabold text-ink">{chartData.title}</p>}
+        <div className="overflow-x-auto rounded-xl border border-line bg-white">
+          <table className="w-full min-w-[360px] border-collapse text-left text-xs sm:text-sm">
+            {headers.length > 0 && (
+              <thead>
+                <tr className="border-b border-line bg-ink text-white">
+                  {headers.map((h, i) => (
+                    <th
+                      key={`${h}-${i}`}
+                      scope="col"
+                      className={
+                        i === 1 && headers.length > 3
+                          ? 'px-3 py-2.5 font-extrabold whitespace-nowrap'
+                          : 'px-3 py-2.5 text-center font-extrabold whitespace-nowrap first:text-left'
+                      }
+                    >
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+            )}
+            <tbody className="divide-y divide-line">
+              {chartData.rows.map((row, rIdx) => (
+                <tr key={rIdx} className={rIdx % 2 === 1 ? 'bg-paper/50' : 'bg-white'}>
+                  {row.map((cell, cIdx) => (
+                    <td
+                      key={`${rIdx}-${cIdx}`}
+                      className={
+                        cIdx === 0 || (cIdx === 1 && headers.length > 3)
+                          ? 'px-3 py-2 font-bold text-ink whitespace-nowrap'
+                          : 'px-3 py-2 text-center font-semibold text-ink-soft whitespace-nowrap'
+                      }
+                    >
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {chartData.note && (
+          <p className="mt-2.5 text-center text-[11px] font-semibold text-ink-muted">{chartData.note}</p>
+        )}
+      </div>
+    );
+  }
+
+  if (chartData.type !== 'pie' || !Array.isArray(chartData.items) || chartData.items.length === 0) {
     return null;
   }
 

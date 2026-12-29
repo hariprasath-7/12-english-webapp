@@ -222,9 +222,10 @@ describe('PYQ Papers section', () => {
     await user.click(screen.getByRole('button', { name: /Full \(3\)/i }));
     await user.click(screen.getByRole('button', { name: /Finish & View Score/i }));
     expect(await screen.findByText(/Paper Scorecard/i)).toBeInTheDocument();
+    expect(screen.getByText(/Pass & High-Score Ladder/i)).toBeInTheDocument();
   });
 
-  it('runs Real Exam Mode submit through Guided Marking Sheet to Scorecard', async () => {
+  it('runs Real Exam Mode submit through Guided Marking Sheet to Scorecard without leaking helpers', async () => {
     const user = userEvent.setup();
     pyqService.createOrResumeAttempt.mockResolvedValue({
       attempt_id: 'att-exam',
@@ -242,8 +243,13 @@ describe('PYQ Papers section', () => {
     const examButtons = await screen.findAllByRole('button', { name: /Real Exam \(3h\)/i });
     await user.click(examButtons[1]);
 
+    // Helpers MUST be hidden in Real Exam Mode
+    expect(await screen.findByText('genuine')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /50\/50 Remove 2 Wrong/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Tamil Clue/i })).not.toBeInTheDocument();
+
     // Pick wrong answer in Exam Mode — should NOT leak right answer early
-    await user.click(await screen.findByText('genuine'));
+    await user.click(screen.getByText('genuine'));
     expect(screen.queryByText(/Correct Answer:/i)).not.toBeInTheDocument();
 
     // Submit Paper -> opens Guided Marking Sheet
@@ -254,5 +260,87 @@ describe('PYQ Papers section', () => {
     // Finish -> Scorecard with Retry button
     await user.click(screen.getByRole('button', { name: /Finish & View Scorecard/i }));
     expect(await screen.findByText(/Retry 1 Wrong \/ Weak Qs/i)).toBeInTheDocument();
+  });
+
+  it('renders Easy Pass Ladder, table chart, Tamil Clue, 50/50 lifeline, Topic Drills & Help Me Write', async () => {
+    const user = userEvent.setup();
+    const MOCK_DETAIL_2024 = {
+      ...MOCK_DETAIL_2025,
+      paper_id: 'p-2024',
+      slug: 'tn12-english-2024',
+      year: 2024,
+      title: 'TN 12th Public Exam 2024 — English',
+      questions: [
+        ...MOCK_DETAIL_2025.questions,
+        {
+          question_id: 'q40-2024',
+          slug: '2024-q40',
+          part: 'PART_III',
+          section: 'SEC_3',
+          section_title: 'Part III · Section 3',
+          section_instruction: 'Study the table and write 3 sentences.',
+          q_number: 40,
+          sub_label: null,
+          choice_group: 'P3_S3',
+          required_count: 3,
+          question_type: 'skill',
+          marks: 3,
+          order_index: 2,
+          prompt: 'Study the IPL 2023 table and write three sentences.',
+          underlined_text: null,
+          passage_or_lines: null,
+          chart_data: {
+            type: 'table',
+            title: 'Indian Premier League, 2023 — Play-off Teams',
+            headers: ['RANK', 'TEAM', 'P'],
+            rows: [
+              ['1', 'Gujarat Titans', '20'],
+              ['2', 'Chennai Super Kings', '17'],
+            ],
+            note: 'P - Points',
+          },
+          options: [],
+          correct_option: null,
+          model_answer: 'Gujarat Titans topped with 20 points.',
+          keywords: ['Gujarat Titans', '20 points'],
+          explanation_en: 'Compare points column.',
+          explanation_ta: 'அட்டவணையைப் பார்த்து மூன்று வாக்கியங்கள் எழுதவும்.',
+          topic_tag: 'Table Interpretation',
+          board_note: null,
+        },
+      ],
+    };
+
+    pyqService.getPaper.mockImplementation(async (slug) =>
+      slug === 'tn12-english-2026' ? MOCK_DETAIL_2024 : MOCK_DETAIL_2025,
+    );
+    renderPyq();
+
+    // Easy Pass Ladder + Repeated Topic badge visible on hub
+    expect(await screen.findByText(/4 simple steps from zero fear to high marks/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/Repeated in 2 \/ 2/i)).length).toBeGreaterThan(0);
+
+    // Start Step 1 Warmup -> test Tamil Clue & 50/50
+    await user.click(screen.getByRole('button', { name: /Start 5 Qs/i }));
+    await user.click(await screen.findByRole('button', { name: /Tamil Clue/i }));
+    expect(await screen.findByText(/அடிக்கோடிட்ட சொல்லுக்கு ஒரே பொருள்/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /50\/50 Remove 2 Wrong/i }));
+    expect(await screen.findByText(/50\/50 Used/i)).toBeInTheDocument();
+
+    // Return to hub and open 2024-style paper to test table + Help Me Write
+    await user.click(screen.getByRole('button', { name: /^Papers$/i }));
+    const practiceButtons = await screen.findAllByRole('button', { name: /Practice All Qs/i });
+    await user.click(practiceButtons[0]);
+
+    // Move to Q.40 table question
+    await user.click(await screen.findByRole('button', { name: /Next Question/i }));
+    await user.click(await screen.findByRole('button', { name: /Next Question/i }));
+    expect(await screen.findByText('Indian Premier League, 2023 — Play-off Teams')).toBeInTheDocument();
+    expect(screen.getByText('Gujarat Titans')).toBeInTheDocument();
+
+    // Expand Help Me Write and insert keyword chip
+    await user.click(screen.getByRole('button', { name: /Help Me Write/i }));
+    await user.click(await screen.findByRole('button', { name: /\+ Gujarat Titans/i }));
+    expect(screen.getByPlaceholderText(/Type your answer here/i)).toHaveValue('Gujarat Titans');
   });
 });

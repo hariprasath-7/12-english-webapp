@@ -103,7 +103,7 @@ const MARK_GROUPS = [
     links: [
       { to: '/writing', label: 'Writing Guides', desc: 'Proverbs, Notice, Letters', icon: PenTool },
       { to: '/paragraphs', label: '5-Mark Paragraphs', desc: 'Prose, Poem, Supp.', icon: FileText },
-      { to: '/pyq', label: 'PYQ Papers', desc: '2025 & 2026 Board (90m)', icon: GraduationCap },
+      { to: '/pyq', label: 'PYQ Papers', desc: '2022–2026 Board (90m)', icon: GraduationCap },
     ],
   },
 ];

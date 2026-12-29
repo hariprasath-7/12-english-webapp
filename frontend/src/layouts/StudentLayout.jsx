@@ -74,7 +74,7 @@ const EXAM_DRAWER_ITEMS = [
   {
     to: '/pyq',
     label: 'PYQ Papers (90 Marks)',
-    desc: '2025 & 2026 Public Exam papers',
+    desc: '2022–2026 Public Exam papers',
     icon: GraduationCap,
   },
   {

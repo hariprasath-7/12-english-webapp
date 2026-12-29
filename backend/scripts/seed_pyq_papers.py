@@ -1,4 +1,4 @@
-"""Validate and seed TN 12th PYQ papers (2025 & 2026) into PostgreSQL/Supabase.
+"""Validate and seed TN 12th PYQ papers (2022–2026) into PostgreSQL/Supabase.
 
 Usage:
     python backend/scripts/seed_pyq_papers.py --validate-only
@@ -20,12 +20,18 @@ if str(ROOT) not in sys.path:
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from pyq_data_2022 import PAPER_2022, QUESTIONS_2022
+from pyq_data_2023 import PAPER_2023, QUESTIONS_2023
+from pyq_data_2024 import PAPER_2024, QUESTIONS_2024
 from pyq_data_2025 import PAPER_2025, QUESTIONS_2025
 from pyq_data_2026 import PAPER_2026, QUESTIONS_2026
 
 PAPERS = [
     (PAPER_2026, QUESTIONS_2026),
     (PAPER_2025, QUESTIONS_2025),
+    (PAPER_2024, QUESTIONS_2024),
+    (PAPER_2023, QUESTIONS_2023),
+    (PAPER_2022, QUESTIONS_2022),
 ]
 
 
