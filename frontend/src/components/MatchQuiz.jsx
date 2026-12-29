@@ -37,6 +37,8 @@ function MatchRound({
   totalRounds,
   hasNextRound,
   onNextRound,
+  onNextSection,
+  nextSectionLabel = 'Done! Continue to Next Section →',
   onReplay,
   speed,
   voiceName,
@@ -178,8 +180,17 @@ function MatchRound({
             All {total} pairs matched with {mistakes} mistake{mistakes === 1 ? '' : 's'}.
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            {hasNextRound && <Button onClick={onNextRound}>Next Round →</Button>}
-            <Button variant="secondary" onClick={onReplay}>
+            {hasNextRound && (
+              <Button variant={onNextSection ? 'secondary' : 'primary'} onClick={onNextRound}>
+                Next Round →
+              </Button>
+            )}
+            {onNextSection && (
+              <Button variant="primary" onClick={onNextSection}>
+                {nextSectionLabel}
+              </Button>
+            )}
+            <Button variant="ghost" onClick={onReplay}>
               <RotateCcw size={14} aria-hidden="true" /> Play Again
             </Button>
           </div>
@@ -282,6 +293,8 @@ export default function MatchQuiz({
   voiceName,
   onMatched,
   onRoundComplete,
+  onNextSection,
+  nextSectionLabel,
   leftLabel = 'Question',
   rightLabel = 'Answer',
   rightLang = 'en',
@@ -317,6 +330,8 @@ export default function MatchQuiz({
       totalRounds={rounds.length}
       hasNextRound={hasNextRound}
       onNextRound={() => setRoundIdx((i) => i + 1)}
+      onNextSection={onNextSection}
+      nextSectionLabel={nextSectionLabel}
       onReplay={() => setRoundSeed((s) => s + 1)}
       speed={speed}
       voiceName={voiceName}

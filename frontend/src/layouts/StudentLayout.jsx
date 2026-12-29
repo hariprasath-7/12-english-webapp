@@ -78,8 +78,8 @@ const EXAM_DRAWER_ITEMS = [
   },
   {
     to: '/spelling',
-    label: 'Type Synonym',
-    desc: 'Spelling practice for Units 1–6',
+    label: 'Spelling Test',
+    desc: 'Synonyms, Antonyms & One-Marks dictation',
     icon: Keyboard,
   },
 ];
@@ -195,7 +195,7 @@ export default function StudentLayout() {
             <SidebarLink to="/synonyms" icon={Headphones} label="Synonyms" />
             <SidebarLink to="/antonyms" icon={ArrowLeftRight} label="Antonyms" />
             <SidebarLink to="/one-marks" icon={Layers} label="One-Marks" />
-            <SidebarLink to="/spelling" icon={Keyboard} label="Type Synonym" />
+            <SidebarLink to="/spelling" icon={Keyboard} label="Spelling Test" />
           </div>
 
           <div className="space-y-1">
@@ -345,7 +345,7 @@ export default function StudentLayout() {
                   <SidebarLink to="/synonyms" icon={Headphones} label="Synonyms" />
                   <SidebarLink to="/antonyms" icon={ArrowLeftRight} label="Antonyms" />
                   <SidebarLink to="/one-marks" icon={Layers} label="One-Marks" />
-                  <SidebarLink to="/spelling" icon={Keyboard} label="Type Synonym" />
+                  <SidebarLink to="/spelling" icon={Keyboard} label="Spelling Test" />
                 </div>
                 <div className="space-y-1">
                   <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">

@@ -157,7 +157,7 @@ describe('Login flow and protected routes', () => {
 
     expect(await screen.findByRole('heading', { name: /ready to learn\?/i })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /synonyms/i }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('link', { name: /type synonym|type/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('link', { name: /spelling test/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /progress/i }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('link', { name: /study materials|materials/i })).not.toBeInTheDocument();
   });

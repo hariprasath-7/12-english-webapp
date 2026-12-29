@@ -19,9 +19,12 @@ import {
   usePracticeSummary,
   usePracticeWords,
 } from '../../features/practice/hooks';
+import { useAntonymWords } from '../../features/antonyms/hooks';
+import { useOneMarkItems } from '../../features/exam/hooks';
 import { practiceService } from '../../services/practiceService';
 import { Alert, Badge, Button, Card, EmptyState, Input, PageLoader, ProgressBar } from '../../components/ui';
 import ScorePill from '../../components/ScorePill';
+import SpellingDictationQuiz from '../../components/SpellingDictationQuiz';
 import VoiceControls from '../../components/VoiceControls';
 import { getErrorMessage } from '../../services/apiClient';
 import { getSavedVoiceName, getSavedVoiceSpeed, setSavedVoiceSpeed, speakText, stopSpeaking } from '../../utils/tts';
@@ -62,11 +65,14 @@ export default function SpellingPracticePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [speed, setSpeed] = useState(() => getSavedVoiceSpeed());
   const [voiceName, setVoiceName] = useState(() => getSavedVoiceName());
+  const [hubTab, setHubTab] = useState('synonyms'); // 'synonyms' | 'antonyms' | 'onemarks'
   const [session, setSession] = useState(() => parseUnitParam(searchParams.get('unit')));
 
   const lessonsQuery = usePracticeLessons();
   const summaryQuery = usePracticeSummary();
   const wordsQuery = usePracticeWords();
+  const antonymsQuery = useAntonymWords();
+  const oneMarksQuery = useOneMarkItems();
 
   useEffect(() => () => stopSpeaking(), []);
 
@@ -122,12 +128,12 @@ export default function SpellingPracticePage() {
           )}
           <div>
             <h1 className="text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
-              {session ? `Type the Synonym · ${session.title}` : 'Type the Synonym (PDF Units 1–6)'}
+              {session ? `Type the Synonym · ${session.title}` : 'Spelling Test (Syllabus Hub)'}
             </h1>
             <p className="font-tamil mt-0.5 text-xs text-ink-soft">
               {session
                 ? 'சொல்லைப் பார்த்து அதன் சரியான இணைச்சொல்லை (Synonym) தட்டச்சு செய்யுங்கள். 5 சொற்களும் சரியாகும் வரை மீண்டும் வரும்.'
-                : 'Unit தேர்வு செய்து ஒரு செட்டில் 5 சொற்களுக்கு இணைச்சொல் தட்டச்சு செய்யுங்கள்.'}
+                : 'ஒத்தசொற்கள், எதிர்ச்சொற்கள் மற்றும் ஒரு மதிப்பெண் சொற்களைக் கேட்டுத் தட்டச்சு செய்து பழகுங்கள்.'}
             </p>
           </div>
         </div>
@@ -139,7 +145,79 @@ export default function SpellingPracticePage() {
         />
       </div>
 
-      {totalWords === 0 ? (
+      {!session && (
+        <div className="flex flex-wrap gap-1.5 rounded-2xl border border-line bg-white p-1.5 shadow-sm">
+          {[
+            { key: 'synonyms', label: 'Synonyms (Units 1–6)' },
+            { key: 'antonyms', label: 'Antonyms (Opposites)' },
+            { key: 'onemarks', label: 'One-Marks (6 Topics)' },
+          ].map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => {
+                stopSpeaking();
+                setHubTab(t.key);
+              }}
+              className={cn(
+                'rounded-xl px-3.5 py-2 text-xs font-extrabold transition sm:text-sm',
+                hubTab === t.key ? 'bg-ink text-white shadow-sm' : 'text-ink-soft hover:bg-paper hover:text-ink',
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {!session && hubTab === 'antonyms' ? (
+        <SpellingDictationQuiz
+          key={`hub-antonyms-spelling-${(antonymsQuery.data || []).length}`}
+          items={(antonymsQuery.data || [])
+            .filter((w) => w.antonym_display)
+            .map((w) => ({
+              id: w.antonym_id,
+              word: w.antonym_display,
+              clueTa: w.antonym_meaning_ta || w.meaning_ta || '',
+              hintEn: `Opposite of: ${w.word}`,
+              label: 'Antonym',
+            }))}
+          speed={speed}
+          voiceName={voiceName}
+          onNextSection={() => {
+            stopSpeaking();
+            setHubTab('onemarks');
+          }}
+          nextSectionLabel="Done! Continue to One-Marks Spelling →"
+        />
+      ) : !session && hubTab === 'onemarks' ? (
+        <SpellingDictationQuiz
+          key={`hub-onemarks-spelling-${(oneMarksQuery.data || []).length}`}
+          items={(oneMarksQuery.data || [])
+            .filter((it) =>
+              ['abbreviation', 'compound', 'foreign', 'blended', 'clipped', 'british_american'].includes(it.topic),
+            )
+            .map((it) => ({
+              id: it.slug,
+              word: it.topic === 'british_american' ? it.answer : it.prompt,
+              clueTa: it.meaning_ta || '',
+              hintEn:
+                it.topic === 'abbreviation'
+                  ? `Full form: ${it.answer}`
+                  : it.topic === 'british_american'
+                    ? `British word: ${it.prompt}`
+                    : it.hint || '',
+              label: it.topic.replace('_', ' '),
+            }))}
+          speed={speed}
+          voiceName={voiceName}
+          onNextSection={() => {
+            stopSpeaking();
+            setHubTab('synonyms');
+          }}
+          nextSectionLabel="Done! Back to Synonyms →"
+        />
+      ) : totalWords === 0 ? (
         <EmptyState
           icon={Headphones}
           title="No vocabulary words yet"

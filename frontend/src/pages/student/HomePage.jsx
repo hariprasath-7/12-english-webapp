@@ -82,7 +82,7 @@ const MARK_GROUPS = [
       { to: '/synonyms', label: 'Synonyms', desc: '109 PDF words', icon: Headphones },
       { to: '/antonyms', label: 'Antonyms', desc: '60 opposite pairs', icon: ArrowLeftRight },
       { to: '/one-marks', label: 'One-Marks Hub', desc: '535 items · 15 topics', icon: Layers },
-      { to: '/spelling', label: 'Type Synonym', desc: 'Spelling practice', icon: Keyboard },
+      { to: '/spelling', label: 'Spelling Test', desc: 'Synonyms, Antonyms & One-Marks', icon: Keyboard },
     ],
   },
   {

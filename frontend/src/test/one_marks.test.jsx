@@ -66,14 +66,16 @@ describe('Drop 2: One-Marks Hub (15 PDF Topics)', () => {
 
     // Open Compound Words study cards
     await user.click(screen.getAllByRole('button', { name: /1\. Study/i })[1]);
-    expect(await screen.findByText('bus stop')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'bus stop' })).toBeInTheDocument();
 
     // Related words (English + Tamil) are visible on the study card
     expect(screen.getAllByText(/Related \(EN\)/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/தொடர்புடையவை \(TA\)/i).length).toBeGreaterThan(0);
 
     await user.click(screen.getByText(/Tap card to see answer/i));
-    expect(screen.getByText(/bus \(Noun\) \+ stop \(Verb\)/i)).toBeInTheDocument();
+    expect(screen.getByText('Noun + Verb')).toBeInTheDocument();
+    expect(screen.getAllByText('bus').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('stop').length).toBeGreaterThan(0);
 
     // Quick Quiz tab — select Word -> Pattern mode and verify answer
     await user.click(screen.getByRole('button', { name: /2\. Quick Quiz/i }));
@@ -99,7 +101,7 @@ describe('Drop 2: One-Marks Hub (15 PDF Topics)', () => {
 
     // Open Compound Words -> Match tab
     await user.click(screen.getAllByRole('button', { name: /1\. Study/i })[1]);
-    expect(await screen.findByText('bus stop')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'bus stop' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /4\. Match/i }));
 
     expect(await screen.findByText(/Match Quiz/i)).toBeInTheDocument();

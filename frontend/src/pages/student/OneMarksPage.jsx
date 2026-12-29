@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Globe2,
   Headphones,
+  Keyboard,
   Layers,
   Lightbulb,
   Link2,
@@ -26,8 +27,11 @@ import {
 import { useOneMarkItems } from '../../features/exam/hooks';
 import { Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../components/ui';
 import MatchQuiz from '../../components/MatchQuiz';
+import PartsOfSpeechSheet, { CompoundColorSplit } from '../../components/PartsOfSpeechSheet';
+import SpellingDictationQuiz from '../../components/SpellingDictationQuiz';
 import VoiceControls from '../../components/VoiceControls';
 import TravelAudioPlayer from '../../components/TravelAudioPlayer';
+import { parseCompoundParts } from '../../data/partsOfSpeech';
 import {
   getSavedAutoPlay,
   getSavedVoiceName,
@@ -42,6 +46,7 @@ import { getItemInsight } from '../../data/oneMarkInsights';
 import { cn } from '../../utils/cn';
 
 const PROGRESS_KEY = 'padikkalam_onemarks_v1';
+const SPELLING_TOPICS = new Set(['abbreviation', 'compound', 'foreign', 'blended', 'clipped', 'british_american']);
 
 const TOPIC_CONFIG = [
   {
@@ -630,7 +635,7 @@ export default function OneMarksPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          {/* 4 Simple Tabs + Listen All 3x — no wrapping overlap */}
+          {/* 6 Simple Tabs + Listen All 3x — no wrapping overlap */}
           <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-line bg-white p-1.5 shadow-sm">
               {[
@@ -639,6 +644,9 @@ export default function OneMarksPage() {
                 { key: 'list', label: `3. Full List (${filteredItems.length})`, icon: List },
                 { key: 'match', label: '4. Match', icon: Link2 },
                 { key: 'test', label: '5. Test Mode', icon: CheckCircle2 },
+                ...(SPELLING_TOPICS.has(selectedTopic)
+                  ? [{ key: 'spell', label: '6. Spell & Type', icon: Keyboard }]
+                  : []),
               ].map((t) => {
                 const Icon = t.icon;
                 const active = activeTab === t.key;
@@ -670,6 +678,11 @@ export default function OneMarksPage() {
               <Headphones size={15} aria-hidden="true" /> Listen All 3×
             </Button>
           </div>
+
+          {/* Visual Parts of Speech sheet on Study & Full List (hidden during quizzes/tests) */}
+          {selectedTopic === 'compound' && (activeTab === 'study' || activeTab === 'list') && (
+            <PartsOfSpeechSheet speed={speed} voiceName={voiceName} />
+          )}
 
           {/* Sub-group filter chips (Compound patterns, Syllable counts, Definition types) */}
           {showGroupFilters && (
@@ -754,6 +767,10 @@ export default function OneMarksPage() {
               onMastered={markLearned}
               onNextTopic={() => {
                 stopSpeaking();
+                if (SPELLING_TOPICS.has(selectedTopic)) {
+                  setActiveTab('spell');
+                  return;
+                }
                 const curIdx = TOPIC_CONFIG.findIndex((c) => c.key === selectedTopic);
                 const nextCfg = TOPIC_CONFIG[(curIdx + 1) % TOPIC_CONFIG.length];
                 setSelectedTopic(nextCfg.key);
@@ -761,8 +778,44 @@ export default function OneMarksPage() {
                 setActiveTab('study');
               }}
               nextTopicTitle={
-                TOPIC_CONFIG[(TOPIC_CONFIG.findIndex((c) => c.key === selectedTopic) + 1) % TOPIC_CONFIG.length]?.title
+                SPELLING_TOPICS.has(selectedTopic)
+                  ? '6. Spell & Type'
+                  : TOPIC_CONFIG[(TOPIC_CONFIG.findIndex((c) => c.key === selectedTopic) + 1) % TOPIC_CONFIG.length]
+                      ?.title
               }
+            />
+          )}
+
+          {activeTab === 'spell' && (
+            <SpellingDictationQuiz
+              key={`${selectedTopic}-${groupFilter}-spell`}
+              items={filteredItems.map((it) => ({
+                id: it.slug,
+                word: selectedTopic === 'abbreviation' ? it.prompt : it.topic === 'british_american' ? it.answer : it.prompt,
+                clueTa: it.meaning_ta || '',
+                hintEn:
+                  selectedTopic === 'abbreviation'
+                    ? `Full form: ${it.answer}`
+                    : selectedTopic === 'british_american'
+                      ? `British word: ${it.prompt}`
+                      : it.hint || '',
+                label: it.group_label || activeCfg.title,
+              }))}
+              speed={speed}
+              voiceName={voiceName}
+              onMastered={markLearned}
+              onNextSection={() => {
+                stopSpeaking();
+                const curIdx = TOPIC_CONFIG.findIndex((c) => c.key === selectedTopic);
+                const nextCfg = TOPIC_CONFIG[(curIdx + 1) % TOPIC_CONFIG.length];
+                setSelectedTopic(nextCfg.key);
+                setGroupFilter('all');
+                setActiveTab('study');
+              }}
+              nextSectionLabel={`Done! Continue to ${
+                TOPIC_CONFIG[(TOPIC_CONFIG.findIndex((c) => c.key === selectedTopic) + 1) % TOPIC_CONFIG.length]?.title ||
+                'Next Topic'
+              } →`}
             />
           )}
 
@@ -779,7 +832,18 @@ export default function OneMarksPage() {
                       {progress[it.slug] && <Badge tone="mint">✓</Badge>}
                     </div>
                     {it.meaning_ta && <p className="font-tamil mt-0.5 pl-5 text-xs text-ink-soft">{it.meaning_ta}</p>}
-                    {it.hint && <p className="mt-0.5 pl-5 text-xs text-ink-muted">{it.hint}</p>}
+                    {it.topic === 'compound' && parseCompoundParts(it.hint).length >= 2 ? (
+                      <div className="mt-1 pl-5">
+                        <CompoundColorSplit
+                          parts={parseCompoundParts(it.hint)}
+                          speed={speed}
+                          voiceName={voiceName}
+                          compact
+                        />
+                      </div>
+                    ) : (
+                      it.hint && <p className="mt-0.5 pl-5 text-xs text-ink-muted">{it.hint}</p>
+                    )}
                     <div className="pl-5">
                       <RelatedWords item={it} allItems={allItems} speed={speed} voiceName={voiceName} compact />
                       <ItemInsightBox item={it} speed={speed} voiceName={voiceName} compact />
@@ -946,7 +1010,13 @@ function OneMarkStudy({ items, allItems, speed, voiceName, onGotIt, onGoQuiz }) 
                 </button>
               </div>
             )}
-            {current.hint && <p className="text-xs font-semibold text-ink-soft">{current.hint}</p>}
+            {current.topic === 'compound' && parseCompoundParts(current.hint).length >= 2 ? (
+              <div className="pt-1">
+                <CompoundColorSplit parts={parseCompoundParts(current.hint)} speed={speed} voiceName={voiceName} />
+              </div>
+            ) : (
+              current.hint && <p className="text-xs font-semibold text-ink-soft">{current.hint}</p>
+            )}
             <ItemInsightBox item={current} speed={speed} voiceName={voiceName} />
           </div>
         )}
@@ -1269,25 +1339,18 @@ function OneMarkQuiz({ items, allItems, topicKey, speed, voiceName, onMastered, 
 function OneMarkMatch({ items, speed, voiceName, onMatched, seedPrefix, onNextSection }) {
   const pairs = useMemo(() => buildMatchPairs(items, seedPrefix || 'onemark-match'), [items, seedPrefix]);
   return (
-    <div className="space-y-3">
-      <MatchQuiz
-        pairs={pairs}
-        roundSize={5}
-        seedPrefix={seedPrefix || 'onemark-match'}
-        speed={speed}
-        voiceName={voiceName}
-        onMatched={onMatched}
-        leftLabel={seedPrefix?.startsWith('abbreviation') ? 'Acronym' : 'Question'}
-        rightLabel={seedPrefix?.startsWith('abbreviation') ? 'Full Form (+2 traps)' : 'Answer'}
-      />
-      {onNextSection && (
-        <div className="flex justify-end">
-          <Button variant="soft" size="sm" onClick={onNextSection}>
-            Continue to 5. Test Mode →
-          </Button>
-        </div>
-      )}
-    </div>
+    <MatchQuiz
+      pairs={pairs}
+      roundSize={5}
+      seedPrefix={seedPrefix || 'onemark-match'}
+      speed={speed}
+      voiceName={voiceName}
+      onMatched={onMatched}
+      onNextSection={onNextSection}
+      nextSectionLabel="Done! Continue to 5. Test Mode →"
+      leftLabel={seedPrefix?.startsWith('abbreviation') ? 'Acronym' : 'Question'}
+      rightLabel={seedPrefix?.startsWith('abbreviation') ? 'Full Form (+2 traps)' : 'Answer'}
+    />
   );
 }
 
