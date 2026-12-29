@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildMatchPairs, buildQuestion, getRelatedWords } from '../utils/oneMarkQuiz';
+import { buildMatchPairs, buildQuestion, getOptionExplanation, getRelatedWords } from '../utils/oneMarkQuiz';
 
 const ABBR_ITEMS = [
   {
@@ -107,6 +107,40 @@ describe('One-Marks hard MCQ builder', () => {
       const distractors = q.options.filter((o) => o !== q.answer);
       expect(distractors.length).toBe(3);
     }
+  });
+
+  it('forces mirror-pattern -ing traps for Gerund + Noun and Verb + Noun in Compound Words', () => {
+    const compoundPool = [
+      { slug: 'c1', topic: 'compound', prompt: 'washing machine', answer: 'Gerund + Noun', hint: 'washing (Gerund) + machine (Noun)' },
+      { slug: 'c2', topic: 'compound', prompt: 'white washing', answer: 'Noun + Gerund', hint: 'white (Noun) + washing (Gerund)' },
+      { slug: 'c3', topic: 'compound', prompt: 'cat walking', answer: 'Noun + Gerund', hint: 'cat (Noun) + walking (Gerund)' },
+      { slug: 'c4', topic: 'compound', prompt: 'bus stop', answer: 'Noun + Verb', hint: 'bus (Noun) + stop (Verb)' },
+      { slug: 'c5', topic: 'compound', prompt: 'watchman', answer: 'Verb + Noun', hint: 'watch (Verb) + man (Noun)' },
+      { slug: 'c6', topic: 'compound', prompt: 'black board', answer: 'Adjective + Noun', hint: 'black (Adjective) + board (Noun)' },
+    ];
+
+    // Pattern -> Word for Gerund + Noun MUST include Noun + Gerund words!
+    const q1 = buildQuestion(compoundPool[0], compoundPool, 's1', 'pattern_to_word');
+    expect(q1.options).toContain('washing machine');
+    expect(q1.options.some((o) => o === 'white washing' || o === 'cat walking')).toBe(true);
+
+    // Word -> Pattern for Gerund + Noun MUST include Noun + Gerund!
+    const q2 = buildQuestion(compoundPool[0], compoundPool, 's2', 'word_to_pattern');
+    expect(q2.options).toContain('Gerund + Noun');
+    expect(q2.options).toContain('Noun + Gerund');
+
+    // Word -> Pattern for Noun + Verb MUST include Verb + Noun!
+    const q3 = buildQuestion(compoundPool[3], compoundPool, 's3', 'word_to_pattern');
+    expect(q3.options).toContain('Noun + Verb');
+    expect(q3.options).toContain('Verb + Noun');
+
+    // Post-answer option explanation works for both directions
+    expect(getOptionExplanation('compound', 'black board', compoundPool, 'pattern_to_word')).toMatchObject({
+      label: 'Adjective + Noun',
+      hint: 'black (Adjective) + board (Noun)',
+      isCompound: true,
+    });
+    expect(getOptionExplanation('compound', 'Noun + Verb', compoundPool, 'word_to_pattern')?.label).toBe('e.g. bus stop');
   });
 
   it('includes a near-miss spelling or same-category option in reverse mode', () => {

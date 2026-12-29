@@ -44,7 +44,7 @@ import {
   speakText,
   stopSpeaking,
 } from '../../utils/tts';
-import { buildMatchPairs, buildQuestion, getRelatedWords } from '../../utils/oneMarkQuiz';
+import { buildMatchPairs, buildQuestion, getOptionExplanation, getRelatedWords } from '../../utils/oneMarkQuiz';
 import { getItemInsight } from '../../data/oneMarkInsights';
 import { cn } from '../../utils/cn';
 
@@ -1290,38 +1290,57 @@ function OneMarkQuiz({ items, allItems, topicKey, speed, voiceName, onMastered, 
               else if (selected) cls = 'border-rose-400 bg-rose-50 text-rose-800';
               else cls = 'border-line bg-paper/50 text-ink-muted';
             }
+            const optInfo =
+              picked !== null
+                ? getOptionExplanation(current.topic, opt, allItems || items, question.direction)
+                : null;
             return (
-              <div key={`${opt}-${i}`} className={cn('flex items-stretch rounded-xl border transition', cls)}>
-                <button
-                  type="button"
-                  disabled={picked !== null}
-                  onClick={() => {
-                    setPicked(opt);
-                    if (opt === question.answer) {
-                      onMastered(current.slug);
-                      if (getSavedAutoPlay()) {
-                        speakAnswerThenTamil(question.answer, current.meaning_ta, { speed, voiceName });
+              <div key={`${opt}-${i}`} className={cn('flex flex-col rounded-xl border transition', cls)}>
+                <div className="flex items-stretch">
+                  <button
+                    type="button"
+                    disabled={picked !== null}
+                    onClick={() => {
+                      setPicked(opt);
+                      if (opt === question.answer) {
+                        onMastered(current.slug);
+                        if (getSavedAutoPlay()) {
+                          speakAnswerThenTamil(question.answer, current.meaning_ta, { speed, voiceName });
+                        }
                       }
-                    }
-                  }}
-                  className="flex flex-1 items-start gap-2.5 px-3.5 py-3 text-left text-sm font-bold"
-                >
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-paper text-[11px] font-extrabold text-ink-soft">
-                    {String.fromCharCode(65 + i)}
-                  </span>
-                  <span className="flex-1">{opt}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    speakText(opt, { speed, voiceName });
-                  }}
-                  className="flex shrink-0 items-center px-2.5 text-ink-muted hover:text-brand-700"
-                  aria-label={`Listen option ${opt}`}
-                >
-                  <Volume2 size={14} aria-hidden="true" />
-                </button>
+                    }}
+                    className="flex flex-1 items-start gap-2.5 px-3.5 py-3 text-left text-sm font-bold"
+                  >
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-paper text-[11px] font-extrabold text-ink-soft">
+                      {String.fromCharCode(65 + i)}
+                    </span>
+                    <span className="flex-1">{opt}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      speakText(opt, { speed, voiceName });
+                    }}
+                    className="flex shrink-0 items-center px-2.5 text-ink-muted hover:text-brand-700"
+                    aria-label={`Listen option ${opt}`}
+                  >
+                    <Volume2 size={14} aria-hidden="true" />
+                  </button>
+                </div>
+                {optInfo && (
+                  <div className="space-y-1 border-t border-line/70 px-3.5 py-2 text-[11px] font-semibold text-ink-soft">
+                    <span className="block text-ink">{optInfo.label}</span>
+                    {optInfo.isCompound && parseCompoundParts(optInfo.hint).length >= 2 && (
+                      <CompoundColorSplit
+                        parts={parseCompoundParts(optInfo.hint)}
+                        speed={speed}
+                        voiceName={voiceName}
+                        compact
+                      />
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -1556,6 +1575,32 @@ function OneMarkTest({ items, allItems, topicKey, speed, voiceName, onMastered, 
                       <span className={isRight ? 'text-mint-700' : 'text-rose-700'}>{userPick || 'Not answered'}</span>
                     </p>
                     {!isRight && <p className="mt-0.5 text-xs font-extrabold text-mint-800">Correct: {q.answer}</p>}
+                    <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                      {q.options.map((opt, optIdx) => {
+                        const info = getOptionExplanation(item.topic, opt, allItems || items, q.direction);
+                        const isAns = opt === q.answer;
+                        const isUser = opt === userPick;
+                        return (
+                          <div
+                            key={`${opt}-${optIdx}`}
+                            className={cn(
+                              'rounded-lg border px-2.5 py-1.5 text-[11px]',
+                              isAns
+                                ? 'border-mint-300 bg-mint-50 text-mint-900'
+                                : isUser
+                                  ? 'border-rose-300 bg-rose-50 text-rose-800'
+                                  : 'border-line bg-white/80 text-ink-soft',
+                            )}
+                          >
+                            <p className="font-extrabold">
+                              {String.fromCharCode(65 + optIdx)}. {opt}
+                              {isAns ? ' ✓' : isUser ? ' ✕' : ''}
+                            </p>
+                            {info?.label && <p className="font-semibold text-ink-soft">{info.label}</p>}
+                          </div>
+                        );
+                      })}
+                    </div>
                     <ItemInsightBox item={item} speed={speed} voiceName={voiceName} compact />
                   </div>
                   <button

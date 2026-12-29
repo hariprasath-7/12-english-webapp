@@ -504,8 +504,39 @@ function buildAbbreviationQuestion(item, allItems, seed, forcedDirection = null)
   };
 }
 
+const COMPOUND_MIRROR_PATTERNS = {
+  'gerund + noun': ['Noun + Gerund', 'Noun + Verb', 'Adjective + Noun'],
+  'noun + gerund': ['Gerund + Noun', 'Noun + Verb', 'Noun + Noun'],
+  'noun + verb': ['Verb + Noun', 'Noun + Gerund', 'Noun + Noun'],
+  'verb + noun': ['Noun + Verb', 'Gerund + Noun', 'Adjective + Noun'],
+  'noun + adjective': ['Adjective + Noun', 'Noun + Noun', 'Noun + Verb'],
+  'adjective + noun': ['Noun + Adjective', 'Noun + Noun', 'Verb + Noun'],
+  'preposition + noun': ['Preposition + Verb', 'Adverb + Verb', 'Noun + Noun'],
+  'preposition + verb': ['Preposition + Noun', 'Adverb + Verb', 'Verb + Noun'],
+  'adverb + verb': ['Preposition + Verb', 'Verb + Noun', 'Noun + Verb'],
+  'noun + noun': ['Noun + Verb', 'Adjective + Noun', 'Noun + Gerund'],
+};
+
+const SYLLABLE_ORDER = [
+  'Monosyllabic (1)',
+  'Disyllabic (2)',
+  'Trisyllabic (3)',
+  'Tetrasyllabic (4)',
+  'Pentasyllabic (5)',
+  'Polysyllabic (6)',
+];
+
 function buildTopicOptions(item, allItems, seed) {
   const apiOptions = uniqStrings(Array.isArray(item.options) ? item.options : []);
+  if (item.topic === 'syllabification') {
+    const idx = SYLLABLE_ORDER.findIndex((s) => s.toLowerCase() === String(item.answer || '').toLowerCase());
+    if (idx !== -1) {
+      const neighbors = SYLLABLE_ORDER.filter((_, i) => i !== idx)
+        .sort((a, b) => Math.abs(SYLLABLE_ORDER.indexOf(a) - idx) - Math.abs(SYLLABLE_ORDER.indexOf(b) - idx))
+        .slice(0, 3);
+      return seededShuffle(uniqStrings([item.answer, ...neighbors]), `${seed}-syl-opts`);
+    }
+  }
   if (FIXED_OPTION_TOPICS.has(item.topic)) {
     const opts = uniqStrings([item.answer, ...apiOptions]).slice(0, 4);
     return seededShuffle(opts, `${seed}-opts`);
@@ -542,63 +573,100 @@ function buildTopicOptions(item, allItems, seed) {
   return seededShuffle(opts.slice(0, 4), `${seed}-opts`);
 }
 
+function buildCompoundPatternOptions(item, allItems, seed) {
+  const ansKey = String(item.answer || '').trim().toLowerCase();
+  const preferredMirrors = COMPOUND_MIRROR_PATTERNS[ansKey] || [];
+  const allPatterns = uniqStrings([
+    ...preferredMirrors,
+    ...allItems.filter((it) => it.topic === 'compound').map((it) => it.answer),
+    ...(Array.isArray(item.options) ? item.options : []),
+  ]).filter((p) => p && p.toLowerCase() !== ansKey);
+
+  // Guarantee exact mirror/look-alike patterns appear FIRST (e.g. Gerund+Noun <-> Noun+Gerund)
+  const chosen = [];
+  for (const m of preferredMirrors) {
+    if (chosen.length >= 3) break;
+    if (m.toLowerCase() !== ansKey && !chosen.some((x) => x.toLowerCase() === m.toLowerCase())) {
+      chosen.push(m);
+    }
+  }
+  for (const p of seededShuffle(allPatterns, `${seed}-pat-fill`)) {
+    if (chosen.length >= 3) break;
+    if (!chosen.some((x) => x.toLowerCase() === p.toLowerCase())) chosen.push(p);
+  }
+  return seededShuffle([item.answer, ...chosen.slice(0, 3)], `${seed}-opts`);
+}
+
 function buildCompoundQuestion(item, allItems, seed, mode = 'mixed') {
   const wantReverse = mode === 'pattern_to_word' || (mode === 'mixed' && hashString(seed) % 2 === 0);
   if (!wantReverse) {
     return {
       prompt: item.prompt,
       answer: item.answer,
-      options: buildTopicOptions(item, allItems, seed),
+      options: buildCompoundPatternOptions(item, allItems, seed),
       direction: 'word_to_pattern',
       instruction: 'Word given — pick the compound pattern',
     };
   }
 
-  // Pattern -> Word (Issue #13: "Question should be Verb + Noun and we select the appropriate word")
+  // Pattern -> Word (Issue #13 & #14): include mirror-pattern traps FIRST (e.g. Gerund+Noun MUST face Noun+Gerund!)
+  const ansLow = String(item.answer || '').trim().toLowerCase();
+  const promptLow = String(item.prompt || '').trim().toLowerCase();
   const samePattern = allItems.filter(
-    (it) => it.topic === 'compound' && it.answer.toLowerCase() === item.answer.toLowerCase(),
+    (it) => it.topic === 'compound' && String(it.answer || '').toLowerCase() === ansLow,
   );
   const diffPattern = allItems.filter(
     (it) =>
       it.topic === 'compound' &&
-      it.answer.toLowerCase() !== item.answer.toLowerCase() &&
-      it.prompt.toLowerCase() !== item.prompt.toLowerCase(),
+      String(it.answer || '').toLowerCase() !== ansLow &&
+      String(it.prompt || '').toLowerCase() !== promptLow,
   );
-  // Prefer tricky distractors sharing the first or second word part or similar length
-  const parts = String(item.prompt || '')
-    .toLowerCase()
-    .split(/\s+/);
+
+  const mirrorPatterns = (COMPOUND_MIRROR_PATTERNS[ansLow] || []).map((p) => p.toLowerCase());
+  const exactMirrorWords = diffPattern.filter((it) => mirrorPatterns[0] && it.answer.toLowerCase() === mirrorPatterns[0]);
+  const secondaryMirrorWords = diffPattern.filter(
+    (it) => mirrorPatterns.slice(1).includes(String(it.answer || '').toLowerCase()),
+  );
+
+  // Also prefer shared-word similarity traps
+  const parts = promptLow.split(/\s+/);
   const similar = diffPattern.filter((it) => {
     const low = it.prompt.toLowerCase();
     return parts.some((p) => p.length > 2 && low.includes(p));
   });
-  const pool = uniqStrings([
-    ...seededShuffle(
-      similar.map((x) => x.prompt),
-      `${seed}-cmp-sim`,
-    ),
-    ...seededShuffle(
-      diffPattern.map((x) => x.prompt),
-      `${seed}-cmp-diff`,
-    ),
-  ]).filter(
-    (w) =>
-      w.toLowerCase() !== item.prompt.toLowerCase() &&
-      !samePattern.some((sp) => sp.prompt.toLowerCase() === w.toLowerCase()),
-  );
+
+  const isExcluded = (w) =>
+    w.toLowerCase() === promptLow || samePattern.some((sp) => sp.prompt.toLowerCase() === w.toLowerCase());
+
+  const picked = [];
+  const addFrom = (list, maxTotal, listSeed) => {
+    for (const it of seededShuffle(list, listSeed)) {
+      if (picked.length >= maxTotal) break;
+      const w = String(it.prompt || '').trim();
+      if (!w || isExcluded(w) || picked.some((x) => x.toLowerCase() === w.toLowerCase())) continue;
+      picked.push(w);
+    }
+  };
+
+  // Up to 2 exact mirror words (e.g. for Gerund+Noun, pull Noun+Gerund words that ALSO contain -ing!)
+  addFrom(exactMirrorWords, 2, `${seed}-cmp-m1`);
+  // Fill with secondary mirror / shared-word traps, then any remaining diffPattern words
+  addFrom(similar, 3, `${seed}-cmp-sim`);
+  addFrom(secondaryMirrorWords, 3, `${seed}-cmp-m2`);
+  addFrom(diffPattern, 3, `${seed}-cmp-diff`);
 
   // Fall back to Word -> Pattern if the filtered pool lacks 3 distinct compound distractors
-  if (pool.length < 3) {
+  if (picked.length < 3) {
     return {
       prompt: item.prompt,
       answer: item.answer,
-      options: buildTopicOptions(item, allItems, seed),
+      options: buildCompoundPatternOptions(item, allItems, seed),
       direction: 'word_to_pattern',
       instruction: 'Word given — pick the compound pattern',
     };
   }
 
-  const opts = seededShuffle([item.prompt, ...pool.slice(0, 3)], `${seed}-cmp-opts`);
+  const opts = seededShuffle([item.prompt, ...picked.slice(0, 3)], `${seed}-cmp-opts`);
   return {
     prompt: item.answer,
     answer: item.prompt,
@@ -606,6 +674,52 @@ function buildCompoundQuestion(item, allItems, seed, mode = 'mixed') {
     direction: 'pattern_to_word',
     instruction: 'Pattern given — pick the matching compound word',
   };
+}
+
+/**
+ * Returns what ANY quiz option actually represents (shown AFTER answering — Issue #14).
+ * Shape: { label: string, hint?: string, isCompound?: boolean } | null
+ */
+export function getOptionExplanation(topic, option, allItems = [], direction = 'forward') {
+  const opt = String(option || '').trim();
+  if (!opt) return null;
+  const low = opt.toLowerCase();
+  const topicItems = (allItems || []).filter((it) => it && it.topic === topic);
+
+  if (topic === 'compound') {
+    if (direction === 'pattern_to_word') {
+      const hit = topicItems.find((it) => String(it.prompt || '').trim().toLowerCase() === low);
+      if (hit) return { label: hit.answer, hint: hit.hint || '', isCompound: true };
+      return null;
+    }
+    // word_to_pattern: show one real syllabus example word for this pattern
+    const example = topicItems.find((it) => String(it.answer || '').trim().toLowerCase() === low);
+    if (example) return { label: `e.g. ${example.prompt}`, hint: example.hint || '', isCompound: true };
+    return null;
+  }
+
+  if (topic === 'abbreviation') {
+    if (direction === 'reverse') {
+      const hit = topicItems.find((it) => String(it.prompt || '').trim().toLowerCase() === low);
+      return hit ? { label: hit.answer } : { label: 'Trap spelling (not a real acronym)' };
+    }
+    const hit = topicItems.find((it) => String(it.answer || '').trim().toLowerCase() === low);
+    return hit ? { label: hit.prompt } : { label: 'Trap full form (wrong wording)' };
+  }
+
+  if (topic === 'syllabification') {
+    const hit = topicItems.find((it) => String(it.answer || '').trim().toLowerCase() === low);
+    return hit ? { label: `e.g. ${hit.prompt}${hit.hint ? ` (${hit.hint.replace(/^Split:\s*/i, '')})` : ''}` } : null;
+  }
+
+  // All remaining topics: match answer back to its real syllabus prompt
+  const hit = topicItems.find((it) => String(it.answer || '').trim().toLowerCase() === low);
+  if (hit) {
+    return {
+      label: hit.meaning_ta ? `${hit.prompt} · ${hit.meaning_ta}` : `${hit.prompt}`,
+    };
+  }
+  return null;
 }
 
 /**
