@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { AlertCircle, CheckCircle2, Inbox, Loader2, RefreshCw, X } from 'lucide-react';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { cn } from '../utils/cn';
 
 const BUTTON_VARIANTS = {
@@ -264,16 +265,16 @@ export function Select({ className, children, ...props }) {
 }
 
 export function Modal({ open, onClose, title, description, children, footer, size = 'md' }) {
+  useBodyScrollLock(open);
+
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event) => {
       if (event.key === 'Escape') onClose?.();
     };
     document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
     };
   }, [open, onClose]);
 
@@ -281,7 +282,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
   const sizes = { sm: 'sm:max-w-md', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-4xl' };
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex touch-none overscroll-none items-end justify-center bg-ink/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -295,11 +296,11 @@ export function Modal({ open, onClose, title, description, children, footer, siz
       />
       <div
         className={cn(
-          'relative flex max-h-[92vh] w-full flex-col rounded-t-3xl bg-white shadow-lift animate-pop sm:rounded-3xl',
+          'relative flex max-h-[92dvh] w-full flex-col touch-auto rounded-t-3xl bg-white shadow-lift animate-pop sm:rounded-3xl',
           sizes[size] || sizes.md,
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
           <div>
             <h2 className="text-lg font-bold text-ink">{title}</h2>
             {description && <p className="mt-0.5 text-sm text-ink-soft">{description}</p>}
@@ -313,7 +314,9 @@ export function Modal({ open, onClose, title, description, children, footer, siz
             <X size={18} />
           </button>
         </div>
-        <div className="overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-5 py-5 [-webkit-overflow-scrolling:touch] sm:px-6">
+          {children}
+        </div>
         {footer && (
           <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-4 sm:px-6">{footer}</div>
         )}

@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../features/auth/AuthContext';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { clearPersistedQueryCache } from '../utils/queryCache';
 import { cn } from '../utils/cn';
 import { initials } from '../utils/format';
@@ -87,6 +88,8 @@ export default function AdminLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
+
+  useBodyScrollLock(drawerOpen);
 
   const handleLogout = async () => {
     await logout();
@@ -182,15 +185,20 @@ export default function AdminLayout() {
 
       {/* Mobile drawer */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Admin menu">
+        <div
+          className="fixed inset-0 z-50 touch-none overscroll-none lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Admin menu"
+        >
           <button
             type="button"
             className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
             onClick={() => setDrawerOpen(false)}
             aria-label="Close menu"
           />
-          <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-ink px-4 py-5 shadow-lift">
-            <div className="flex items-center justify-between px-2">
+          <div className="absolute inset-y-0 left-0 flex h-dvh w-72 max-w-[85vw] flex-col touch-auto bg-ink px-4 py-5 shadow-lift">
+            <div className="flex shrink-0 items-center justify-between px-2">
               <Brand />
               <button
                 type="button"
@@ -201,7 +209,7 @@ export default function AdminLayout() {
                 <X size={18} />
               </button>
             </div>
-            <div className="mt-8 flex-1 overflow-y-auto">
+            <div className="mt-8 min-h-0 flex-1 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
               <AdminNavLinks onNavigate={() => setDrawerOpen(false)} />
             </div>
             <div className="space-y-2 border-t border-white/10 pt-4">

@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../features/auth/AuthContext';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { clearPersistedQueryCache } from '../utils/queryCache';
 import { getSavedVoiceName, idleWarmupVoice } from '../utils/tts';
 import { cn } from '../utils/cn';
@@ -135,6 +136,9 @@ export default function StudentLayout() {
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [examDrawerOpen, setExamDrawerOpen] = useState(false);
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
+
+  // Lock background page scroll whenever a mobile menu or sheet is open (Issue #17).
+  useBodyScrollLock(navDrawerOpen || examDrawerOpen);
 
   // Quietly warm up voice audio once after the page is idle (zero slowdown on first paint)
   useEffect(() => {
@@ -313,17 +317,17 @@ export default function StudentLayout() {
         {/* Mobile Full Slide-Out Navbar Drawer (all divisions) */}
         {navDrawerOpen && (
           <div
-            className="fixed inset-0 z-50 flex bg-ink/60 backdrop-blur-[2px] md:hidden"
+            className="fixed inset-0 z-50 flex touch-none overscroll-none bg-ink/60 backdrop-blur-[2px] md:hidden"
             onClick={() => setNavDrawerOpen(false)}
             role="dialog"
             aria-modal="true"
             aria-label="All divisions navigation"
           >
             <aside
-              className="flex h-full w-72 max-w-[85vw] flex-col bg-ink px-4 py-5 shadow-2xl"
+              className="flex h-dvh w-72 max-w-[85vw] flex-col touch-auto bg-ink px-4 py-5 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between px-1">
+              <div className="flex shrink-0 items-center justify-between px-1">
                 <BrandMark tone="dark" />
                 <button
                   type="button"
@@ -336,7 +340,7 @@ export default function StudentLayout() {
               </div>
 
               <nav
-                className="mt-6 flex-1 space-y-5 overflow-y-auto"
+                className="mt-6 min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]"
                 aria-label="Mobile all divisions"
                 onClick={() => setNavDrawerOpen(false)}
               >
@@ -413,17 +417,17 @@ export default function StudentLayout() {
       {/* Mobile Exam Drawer */}
       {examDrawerOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-ink/50 backdrop-blur-[2px] md:hidden"
+          className="fixed inset-0 z-50 flex touch-none overscroll-none items-end bg-ink/50 backdrop-blur-[2px] md:hidden"
           onClick={() => setExamDrawerOpen(false)}
           role="dialog"
           aria-modal="true"
           aria-label="Exam Practice menu"
         >
           <div
-            className="safe-bottom w-full rounded-t-3xl bg-white p-5 shadow-2xl"
+            className="safe-bottom flex max-h-[85dvh] w-full flex-col touch-auto rounded-t-3xl bg-white p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex shrink-0 items-center justify-between">
               <div>
                 <p className="text-[11px] font-extrabold tracking-wider text-brand-700 uppercase">Exam Practice</p>
                 <h2 className="text-lg font-extrabold text-ink">Choose what to study</h2>
@@ -437,7 +441,7 @@ export default function StudentLayout() {
                 <X size={20} />
               </button>
             </div>
-            <div className="mt-4 space-y-2.5">
+            <div className="mt-4 min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]">
               {EXAM_DRAWER_ITEMS.map((item) => {
                 const Icon = item.icon;
                 return (
