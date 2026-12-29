@@ -319,8 +319,8 @@ export default function AbbreviationTypeQuiz({
             onChange={(e) => setTyped(e.target.value)}
             placeholder={
               isFullToShort
-                ? 'Type short form (e.g., IELTS)...'
-                : 'Type full form here...'
+                ? 'Type the short form here...'
+                : 'Type the full form here...'
             }
             className={cn(
               'text-center font-extrabold',

@@ -5,6 +5,7 @@ import {
   TEST_VOICE_EN,
   TEST_VOICE_TA,
   VOICE_SPEEDS,
+  getAudioEngineLabel,
   getAudioSourceForText,
   getSavedAutoPlay,
   getSavedVoiceName,
@@ -13,6 +14,7 @@ import {
   setSavedVoiceName,
   speakSequence,
   subscribeAudioState,
+  unlockAudio,
 } from '../utils/tts';
 import { cn } from '../utils/cn';
 
@@ -42,11 +44,13 @@ export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoice
   };
 
   const handleTestVoice = () => {
+    unlockAudio();
+    const engine = getAudioEngineLabel();
     const enSrc = getAudioSourceForText(TEST_VOICE_EN, 'en', activeVoice);
     const taSrc = getAudioSourceForText(TEST_VOICE_TA, 'ta', activeVoice);
-    const enLabel = enSrc === 'neural' ? 'EN ✓ Neural' : enSrc === 'browser' ? 'EN Backup' : 'EN Off';
+    const enLabel = enSrc === 'neural' ? `EN ✓ ${engine}` : enSrc === 'browser' ? 'EN Backup' : 'EN Off';
     const taLabel =
-      taSrc === 'neural' ? 'TA ✓ Neural' : taSrc === 'no-tamil-voice' ? 'TA Missing' : taSrc === 'browser' ? 'TA Backup' : 'TA Off';
+      taSrc === 'neural' ? `TA ✓ ${engine}` : taSrc === 'no-tamil-voice' ? 'TA Missing' : taSrc === 'browser' ? 'TA Backup' : 'TA Off';
     setDiag(`${enLabel} · ${taLabel}`);
     speakSequence(
       [

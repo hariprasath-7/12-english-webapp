@@ -58,8 +58,9 @@ describe('Drop 14: AbbreviationTypeQuiz & letter-by-letter acronym speech', () =
       />,
     );
 
-    // Mixed index 0 starts with Full -> Short
+    // Mixed index 0 starts with Full -> Short (and placeholder MUST NOT leak IELTS!)
     expect(screen.getByText('International English Language Testing System')).toBeInTheDocument();
+    expect(screen.getByLabelText('Type the short form').getAttribute('placeholder')).not.toMatch(/IELTS/i);
     await user.type(screen.getByLabelText('Type the short form'), 'ILTS');
     await user.click(screen.getByRole('button', { name: /Check Answer/i }));
     expect(await screen.findByText(/will come back in this set/i)).toBeInTheDocument();
