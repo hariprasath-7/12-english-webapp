@@ -71,6 +71,12 @@ const EXAM_DRAWER_ITEMS = [
     icon: FileText,
   },
   {
+    to: '/pyq',
+    label: 'PYQ Papers (90 Marks)',
+    desc: '2025 & 2026 Public Exam papers',
+    icon: GraduationCap,
+  },
+  {
     to: '/spelling',
     label: 'Type Synonym',
     desc: 'Spelling practice for Units 1–6',
@@ -136,6 +142,7 @@ export default function StudentLayout() {
     '/spot-errors',
     '/writing',
     '/paragraphs',
+    '/pyq',
     '/spelling',
   ].some((p) => location.pathname.startsWith(p));
 
@@ -207,6 +214,13 @@ export default function StudentLayout() {
             </p>
             <SidebarLink to="/writing" icon={PenTool} label="Writing Guides" />
             <SidebarLink to="/paragraphs" icon={FileText} label="5-Mark Paragraphs" />
+          </div>
+
+          <div className="space-y-1">
+            <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">
+              Full Papers
+            </p>
+            <SidebarLink to="/pyq" icon={GraduationCap} label="PYQ Papers" />
           </div>
 
           <div className="space-y-1">
@@ -348,6 +362,12 @@ export default function StudentLayout() {
                   </p>
                   <SidebarLink to="/writing" icon={PenTool} label="Writing Guides" />
                   <SidebarLink to="/paragraphs" icon={FileText} label="5-Mark Paragraphs" />
+                </div>
+                <div className="space-y-1">
+                  <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">
+                    Full Papers
+                  </p>
+                  <SidebarLink to="/pyq" icon={GraduationCap} label="PYQ Papers" />
                 </div>
                 <div className="space-y-1">
                   <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">

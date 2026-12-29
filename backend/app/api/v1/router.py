@@ -11,6 +11,7 @@ from app.api.v1 import (
     exam,
     lessons,
     progress,
+    pyq,
     study,
     tests,
     vocabulary_practice,
@@ -25,6 +26,7 @@ api_router.include_router(progress.router)
 api_router.include_router(vocabulary_practice.router)
 api_router.include_router(antonyms.router)
 api_router.include_router(exam.router)
+api_router.include_router(pyq.router)
 api_router.include_router(admin_textbooks.router)
 api_router.include_router(admin_chapters.router)
 api_router.include_router(admin_questions.router)

@@ -1,6 +1,7 @@
 from app.models.antonym import AntonymAttempt, AntonymWord
 from app.models.base import Base
 from app.models.exam import ExamAttempt, ExamParagraph, GrammarItem, OneMarkItem, PoetryItem, ProseQaItem, SpotErrorItem
+from app.models.pyq import PyqAttempt, PyqPaper, PyqQuestion
 from app.models.job import GenerationJob
 from app.models.profile import Profile
 from app.models.progress import StudentProgress, StudyRecord
@@ -35,4 +36,7 @@ __all__ = [
     "ProseQaItem",
     "GrammarItem",
     "SpotErrorItem",
+    "PyqPaper",
+    "PyqQuestion",
+    "PyqAttempt",
 ]

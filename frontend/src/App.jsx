@@ -23,6 +23,7 @@ import SynonymsPracticePage from './pages/student/SynonymsPracticePage';
 import AntonymsPracticePage from './pages/student/AntonymsPracticePage';
 import ParagraphsPage from './pages/student/ParagraphsPage';
 import PoetryPage from './pages/student/PoetryPage';
+import PyqPage from './pages/student/PyqPage';
 import ProseQaPage from './pages/student/ProseQaPage';
 import GrammarPage from './pages/student/GrammarPage';
 import SpotErrorsPage from './pages/student/SpotErrorsPage';
@@ -109,6 +110,7 @@ export default function App() {
             <Route path="/synonyms" element={<SynonymsPracticePage />} />
             <Route path="/antonyms" element={<AntonymsPracticePage />} />
             <Route path="/paragraphs" element={<ParagraphsPage />} />
+            <Route path="/pyq" element={<PyqPage />} />
             <Route path="/poetry" element={<PoetryPage />} />
             <Route path="/prose-qa" element={<ProseQaPage />} />
             <Route path="/grammar" element={<GrammarPage />} />
