@@ -81,7 +81,7 @@ export const POEM_VISUALS = {
     memoryTipTa: 'குழந்தை → பள்ளி → காதலன் → வீரன் → நீதிபதி → முதியவர் → முடிவு!',
   },
   4: {
-    image: null,
+    image: '/images/lessons/poem-4.jpg',
     title: 'Ulysses',
     titleTa: 'யூலிசிஸ்',
     authorTa: 'ஆல்ஃபிரட் டென்னிசன்',
@@ -89,7 +89,7 @@ export const POEM_VISUALS = {
     memoryTipTa: 'முயற்சி + தேடல் + விட்டுக்கொடுக்காத மனம்!',
   },
   5: {
-    image: null,
+    image: '/images/lessons/poem-5.jpg',
     title: 'A Father to his Son',
     titleTa: 'தந்தை மகனுக்குச் சொல்வது',
     authorTa: 'கார்ல் சாண்ட்பர்க்',
@@ -97,7 +97,7 @@ export const POEM_VISUALS = {
     memoryTipTa: 'பணத்தை விட நேர்மை மற்றும் தனிமைச் சிந்தனையே முக்கியம்!',
   },
   6: {
-    image: null,
+    image: '/images/lessons/poem-6.jpg',
     title: 'Incident of the French Camp',
     titleTa: 'பிரெஞ்சு முகாம் நிகழ்வு',
     authorTa: 'ராபர்ட் பிரவுனிங்',

@@ -18,7 +18,12 @@ import { useProseQaItems } from '../../features/exam/hooks';
 import { Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../components/ui';
 import VoiceControls from '../../components/VoiceControls';
 import TravelAudioPlayer from '../../components/TravelAudioPlayer';
-import { InteractiveTamilText, LessonVisualBanner, ReadInTamilToggle } from '../../components/TamilReadingHelper';
+import {
+  InteractiveTamilText,
+  LessonVisualBanner,
+  ReadInTamilToggle,
+  TamilClueButton,
+} from '../../components/TamilReadingHelper';
 import { getProseVisual } from '../../data/lessonVisuals';
 import { getSavedReadTamilAid, setSavedReadTamilAid } from '../../data/tamilWordGlossary';
 import {
@@ -654,6 +659,9 @@ export default function ProseQaPage() {
                 >
                   <Volume2 size={15} aria-hidden="true" /> Listen Question
                 </Button>
+                {!revealed && currentStudy.answer_ta && (
+                  <TamilClueButton key={currentStudy.slug} clueTa={currentStudy.answer_ta} speed={speed} />
+                )}
               </div>
 
               {!revealed ? (

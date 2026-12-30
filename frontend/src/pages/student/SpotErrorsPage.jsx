@@ -24,6 +24,7 @@ import { useSpotErrorItems } from '../../features/exam/hooks';
 import { Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../components/ui';
 import VoiceControls from '../../components/VoiceControls';
 import TravelAudioPlayer from '../../components/TravelAudioPlayer';
+import { TamilClueButton } from '../../components/TamilReadingHelper';
 import {
   getSavedAutoPlay,
   getSavedVoiceName,
@@ -696,12 +697,18 @@ export default function SpotErrorsPage() {
             </div>
           ) : (
             <div>
-              <div className="flex items-center justify-between text-xs font-bold text-ink-soft">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-ink-soft">
                 <span>
                   Set {setIdx + 1} · {queue.length} left
                 </span>
                 <span>Tap the wrong word below!</span>
               </div>
+
+              {tapStatus === null && currentTap.explanation_ta && (
+                <div className="mt-3">
+                  <TamilClueButton key={currentTap.slug} clueTa={currentTap.explanation_ta} speed={speed} />
+                </div>
+              )}
 
               <div className="mt-5 flex flex-wrap gap-2">
                 {currentTap.incorrect_sentence.split(/\s+/).map((tok, idx) => {

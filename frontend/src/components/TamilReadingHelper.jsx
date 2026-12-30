@@ -1,9 +1,46 @@
 import { useState } from 'react';
-import { Languages, Volume2, X } from 'lucide-react';
+import { Languages, Lightbulb, Volume2, X } from 'lucide-react';
 
 import { lookupTamilWord } from '../data/tamilWordGlossary';
 import { speakTamil, speakText } from '../utils/tts';
 import { cn } from '../utils/cn';
+
+/** Reusable collapsible 1-line pure-Tamil pre-answer clue pill with Tamil speaker. */
+export function TamilClueButton({ clueTa, speed, className }) {
+  const [open, setOpen] = useState(false);
+  if (!clueTa) return null;
+  return (
+    <div className={cn('space-y-2', className)}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className={cn(
+          'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold transition',
+          open
+            ? 'border-sun-400 bg-sun-100 text-ink'
+            : 'border-line bg-paper text-ink-soft hover:border-sun-300 hover:bg-sun-50',
+        )}
+      >
+        <Lightbulb size={14} aria-hidden="true" />
+        <span>Tamil Clue</span>
+      </button>
+      {open && (
+        <div className="flex items-start justify-between gap-2 rounded-xl border border-sun-200 bg-sun-50 px-3 py-2 text-xs font-bold text-ink">
+          <span>{clueTa}</span>
+          <button
+            type="button"
+            onClick={() => speakTamil(clueTa, { speed })}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sun-300 bg-white px-2.5 py-0.5 text-[11px] font-bold text-ink hover:bg-sun-100"
+            aria-label="Listen Tamil clue"
+          >
+            <Volume2 size={12} aria-hidden="true" /> தமிழ்
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Gentle additive toggle pill: "Read in Tamil" pronunciation & tap-word lookup mode. */
 export function ReadInTamilToggle({ enabled, onToggle, className }) {

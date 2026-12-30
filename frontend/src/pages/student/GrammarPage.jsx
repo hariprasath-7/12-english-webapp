@@ -21,6 +21,8 @@ import { useGrammarItems } from '../../features/exam/hooks';
 import { Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../components/ui';
 import VoiceControls from '../../components/VoiceControls';
 import TravelAudioPlayer from '../../components/TravelAudioPlayer';
+import { InteractiveTamilText, ReadInTamilToggle, TamilClueButton } from '../../components/TamilReadingHelper';
+import { getSavedReadTamilAid, setSavedReadTamilAid } from '../../data/tamilWordGlossary';
 import {
   getSavedAutoPlay,
   getSavedVoiceName,
@@ -138,6 +140,7 @@ export default function GrammarPage() {
   const [speed, setSpeed] = useState(getSavedVoiceSpeed);
   const [voiceName, setVoiceName] = useState(getSavedVoiceName);
   const [autoPlay, setAutoPlay] = useState(getSavedAutoPlay);
+  const [readTamilAid, setReadTamilAid] = useState(getSavedReadTamilAid);
   const [travelOpen, setTravelOpen] = useState(false);
 
   // Study state
@@ -732,9 +735,16 @@ export default function GrammarPage() {
               <p className="mt-3 text-xs font-extrabold tracking-wide text-brand-700 uppercase">
                 {currentStudy.instruction}
               </p>
-              <h2 className="mt-2 text-lg font-extrabold leading-snug text-ink sm:text-xl">{currentStudy.prompt}</h2>
+              <h2 className="mt-2 text-lg font-extrabold leading-snug text-ink sm:text-xl">
+                <InteractiveTamilText
+                  text={currentStudy.prompt}
+                  enabled={readTamilAid}
+                  speed={speed}
+                  voiceName={voiceName}
+                />
+              </h2>
 
-              <div className="mt-3">
+              <div className="mt-3 flex flex-wrap items-start gap-2">
                 <Button
                   variant="primary"
                   size="sm"
@@ -742,6 +752,16 @@ export default function GrammarPage() {
                 >
                   <Volume2 size={15} aria-hidden="true" /> Listen Sentence
                 </Button>
+                <ReadInTamilToggle
+                  enabled={readTamilAid}
+                  onToggle={(v) => {
+                    setReadTamilAid(v);
+                    setSavedReadTamilAid(v);
+                  }}
+                />
+                {!revealed && currentStudy.explanation_ta && (
+                  <TamilClueButton key={currentStudy.slug} clueTa={currentStudy.explanation_ta} speed={speed} />
+                )}
               </div>
 
               {!revealed ? (

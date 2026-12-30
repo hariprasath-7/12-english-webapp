@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 
 import OneMarkVisualGuide from '../components/OneMarkVisualGuide';
 import WritingLayoutDiagram from '../components/WritingLayoutDiagram';
-import { InteractiveTamilText, LessonVisualBanner } from '../components/TamilReadingHelper';
+import { InteractiveTamilText, LessonVisualBanner, TamilClueButton } from '../components/TamilReadingHelper';
 import { lookupTamilWord } from '../data/tamilWordGlossary';
 import { getPoemVisual, getProseVisual } from '../data/lessonVisuals';
 
@@ -51,5 +51,13 @@ describe('Tamil-Medium & Visual Learning Helpers', () => {
     render(<LessonVisualBanner visual={p1} />);
     expect(screen.getByText(p1.titleTa)).toBeInTheDocument();
     expect(getPoemVisual(6)?.title).toBe('Incident of the French Camp');
+  });
+
+  it('toggles pure Tamil clue pill open and closed cleanly', async () => {
+    const user = userEvent.setup();
+    render(<TamilClueButton clueTa="சரியான விடையைத் தேர்ந்தெடுக்கவும்." />);
+    expect(screen.queryByText('சரியான விடையைத் தேர்ந்தெடுக்கவும்.')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Tamil Clue/i }));
+    expect(await screen.findByText('சரியான விடையைத் தேர்ந்தெடுக்கவும்.')).toBeInTheDocument();
   });
 });
