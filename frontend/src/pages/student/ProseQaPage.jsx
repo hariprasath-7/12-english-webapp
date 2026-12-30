@@ -18,6 +18,9 @@ import { useProseQaItems } from '../../features/exam/hooks';
 import { Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../components/ui';
 import VoiceControls from '../../components/VoiceControls';
 import TravelAudioPlayer from '../../components/TravelAudioPlayer';
+import { InteractiveTamilText, LessonVisualBanner, ReadInTamilToggle } from '../../components/TamilReadingHelper';
+import { getProseVisual } from '../../data/lessonVisuals';
+import { getSavedReadTamilAid, setSavedReadTamilAid } from '../../data/tamilWordGlossary';
 import {
   getSavedAutoPlay,
   getSavedVoiceName,
@@ -112,6 +115,7 @@ export default function ProseQaPage() {
   const [speed, setSpeed] = useState(getSavedVoiceSpeed);
   const [voiceName, setVoiceName] = useState(getSavedVoiceName);
   const [autoPlay, setAutoPlay] = useState(getSavedAutoPlay);
+  const [readTamilAid, setReadTamilAid] = useState(getSavedReadTamilAid);
   const [travelOpen, setTravelOpen] = useState(false);
 
   // Study state
@@ -444,7 +448,21 @@ export default function ProseQaPage() {
                       <Badge tone={UNIT_TONES[unit.unit_number] || 'brand'}>Unit {unit.unit_number}</Badge>
                       <span className="text-xs font-bold text-ink-muted">{unit.items.length} Q&amp;As</span>
                     </div>
+                    {getProseVisual(unit.unit_number) && (
+                      <img
+                        src={getProseVisual(unit.unit_number).image}
+                        alt={unit.unit_title}
+                        loading="lazy"
+                        className="mt-3 h-28 w-full rounded-xl object-cover"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                    )}
                     <h2 className="mt-3 text-base font-extrabold text-ink">{unit.unit_title}</h2>
+                    {getProseVisual(unit.unit_number)?.titleTa && (
+                      <p className="text-xs font-bold text-brand-700">{getProseVisual(unit.unit_number).titleTa}</p>
+                    )}
                     {unit.author && <p className="text-xs font-medium text-ink-soft">{unit.author}</p>}
 
                     <div className="mt-4">
@@ -542,16 +560,28 @@ export default function ProseQaPage() {
           })}
         </div>
 
-        <VoiceControls
-          speed={speed}
-          onSpeedChange={handleSpeedChange}
-          voiceName={voiceName}
-          onVoiceChange={setVoiceName}
-          autoPlay={autoPlay}
-          onAutoPlayChange={setAutoPlay}
-          compact
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <ReadInTamilToggle
+            enabled={readTamilAid}
+            onToggle={(v) => {
+              setReadTamilAid(v);
+              setSavedReadTamilAid(v);
+            }}
+          />
+          <VoiceControls
+            speed={speed}
+            onSpeedChange={handleSpeedChange}
+            voiceName={voiceName}
+            onVoiceChange={setVoiceName}
+            autoPlay={autoPlay}
+            onAutoPlayChange={setAutoPlay}
+            compact
+          />
+        </div>
       </div>
+
+      {/* Additive story-scene illustration & Tamil summary banner */}
+      <LessonVisualBanner visual={getProseVisual(activeUnit.unit_number)} />
 
       {tab !== 'list' && unitSets.length > 1 && (
         <div className="flex flex-wrap gap-2">
@@ -607,7 +637,14 @@ export default function ProseQaPage() {
                 </div>
               </div>
 
-              <h2 className="mt-4 text-lg font-extrabold leading-snug text-ink sm:text-xl">{currentStudy.question}</h2>
+              <h2 className="mt-4 text-lg font-extrabold leading-snug text-ink sm:text-xl">
+                <InteractiveTamilText
+                  text={currentStudy.question}
+                  enabled={readTamilAid}
+                  speed={speed}
+                  voiceName={voiceName}
+                />
+              </h2>
 
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button

@@ -26,6 +26,7 @@ import {
 } from '../../data/writingGuides';
 import { Badge, Button, Card } from '../../components/ui';
 import MatchQuiz from '../../components/MatchQuiz';
+import WritingLayoutDiagram from '../../components/WritingLayoutDiagram';
 import VoiceControls from '../../components/VoiceControls';
 import TravelAudioPlayer from '../../components/TravelAudioPlayer';
 import {
@@ -239,6 +240,9 @@ export default function WritingGuidesPage() {
           compact
         />
       </div>
+
+      {/* Additive Visual Format Map (Notice / Formal Letter / Bio-Data / Summary) */}
+      <WritingLayoutDiagram />
 
       {/* TAB 1: PROVERBS */}
       {tab === 'proverbs' && (

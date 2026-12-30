@@ -20,6 +20,8 @@ import { examService } from '../../services/examService';
 import { Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../components/ui';
 import VoiceControls from '../../components/VoiceControls';
 import TravelAudioPlayer from '../../components/TravelAudioPlayer';
+import { LessonVisualBanner } from '../../components/TamilReadingHelper';
+import { getPoemVisual } from '../../data/lessonVisuals';
 import {
   getSavedAutoPlay,
   getSavedVoiceName,
@@ -346,6 +348,9 @@ export default function PoetryPage() {
                           Poem {poem.poem_number}
                         </span>
                         <h2 className="mt-1.5 text-base font-extrabold text-ink">{poem.poem_title}</h2>
+                        {getPoemVisual(poem.poem_number)?.titleTa && (
+                          <p className="text-[11px] font-bold text-brand-700">{getPoemVisual(poem.poem_number).titleTa}</p>
+                        )}
                         <p className="text-xs font-medium text-ink-muted">{poem.poet}</p>
                       </div>
                       <button
@@ -357,6 +362,17 @@ export default function PoetryPage() {
                         <Headphones size={13} aria-hidden="true" /> Listen
                       </button>
                     </div>
+                    {getPoemVisual(poem.poem_number)?.image && (
+                      <img
+                        src={getPoemVisual(poem.poem_number).image}
+                        alt={poem.poem_title}
+                        loading="lazy"
+                        className="h-28 w-full rounded-xl object-cover"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                    )}
 
                     <div className="flex flex-wrap gap-1.5 text-[11px] font-bold text-ink-soft">
                       <span className="rounded-md bg-paper px-2 py-0.5">
@@ -403,6 +419,9 @@ export default function PoetryPage() {
         </div>
       ) : (
         <div className="space-y-4">
+          {/* Additive story-scene illustration & Tamil memory hook */}
+          <LessonVisualBanner visual={getPoemVisual(activePoem.poem_number)} />
+
           {/* 3 Big Tabs inside Poem */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex flex-wrap gap-1.5 rounded-2xl border border-line bg-white p-1.5 shadow-sm">

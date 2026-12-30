@@ -34,6 +34,8 @@ import {
 import { Badge, Button, Card } from '../../components/ui';
 import PyqPieChart from '../../components/PyqPieChart';
 import VoiceControls from '../../components/VoiceControls';
+import { InteractiveTamilText, ReadInTamilToggle } from '../../components/TamilReadingHelper';
+import { getSavedReadTamilAid, setSavedReadTamilAid } from '../../data/tamilWordGlossary';
 import { pyqService } from '../../services/pyqService';
 import {
   buildTopicDrills,
@@ -241,6 +243,7 @@ export default function PyqPage() {
   const queryClient = useQueryClient();
   const [speed, setSpeed] = useState(() => getSavedVoiceSpeed());
   const [voiceName, setVoiceName] = useState(() => getSavedVoiceName());
+  const [readTamilAid, setReadTamilAid] = useState(() => getSavedReadTamilAid());
 
   const [selectedSlug, setSelectedSlug] = useState(null);
   const [activeMode, setActiveMode] = useState(null);
@@ -1488,13 +1491,22 @@ export default function PyqPage() {
           </div>
         </div>
 
-        <div className="mt-3 border-t border-line pt-3">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
           <VoiceControls
             speed={speed}
             onSpeedChange={handleSpeedChange}
             voiceName={voiceName}
             onVoiceChange={handleVoiceChange}
           />
+          {!isStrictExam && (
+            <ReadInTamilToggle
+              enabled={readTamilAid}
+              onToggle={(v) => {
+                setReadTamilAid(v);
+                setSavedReadTamilAid(v);
+              }}
+            />
+          )}
         </div>
       </Card>
 
@@ -1641,7 +1653,12 @@ export default function PyqPage() {
                 />
               </div>
               <p className="whitespace-pre-line text-sm font-medium leading-relaxed text-ink italic">
-                {currentQuestion.passage_or_lines}
+                <InteractiveTamilText
+                  text={currentQuestion.passage_or_lines}
+                  enabled={readTamilAid && !isStrictExam}
+                  speed={speed}
+                  voiceName={voiceName}
+                />
               </p>
             </div>
           )}

@@ -29,6 +29,7 @@ import { Badge, Button, Card, EmptyState, PageLoader, ProgressBar } from '../../
 import MatchQuiz from '../../components/MatchQuiz';
 import AbbreviationTypeQuiz from '../../components/AbbreviationTypeQuiz';
 import PartsOfSpeechSheet, { CompoundColorSplit } from '../../components/PartsOfSpeechSheet';
+import OneMarkVisualGuide from '../../components/OneMarkVisualGuide';
 import SpellingDictationQuiz from '../../components/SpellingDictationQuiz';
 import VoiceControls from '../../components/VoiceControls';
 import TravelAudioPlayer from '../../components/TravelAudioPlayer';
@@ -697,6 +698,11 @@ export default function OneMarksPage() {
           {/* Visual Parts of Speech sheet on Study & Full List (hidden during quizzes/tests) */}
           {selectedTopic === 'compound' && (activeTab === 'study' || activeTab === 'list') && (
             <PartsOfSpeechSheet speed={speed} voiceName={voiceName} />
+          )}
+
+          {/* Additive visual rule cards for the other 14 One-Mark topics */}
+          {selectedTopic !== 'compound' && (activeTab === 'study' || activeTab === 'list') && (
+            <OneMarkVisualGuide topic={selectedTopic} />
           )}
 
           {/* Sub-group filter chips (Compound patterns, Syllable counts, Definition types) */}
