@@ -24,6 +24,15 @@ const queryClient = new QueryClient({
 hydrateQueryCache(queryClient);
 bindQueryCachePersistence(queryClient);
 
+// Register audio-only Service Worker (caches strictly /audio/*.mp3, never HTML/JS/API).
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw-audio.js', { scope: '/' }).catch(() => {
+      // Non-fatal: app falls back cleanly to RAM Blob cache + Cache API.
+    });
+  });
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

@@ -17,8 +17,9 @@ const VOICE_STORAGE_KEY = 'padikkalam_tts_voice_v2';
 const AUTOPLAY_STORAGE_KEY = 'padikkalam_tts_autoplay_v2';
 const CACHE_NAME = 'padikkalam-audio-v1';
 const FETCH_TIMEOUT_MS = 6000;
-const MAX_BLOB_CACHE = 250;
+const MAX_BLOB_CACHE = 300;
 const MAX_CONCURRENT_PRELOADS = 4;
+const MAX_PRELOAD_QUEUE = 40;
 
 // Minimal valid silent WAV (44 bytes + 2 bytes silence) used strictly once to unlock mobile <audio>
 const SILENT_WAV_DATA_URI =
@@ -736,11 +737,8 @@ export function speakText(text, { speed, slow = false, voiceName, lang = 'en' } 
       });
     }
 
-    // Cache miss: IMMEDIATELY play the direct MP3 URL synchronously inside the user gesture!
-    // (Preserves Android/iOS autoplay permission — zero async wait before .play()!)
-    // Meanwhile, warm the Blob/Cache API in the background for instant replays.
-    preloadAudioClip(text, { voiceName: resolvedVoice, lang, priority: true });
-
+    // Cache miss: play the direct MP3 URL synchronously inside the user gesture ONCE!
+    // (No duplicate background fetch competing with active playback — Service Worker caches it automatically!)
     const playedDirect = playHtml5Src(clipUrl, speedObj.rate, String(text), reqId, 'HTML5 MP3', (errCode) => {
       if (errCode === 'BLOCKED') {
         notifyState('idle', '', { warning: `Sound blocked — ${getPlatformHint()}`, error: errCode });
@@ -760,7 +758,17 @@ export function speakText(text, { speed, slow = false, voiceName, lang = 'en' } 
       });
     });
 
-    if (playedDirect) return true;
+    if (playedDirect) {
+      // Warm RAM Blob cache quietly AFTER the stream starts (zero contention on slow networks)
+      if (!navigator?.connection?.saveData) {
+        setTimeout(() => {
+          if (!blobCache.has(clipUrl) && !inFlight.has(clipUrl)) {
+            fetchBlobUrlWithCache(clipUrl, 4000).catch(() => {});
+          }
+        }, 1200);
+      }
+      return true;
+    }
   }
 
   // No clip URL in manifest - use fixed Browser SpeechSynthesis fallback
@@ -848,6 +856,7 @@ export function preloadAudioClip(text, { voiceName, lang = 'en', priority = fals
   if (typeof window === 'undefined' || !text || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
     return;
   }
+  if (navigator?.connection?.saveData) return;
   const url = getClipUrl(text, lang, voiceName || getSavedVoiceName());
   if (!url || blobCache.has(url) || inFlight.has(url)) return;
   const existingIdx = preloadQueue.indexOf(url);
@@ -860,6 +869,7 @@ export function preloadAudioClip(text, { voiceName, lang = 'en', priority = fals
   }
   if (priority) preloadQueue.unshift(url);
   else preloadQueue.push(url);
+  if (preloadQueue.length > MAX_PRELOAD_QUEUE) preloadQueue.length = MAX_PRELOAD_QUEUE;
   drainPreloadQueue();
 }
 

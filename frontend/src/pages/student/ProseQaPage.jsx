@@ -22,6 +22,7 @@ import {
   getSavedAutoPlay,
   getSavedVoiceName,
   getSavedVoiceSpeed,
+  preloadAudioPriority,
   setSavedVoiceSpeed,
   speakAnswerThenTamil,
   speakText,
@@ -204,6 +205,19 @@ export default function ProseQaPage() {
 
   const currentStudy = queue[0] || null;
   const currentQuiz = quizQueue[0] || null;
+
+  // Smart audio preloading: active + next Prose Q&A items (EN + TA)
+  useEffect(() => {
+    const items = [];
+    for (const it of [queue[0], queue[1], quizQueue[0], quizQueue[1]]) {
+      if (!it) continue;
+      if (it.question) items.push({ text: it.question, lang: 'en' });
+      if (it.prompt) items.push({ text: it.prompt, lang: 'en' });
+      if (it.answer) items.push({ text: it.answer, lang: 'en' });
+      if (it.answer_ta) items.push({ text: it.answer_ta, lang: 'ta' });
+    }
+    if (items.length) preloadAudioPriority(items, { voiceName });
+  }, [queue, quizQueue, voiceName]);
 
   const updateMastery = (slug, isGotIt) => {
     setProgress((prev) => {

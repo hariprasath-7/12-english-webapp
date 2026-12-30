@@ -28,6 +28,7 @@ import {
   getSavedAutoPlay,
   getSavedVoiceName,
   getSavedVoiceSpeed,
+  preloadAudioPriority,
   setSavedVoiceSpeed,
   speakAnswerThenTamil,
   speakText,
@@ -279,6 +280,18 @@ export default function SpotErrorsPage() {
 
   const currentTap = queue[0] || null;
   const currentQuiz = quizQueue[0] || null;
+
+  // Smart audio preloading: active + next Spot Errors items (EN + TA)
+  useEffect(() => {
+    const items = [];
+    for (const it of [queue[0], queue[1], quizQueue[0], quizQueue[1]]) {
+      if (!it) continue;
+      if (it.corrected_sentence) items.push({ text: it.corrected_sentence, lang: 'en' });
+      if (it.wrong_sentence) items.push({ text: it.wrong_sentence, lang: 'en' });
+      if (it.explanation_ta) items.push({ text: it.explanation_ta, lang: 'ta' });
+    }
+    if (items.length) preloadAudioPriority(items, { voiceName });
+  }, [queue, quizQueue, voiceName]);
 
   const handleTokenTap = (tok, idx) => {
     if (!currentTap || tapStatus !== null) return;

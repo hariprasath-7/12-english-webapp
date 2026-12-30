@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Lightbulb, RotateCcw, Volume2, XCircle } from 'lucide-react';
 
 import { Badge, Button, Card, Input, ProgressBar } from './ui';
-import { speakAcronym, speakTamil, speakText, stopSpeaking } from '../utils/tts';
+import { formatAcronymForSpeech, preloadAudioPriority, speakAcronym, speakTamil, speakText, stopSpeaking } from '../utils/tts';
 import { getItemInsight } from '../data/oneMarkInsights';
 import { cn } from '../utils/cn';
 
@@ -79,6 +79,21 @@ export default function AbbreviationTypeQuiz({
   const [typed, setTyped] = useState('');
   const [showHint, setShowHint] = useState(false);
   const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    const itemsToWarm = [];
+    for (const q of [queue[0], queue[1]]) {
+      const it = q?.item;
+      if (!it) continue;
+      if (it.prompt) {
+        itemsToWarm.push({ text: formatAcronymForSpeech(it.prompt), lang: 'en' });
+        itemsToWarm.push({ text: it.prompt, lang: 'en' });
+      }
+      if (it.answer) itemsToWarm.push({ text: it.answer, lang: 'en' });
+      if (it.meaning_ta) itemsToWarm.push({ text: it.meaning_ta, lang: 'ta' });
+    }
+    if (itemsToWarm.length) preloadAudioPriority(itemsToWarm, { voiceName });
+  }, [queue, voiceName]);
 
   const reset = (nextSetIdx = setIdx, nextDir = directionMode) => {
     stopSpeaking();

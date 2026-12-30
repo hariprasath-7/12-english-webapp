@@ -25,6 +25,7 @@ import {
   getSavedAutoPlay,
   getSavedVoiceName,
   getSavedVoiceSpeed,
+  preloadAudioPriority,
   setSavedVoiceSpeed,
   speakText,
   stopSpeaking,
@@ -360,6 +361,16 @@ function StoryCardsStep({ paragraph, speed, onComplete, onNext, onBack }) {
   const total = paragraph.bullets.length;
   const current = queue[0];
 
+  useEffect(() => {
+    const items = [];
+    for (const b of [queue[0], queue[1]]) {
+      if (!b) continue;
+      if (b.en) items.push({ text: b.en, lang: 'en' });
+      if (b.ta) items.push({ text: b.ta, lang: 'ta' });
+    }
+    if (items.length) preloadAudioPriority(items);
+  }, [queue]);
+
   const handleMark = (status) => {
     const rest = queue.slice(1);
     if (status === 'got_it') {
@@ -486,6 +497,16 @@ function FillKeywordStep({ paragraph, speed, onComplete, onNext, onBack }) {
 
   const total = paragraph.bullets.length;
   const current = queue[0];
+
+  useEffect(() => {
+    const items = [];
+    for (const b of [queue[0], queue[1]]) {
+      if (!b) continue;
+      if (b.en) items.push({ text: b.en, lang: 'en' });
+      if (b.ta) items.push({ text: b.ta, lang: 'ta' });
+    }
+    if (items.length) preloadAudioPriority(items);
+  }, [queue]);
   const isRight = picked && current && picked.toLowerCase() === current.blank_word.toLowerCase();
 
   const handlePick = (opt) => {

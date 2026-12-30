@@ -344,13 +344,20 @@ export default function PyqPage() {
 
   const currentQuestion = scopedQuestions[currentIdx] || null;
 
-  // Quietly preload current & next PYQ explanations so taps play instantly without slowing initial load
+  // Quietly preload active & next PYQ prompt, options, model answer & explanations
   useEffect(() => {
     if (viewStage !== 'active' || !currentQuestion) return;
     const nextQ = scopedQuestions[currentIdx + 1];
     const items = [];
     for (const q of [currentQuestion, nextQ]) {
       if (!q) continue;
+      if (q.prompt) items.push({ text: q.prompt, lang: 'en' });
+      if (Array.isArray(q.options)) {
+        for (const opt of q.options) {
+          if (opt?.text) items.push({ text: opt.text, lang: 'en' });
+        }
+      }
+      if (q.model_answer) items.push({ text: q.model_answer, lang: 'en' });
       if (q.explanation_en) items.push({ text: q.explanation_en, lang: 'en' });
       if (q.explanation_ta) items.push({ text: q.explanation_ta, lang: 'ta' });
     }

@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, HelpCircle, Lightbulb, RotateCcw, Volume2, XCircle } from 'lucide-react';
 
 import { Badge, Button, Card, Input, ProgressBar } from './ui';
-import { speakTamil, speakText, stopSpeaking } from '../utils/tts';
+import { preloadAudioPriority, speakTamil, speakText, stopSpeaking } from '../utils/tts';
 import { cn } from '../utils/cn';
 
 function chunkArray(arr, size = 5) {
@@ -73,6 +73,16 @@ export default function SpellingDictationQuiz({
   const [result, setResult] = useState(null); // { correct, expected, typed }
 
   const current = queue[0];
+
+  useEffect(() => {
+    const items = [];
+    for (const it of [queue[0], queue[1]]) {
+      if (!it) continue;
+      if (it.word) items.push({ text: it.word, lang: 'en' });
+      if (it.clueTa) items.push({ text: it.clueTa, lang: 'ta' });
+    }
+    if (items.length) preloadAudioPriority(items, { voiceName });
+  }, [queue, voiceName]);
 
   const resetForSet = (idx) => {
     stopSpeaking();

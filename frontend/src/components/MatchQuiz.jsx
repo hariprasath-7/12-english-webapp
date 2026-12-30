@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Link2, RotateCcw, XCircle } from 'lucide-react';
 
 import { Alert, Button, Card, ProgressBar } from './ui';
-import { speakText, stopSpeaking } from '../utils/tts';
+import { preloadAudioPriority, speakText, stopSpeaking } from '../utils/tts';
 import { cn } from '../utils/cn';
 import { seededShuffle } from '../utils/oneMarkQuiz';
 
@@ -69,6 +69,18 @@ function MatchRound({
     const base = derangedShuffle(roundPairs, `${roundKey}-right`);
     return extras.length > 0 ? derangedShuffle([...base, ...extras], `${roundKey}-right-all`) : base;
   }, [roundPairs, extraRightPool, roundKey]);
+
+  // Preload every visible tile on both sides of the active Match round
+  useEffect(() => {
+    const items = [];
+    for (const p of leftCards) {
+      if (p?.left) items.push({ text: p.left, lang: 'en' });
+    }
+    for (const p of rightCards) {
+      if (p?.right) items.push({ text: p.right, lang: rightLang === 'ta' ? 'ta' : 'en' });
+    }
+    if (items.length) preloadAudioPriority(items, { voiceName });
+  }, [leftCards, rightCards, rightLang, voiceName]);
 
   const total = roundPairs.length;
   const doneCount = matchedIds.size;

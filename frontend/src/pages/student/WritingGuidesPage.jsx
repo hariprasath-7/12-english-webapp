@@ -32,6 +32,7 @@ import {
   getSavedAutoPlay,
   getSavedVoiceName,
   getSavedVoiceSpeed,
+  preloadAudioPriority,
   setSavedVoiceSpeed,
   speakAnswerThenTamil,
   speakText,
@@ -164,6 +165,17 @@ export default function WritingGuidesPage() {
   );
 
   const currentProv = PROVERBS[provIdx];
+
+  useEffect(() => {
+    const items = [];
+    for (const p of [PROVERBS[provIdx], PROVERBS[provIdx + 1]]) {
+      if (!p) continue;
+      if (p.text) items.push({ text: p.text, lang: 'en' });
+      if (p.meaningEn) items.push({ text: p.meaningEn, lang: 'en' });
+      if (p.meaningTa) items.push({ text: p.meaningTa, lang: 'ta' });
+    }
+    if (items.length) preloadAudioPriority(items, { voiceName });
+  }, [provIdx, voiceName]);
 
   return (
     <div className="animate-fade-up space-y-6">

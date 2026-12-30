@@ -25,6 +25,7 @@ import {
   getSavedAutoPlay,
   getSavedVoiceName,
   getSavedVoiceSpeed,
+  preloadAudioPriority,
   setSavedVoiceSpeed,
   speakAnswerThenTamil,
   speakText,
@@ -220,6 +221,23 @@ export default function GrammarPage() {
 
   const currentStudy = queue[0] || null;
   const currentQuiz = quizQueue[0] || null;
+
+  // Smart audio preloading: active + next Grammar card/quiz items (EN + TA)
+  useEffect(() => {
+    const items = [];
+    for (const it of [queue[0], queue[1], quizQueue[0], quizQueue[1]]) {
+      if (!it) continue;
+      if (it.prompt) items.push({ text: it.prompt, lang: 'en' });
+      if (it.answer) items.push({ text: it.answer, lang: 'en' });
+      if (it.explanation_ta) items.push({ text: it.explanation_ta, lang: 'ta' });
+      if (Array.isArray(it.options)) {
+        for (const opt of it.options) {
+          if (typeof opt === 'string') items.push({ text: opt, lang: 'en' });
+        }
+      }
+    }
+    if (items.length) preloadAudioPriority(items, { voiceName });
+  }, [queue, quizQueue, voiceName]);
 
   const updateMastery = (slug, isGotIt) => {
     setProgress((prev) => {
