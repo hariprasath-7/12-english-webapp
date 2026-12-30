@@ -198,6 +198,7 @@ export default function StudentLayout() {
           <div className="space-y-1">
             <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">Start Here</p>
             <SidebarLink to="/home" icon={Home} label="Today's Plan" />
+            <SidebarLink to="/cheat-sheets" icon={BookOpen} label="Cheat Sheets" />
           </div>
 
           <div className="space-y-1">
@@ -349,6 +350,7 @@ export default function StudentLayout() {
                     Start Here
                   </p>
                   <SidebarLink to="/home" icon={Home} label="Today's Plan" />
+                  <SidebarLink to="/cheat-sheets" icon={BookOpen} label="Cheat Sheets" />
                 </div>
                 <div className="space-y-1">
                   <p className="px-3 pb-1 text-[10px] font-extrabold tracking-widest text-white/40 uppercase">1-Mark</p>
