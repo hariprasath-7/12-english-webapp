@@ -60,4 +60,12 @@ describe('Tamil-Medium & Visual Learning Helpers', () => {
     await user.click(screen.getByRole('button', { name: /Tamil Clue/i }));
     expect(await screen.findByText('சரியான விடையைத் தேர்ந்தெடுக்கவும்.')).toBeInTheDocument();
   });
+
+  it('supports hoverMode word click popup even when inline Tamil tags are off', async () => {
+    const user = userEvent.setup();
+    render(<InteractiveTamilText text="The doctor covets her furniture." enabled={false} hoverMode={true} />);
+    await user.click(screen.getByRole('button', { name: 'covets' }));
+    expect(await screen.findByRole('dialog', { name: /Tamil meaning for covets/i })).toBeInTheDocument();
+    expect(screen.getByText(/பேராசைப்படுகிறார்/)).toBeInTheDocument();
+  });
 });

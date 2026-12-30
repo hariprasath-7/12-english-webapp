@@ -170,6 +170,36 @@ function isTokenPartOfWrong(tok, wrongPhrase) {
   return parts.includes(c);
 }
 
+/**
+ * Detect missing-word errors (e.g., wrong_word = "lovely", right_word = "a lovely")
+ * so we never confuse students about whether to tap the word BEFORE or AFTER the blank (Issue #20).
+ */
+function isMissingWordItem(item) {
+  if (!item) return false;
+  const wParts = String(item.wrong_word || '').split(/\s+/).map(cleanToken).filter(Boolean);
+  const rParts = String(item.right_word || '').split(/\s+/).map(cleanToken).filter(Boolean);
+  if (wParts.length === 0 || rParts.length <= wParts.length) return false;
+  return wParts.every((p) => rParts.includes(p));
+}
+
+function getMissingWordTokens(item) {
+  const wParts = String(item?.wrong_word || '').split(/\s+/).map(cleanToken).filter(Boolean);
+  const rParts = String(item?.right_word || '').split(/\s+/).map(cleanToken).filter(Boolean);
+  return rParts.filter((p) => !wParts.includes(p)).join(' ');
+}
+
+function isTokenAcceptedForTap(tokens, idx, item) {
+  const tok = tokens[idx];
+  if (isTokenPartOfWrong(tok, item.wrong_word)) return true;
+  if (isMissingWordItem(item)) {
+    const nextTok = tokens[idx + 1];
+    const prevTok = tokens[idx - 1];
+    if (nextTok && isTokenPartOfWrong(nextTok, item.wrong_word)) return true;
+    if (prevTok && isTokenPartOfWrong(prevTok, item.wrong_word)) return true;
+  }
+  return false;
+}
+
 export default function SpotErrorsPage() {
   const query = useSpotErrorItems();
   const [selectedCat, setSelectedCat] = useState(null);
@@ -297,7 +327,8 @@ export default function SpotErrorsPage() {
   const handleTokenTap = (tok, idx) => {
     if (!currentTap || tapStatus !== null) return;
     setTappedIdx(idx);
-    const ok = isTokenPartOfWrong(tok, currentTap.wrong_word);
+    const tokens = currentTap.incorrect_sentence.split(/\s+/);
+    const ok = isTokenAcceptedForTap(tokens, idx, currentTap);
     setTapStatus(ok ? 'right' : 'wrong');
     updateMastery(currentTap.slug, ok);
     if (autoPlay) {
@@ -701,7 +732,14 @@ export default function SpotErrorsPage() {
                 <span>
                   Set {setIdx + 1} · {queue.length} left
                 </span>
-                <span>Tap the wrong word below!</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {isMissingWordItem(currentTap) && <Badge tone="sun">Missing Word!</Badge>}
+                  <span>
+                    {isMissingWordItem(currentTap)
+                      ? 'Tap the word before OR after the missing word!'
+                      : 'Tap the wrong word below!'}
+                  </span>
+                </div>
               </div>
 
               {tapStatus === null && currentTap.explanation_ta && (
@@ -711,11 +749,15 @@ export default function SpotErrorsPage() {
               )}
 
               <div className="mt-5 flex flex-wrap gap-2">
-                {currentTap.incorrect_sentence.split(/\s+/).map((tok, idx) => {
+                {currentTap.incorrect_sentence.split(/\s+/).map((tok, idx, tokens) => {
+                  const isMissing = isMissingWordItem(currentTap);
                   const isWrongTok = isTokenPartOfWrong(tok, currentTap.wrong_word);
+                  const isAccepted = isTokenAcceptedForTap(tokens, idx, currentTap);
                   let cls = 'border-line bg-paper/60 text-ink hover:border-brand-400 hover:bg-brand-50';
                   if (tapStatus !== null) {
-                    if (isWrongTok) {
+                    if (isMissing && isAccepted && (isWrongTok || tappedIdx === idx)) {
+                      cls = 'border-mint-500 bg-mint-50 text-mint-900';
+                    } else if (!isMissing && isWrongTok) {
                       cls = 'border-rose-500 bg-rose-100 text-rose-800 line-through';
                     } else if (tappedIdx === idx && tapStatus === 'wrong') {
                       cls = 'border-sun-500 bg-sun-100 text-ink';
@@ -750,11 +792,28 @@ export default function SpotErrorsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-extrabold text-ink">
-                        {tapStatus === 'right' ? 'Spot on!' : 'Nice try! Look at the error:'}
+                        {tapStatus === 'right'
+                          ? 'Spot on!'
+                          : isMissingWordItem(currentTap)
+                            ? 'A word is missing here:'
+                            : 'Nice try! Look at the error:'}
                       </span>
-                      <Badge tone="rose">{currentTap.wrong_word}</Badge>
-                      <span className="text-xs font-bold text-ink-muted">→</span>
-                      <Badge tone="mint">{currentTap.right_word}</Badge>
+                      {isMissingWordItem(currentTap) ? (
+                        <>
+                          <Badge tone="sun">Missing word</Badge>
+                          <span className="text-xs font-bold text-ink-muted">→</span>
+                          <Badge tone="mint">+ {getMissingWordTokens(currentTap) || currentTap.right_word}</Badge>
+                          <span className="text-xs font-semibold text-ink-soft">
+                            (near <strong>{currentTap.wrong_word}</strong>)
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Badge tone="rose">{currentTap.wrong_word}</Badge>
+                          <span className="text-xs font-bold text-ink-muted">→</span>
+                          <Badge tone="mint">{currentTap.right_word}</Badge>
+                        </>
+                      )}
                     </div>
                     <button
                       type="button"

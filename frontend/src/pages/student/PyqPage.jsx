@@ -23,6 +23,7 @@ import {
   Save,
   Send,
   Sparkles,
+  Square,
   Target,
   Trophy,
   Volume2,
@@ -54,6 +55,7 @@ import {
   speakTamil,
   speakText,
   stopSpeaking,
+  subscribeAudioState,
 } from '../../utils/tts';
 import { cn } from '../../utils/cn';
 
@@ -212,9 +214,19 @@ function computeLocalBreakdown(questions, answers, mode) {
 }
 
 function SpeakBtn({ text, lang = 'en', label = 'Listen', speed, voiceName, size = 'sm', className }) {
+  const [audioState, setAudioState] = useState({ status: 'idle', text: '' });
+
+  useEffect(() => subscribeAudioState(setAudioState), []);
+
+  const isThisPlaying = Boolean(text) && audioState.status !== 'idle' && audioState.text === String(text);
+
   const handleSpeak = (e) => {
     e.stopPropagation();
     if (!text) return;
+    if (isThisPlaying) {
+      stopSpeaking();
+      return;
+    }
     if (lang === 'ta') {
       speakTamil(text, { speed });
     } else {
@@ -226,15 +238,22 @@ function SpeakBtn({ text, lang = 'en', label = 'Listen', speed, voiceName, size 
       type="button"
       onClick={handleSpeak}
       className={cn(
-        'inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-white font-bold text-ink-soft transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700',
+        'inline-flex shrink-0 items-center gap-1 rounded-full border font-bold transition',
+        isThisPlaying
+          ? 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100'
+          : 'border-line bg-white text-ink-soft hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700',
         size === 'xs' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs',
         className,
       )}
-      aria-label={label || 'Listen'}
-      title={label || 'Listen'}
+      aria-label={isThisPlaying ? 'Stop reading' : label || 'Listen'}
+      title={isThisPlaying ? 'Stop reading' : label || 'Listen'}
     >
-      <Volume2 size={size === 'xs' ? 12 : 14} aria-hidden="true" />
-      {label && <span>{label}</span>}
+      {isThisPlaying ? (
+        <Square size={size === 'xs' ? 10 : 12} className="fill-current" aria-hidden="true" />
+      ) : (
+        <Volume2 size={size === 'xs' ? 12 : 14} aria-hidden="true" />
+      )}
+      {(isThisPlaying || label) && <span>{isThisPlaying ? 'Stop' : label}</span>}
     </button>
   );
 }
@@ -1656,6 +1675,7 @@ export default function PyqPage() {
                 <InteractiveTamilText
                   text={currentQuestion.passage_or_lines}
                   enabled={readTamilAid && !isStrictExam}
+                  hoverMode={!isStrictExam}
                   speed={speed}
                   voiceName={voiceName}
                 />
@@ -1666,17 +1686,28 @@ export default function PyqPage() {
           {/* Pie Chart OR Data Table (2022–2025) */}
           <PyqPieChart chartData={currentQuestion.chart_data} />
 
-          {/* Main Prompt */}
-          <div className="flex items-start justify-between gap-3">
-            <h2 className="text-base font-extrabold leading-relaxed text-ink sm:text-lg">
-              {renderPromptWithUnderline(currentQuestion.prompt, currentQuestion.underlined_text)}
+          {/* Main Prompt (click/hover any word for audio + EN/TA meaning outside Real Exam Mode) */}
+          <div className="flex items-start justify-between gap-3 pb-1">
+            <h2 className="min-w-0 flex-1 whitespace-pre-line text-base font-extrabold leading-loose text-ink sm:text-lg">
+              {isStrictExam ? (
+                renderPromptWithUnderline(currentQuestion.prompt, currentQuestion.underlined_text)
+              ) : (
+                <InteractiveTamilText
+                  text={currentQuestion.prompt}
+                  enabled={readTamilAid}
+                  hoverMode={true}
+                  underlinedText={currentQuestion.underlined_text}
+                  speed={speed}
+                  voiceName={voiceName}
+                />
+              )}
             </h2>
             <SpeakBtn text={currentQuestion.prompt} speed={speed} voiceName={voiceName} label="Listen" />
           </div>
 
           {/* Part I Anti-Panic Helpers (Warmup / Practice / Topic Drill only — hidden in Real Exam!) */}
           {isPartI && showPartIHelpers && !isStrictExam && (
-            <div className="space-y-2">
+            <div className="relative z-10 mt-1 space-y-2 pt-1">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"

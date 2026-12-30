@@ -26,14 +26,16 @@ const PART_I_TOPIC_CLUES_TA = {
 
 const DEFAULT_PART_I_CLUE_TA = 'வாக்கியத்தை மெதுவாக இருமுறை படித்துப் பொருந்தும் விடையைத் தேர்ந்தெடுக்கவும்.';
 
-/** 1-line pure Tamil clue for Part I MCQs (never leaks English option letters). */
+/** 1-line pure Tamil clue for Part I MCQs — explains the actual question/word first (Issue #19). */
 export function getPartITamilClue(question) {
   if (!question) return DEFAULT_PART_I_CLUE_TA;
+  const rawTa = String(question.explanation_ta || '').trim();
+  // Prefer question-specific Tamil explanation when pure Tamil & doesn't leak English option codes.
+  if (rawTa && !/[A-Za-z]/.test(rawTa)) {
+    return rawTa;
+  }
   const tag = question.topic_tag || '';
   if (PART_I_TOPIC_CLUES_TA[tag]) return PART_I_TOPIC_CLUES_TA[tag];
-  if (question.explanation_ta && !/[A-Za-z]/.test(question.explanation_ta)) {
-    return question.explanation_ta;
-  }
   return DEFAULT_PART_I_CLUE_TA;
 }
 

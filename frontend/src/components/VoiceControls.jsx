@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Volume2 } from 'lucide-react';
+import { Square, Volume2 } from 'lucide-react';
 import {
   NEURAL_VOICES,
   TEST_VOICE_EN,
@@ -14,6 +14,7 @@ import {
   setSavedAutoPlay,
   setSavedVoiceName,
   speakSequence,
+  stopSpeaking,
   subscribeAudioState,
   unlockAudio,
 } from '../utils/tts';
@@ -78,19 +79,23 @@ export default function VoiceControls({ speed, onSpeedChange, voiceName, onVoice
   return (
     <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:flex-wrap sm:justify-end">
       {audioState.status !== 'idle' && (
-        <span
+        <button
+          type="button"
+          onClick={() => stopSpeaking()}
           className={cn(
-            'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1',
+            'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold ring-1 transition',
             audioState.status === 'loading'
-              ? 'bg-sun-50 text-sun-800 ring-sun-200'
-              : 'bg-mint-50 text-mint-800 ring-mint-200',
+              ? 'bg-sun-50 text-sun-800 ring-sun-300 hover:bg-sun-100'
+              : 'bg-rose-50 text-rose-700 ring-rose-300 hover:bg-rose-100',
           )}
           role="status"
           aria-live="polite"
+          aria-label="Stop reading"
+          title="Stop reading"
         >
-          <Volume2 size={12} className="animate-pulse" aria-hidden="true" />
-          {audioState.status === 'loading' ? 'Loading…' : 'Playing…'}
-        </span>
+          <Square size={10} className="fill-current" aria-hidden="true" />
+          {audioState.status === 'loading' ? 'Loading… Stop' : 'Stop Reading'}
+        </button>
       )}
 
       {audioState.warning && (

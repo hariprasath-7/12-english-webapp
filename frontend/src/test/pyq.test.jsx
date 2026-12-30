@@ -320,10 +320,10 @@ describe('PYQ Papers section', () => {
     expect(await screen.findByText(/4 simple steps from zero fear to high marks/i)).toBeInTheDocument();
     expect((await screen.findAllByText(/Repeated in 2 \/ 2/i)).length).toBeGreaterThan(0);
 
-    // Start Step 1 Warmup -> test Tamil Clue & 50/50
+    // Start Step 1 Warmup -> test Tamil Clue (explains the actual question, not generic instructions!) & 50/50
     await user.click(screen.getByRole('button', { name: /Start 5 Qs/i }));
     await user.click(await screen.findByRole('button', { name: /Tamil Clue/i }));
-    expect(await screen.findByText(/அடிக்கோடிட்ட சொல்லுக்கு ஒரே பொருள்/)).toBeInTheDocument();
+    expect(await screen.findByText(/மிக ஆழமான, மிகப் பெரிய பாடம்/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /50\/50 Remove 2 Wrong/i }));
     expect(await screen.findByText(/50\/50 Used/i)).toBeInTheDocument();
 
