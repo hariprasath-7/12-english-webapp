@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowUp,
@@ -257,7 +258,7 @@ export default function WritingGuidesPage() {
                   provMode === 'cards' ? 'bg-brand-600 text-white' : 'text-ink-soft hover:text-ink',
                 )}
               >
-                Tamil Cards (25)
+                Tamil Cards ({PROVERBS.length})
               </button>
               <button
                 type="button"
@@ -286,11 +287,18 @@ export default function WritingGuidesPage() {
                 Match Game
               </button>
             </div>
-            {provMode === 'quiz' && (
+            {provMode === 'quiz' ? (
               <p className="text-xs font-bold text-ink-soft">
                 <span className="text-mint-700">✓ {provScore.right}</span> ·{' '}
                 <span className="text-rose-700">✕ {provScore.wrong}</span>
               </p>
+            ) : (
+              <Link
+                to="/proverbs"
+                className="text-xs font-extrabold text-brand-700 hover:underline"
+              >
+                Open Full Proverbs Hub (PYQ &amp; Un-Scramble) →
+              </Link>
             )}
           </div>
 

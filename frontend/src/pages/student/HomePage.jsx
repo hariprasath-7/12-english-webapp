@@ -26,6 +26,7 @@ const HARD_SOURCES = [
   { key: 'padikkalam_prose_qa_v1', label: 'Prose Q&A', to: '/prose-qa', tone: 'mint' },
   { key: 'padikkalam_grammar_v1', label: 'Grammar', to: '/grammar', tone: 'sun' },
   { key: 'padikkalam_spot_errors_v1', label: 'Spot Errors', to: '/spot-errors', tone: 'rose' },
+  { key: 'padikkalam_proverbs_v1', label: 'Proverbs', to: '/proverbs', tone: 'brand' },
 ];
 
 function readProgressStore(storageKey) {
