@@ -30,6 +30,7 @@ import SpotErrorsPage from './pages/student/SpotErrorsPage';
 import OneMarksPage from './pages/student/OneMarksPage';
 import SpellingPracticePage from './pages/student/SpellingPracticePage';
 import CheatSheetsPage from './pages/student/CheatSheetsPage';
+import ProverbsPage from './pages/student/ProverbsPage';
 
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import StudentsPage from './pages/admin/StudentsPage';
@@ -119,6 +120,7 @@ export default function App() {
             <Route path="/one-marks" element={<OneMarksPage />} />
             <Route path="/spelling" element={<SpellingPracticePage />} />
             <Route path="/cheat-sheets" element={<CheatSheetsPage />} />
+            <Route path="/proverbs" element={<ProverbsPage />} />
             <Route path="/progress" element={<ProgressPage />} />
             <Route path="/profile" element={<ProfilePage />} />
           </Route>

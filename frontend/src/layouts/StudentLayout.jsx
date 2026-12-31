@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../features/auth/AuthContext';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import GlobalAudioBar from '../components/GlobalAudioBar';
 import { clearPersistedQueryCache } from '../utils/queryCache';
 import { getSavedVoiceName, idleWarmupVoice } from '../utils/tts';
 import { cn } from '../utils/cn';
@@ -224,6 +225,7 @@ export default function StudentLayout() {
               3 &amp; 5-Mark
             </p>
             <SidebarLink to="/writing" icon={PenTool} label="Writing Guides" />
+            <SidebarLink to="/proverbs" icon={BookOpen} label="Proverbs (PYQ)" />
             <SidebarLink to="/paragraphs" icon={FileText} label="5-Mark Paragraphs" />
           </div>
 
@@ -373,6 +375,7 @@ export default function StudentLayout() {
                     3 &amp; 5-Mark
                   </p>
                   <SidebarLink to="/writing" icon={PenTool} label="Writing Guides" />
+                  <SidebarLink to="/proverbs" icon={BookOpen} label="Proverbs (PYQ)" />
                   <SidebarLink to="/paragraphs" icon={FileText} label="5-Mark Paragraphs" />
                 </div>
                 <div className="space-y-1">
@@ -414,6 +417,7 @@ export default function StudentLayout() {
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-28 sm:px-6 sm:py-8 md:pb-12">
           <Outlet />
         </main>
+        <GlobalAudioBar />
       </div>
 
       {/* Mobile Exam Drawer */}

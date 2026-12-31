@@ -15,7 +15,7 @@ import { Badge, Button, Card } from '../../components/ui';
 import OneMarkVisualGuide from '../../components/OneMarkVisualGuide';
 import WritingLayoutDiagram from '../../components/WritingLayoutDiagram';
 import { POEM_VISUALS, PROSE_VISUALS } from '../../data/lessonVisuals';
-import { speakTamil } from '../../utils/tts';
+import { speakSequence } from '../../utils/tts';
 import { cn } from '../../utils/cn';
 
 const SECTIONS = [
@@ -81,7 +81,12 @@ function LessonPosterGrid({ title, subtitle, visuals, to, badgeLabel }) {
                 <span className="text-[11px] font-bold text-ink">{item.memoryTipTa}</span>
                 <button
                   type="button"
-                  onClick={() => speakTamil(`${item.titleTa}. ${item.summaryTa}`)}
+                  onClick={() =>
+                    speakSequence([
+                      { text: item.titleTa, lang: 'ta' },
+                      { text: item.summaryTa, lang: 'ta' },
+                    ])
+                  }
                   className="shrink-0 rounded-full bg-white p-1 text-ink shadow-xs hover:bg-sun-100 print:hidden"
                   aria-label={`Listen Tamil summary for ${item.title}`}
                 >

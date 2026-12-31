@@ -171,7 +171,7 @@ export default function WritingGuidesPage() {
     const items = [];
     for (const p of [PROVERBS[provIdx], PROVERBS[provIdx + 1]]) {
       if (!p) continue;
-      if (p.text) items.push({ text: p.text, lang: 'en' });
+      if (p.proverb) items.push({ text: p.proverb, lang: 'en' });
       if (p.meaningEn) items.push({ text: p.meaningEn, lang: 'en' });
       if (p.meaningTa) items.push({ text: p.meaningTa, lang: 'ta' });
     }
