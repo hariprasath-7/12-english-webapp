@@ -532,7 +532,19 @@ export default function OneMarksPage() {
                           <span className="text-ink-muted">→</span>
                           <span className="text-sm font-bold text-mint-700">{it.answer}</span>
                         </div>
-                        {it.meaning_ta && <p className="font-tamil text-xs text-ink-soft">{it.meaning_ta}</p>}
+                        {it.meaning_ta && (
+                          <div className="mt-0.5 flex items-center gap-1.5">
+                            <p className="font-tamil text-xs font-semibold text-ink-soft">{it.meaning_ta}</p>
+                            <button
+                              type="button"
+                              onClick={() => speakText(it.meaning_ta, { lang: 'ta-IN', speed })}
+                              className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-sun-50 px-1.5 py-0.5 text-[10px] font-bold text-sun-800 ring-1 ring-sun-200 hover:bg-sun-100"
+                              aria-label={`Listen Tamil meaning for ${it.prompt}`}
+                            >
+                              <Volume2 size={10} aria-hidden="true" /> தமிழ்
+                            </button>
+                          </div>
+                        )}
                         {it.hint && <p className="text-xs text-ink-muted">{it.hint}</p>}
                         <RelatedWords item={it} allItems={allItems} speed={speed} voiceName={voiceName} compact />
                         <ItemInsightBox item={it} speed={speed} voiceName={voiceName} compact />
@@ -825,8 +837,8 @@ export default function OneMarksPage() {
                 setActiveTab('study');
               }}
               nextSectionLabel={`Done! Continue to ${
-                TOPIC_CONFIG[(TOPIC_CONFIG.findIndex((c) => c.key === selectedTopic) + 1) % TOPIC_CONFIG.length]?.title ||
-                'Next Topic'
+                TOPIC_CONFIG[(TOPIC_CONFIG.findIndex((c) => c.key === selectedTopic) + 1) % TOPIC_CONFIG.length]
+                  ?.title || 'Next Topic'
               } →`}
             />
           )}
@@ -836,7 +848,12 @@ export default function OneMarksPage() {
               key={`${selectedTopic}-${groupFilter}-spell`}
               items={filteredItems.map((it) => ({
                 id: it.slug,
-                word: selectedTopic === 'abbreviation' ? it.prompt : it.topic === 'british_american' ? it.answer : it.prompt,
+                word:
+                  selectedTopic === 'abbreviation'
+                    ? it.prompt
+                    : it.topic === 'british_american'
+                      ? it.answer
+                      : it.prompt,
                 clueTa: it.meaning_ta || '',
                 hintEn:
                   selectedTopic === 'abbreviation'
@@ -858,8 +875,8 @@ export default function OneMarksPage() {
                 setActiveTab('study');
               }}
               nextSectionLabel={`Done! Continue to ${
-                TOPIC_CONFIG[(TOPIC_CONFIG.findIndex((c) => c.key === selectedTopic) + 1) % TOPIC_CONFIG.length]?.title ||
-                'Next Topic'
+                TOPIC_CONFIG[(TOPIC_CONFIG.findIndex((c) => c.key === selectedTopic) + 1) % TOPIC_CONFIG.length]
+                  ?.title || 'Next Topic'
               } →`}
             />
           )}
@@ -876,7 +893,19 @@ export default function OneMarksPage() {
                       <span className="text-sm font-bold text-mint-700">{it.answer}</span>
                       {progress[it.slug] && <Badge tone="mint">✓</Badge>}
                     </div>
-                    {it.meaning_ta && <p className="font-tamil mt-0.5 pl-5 text-xs text-ink-soft">{it.meaning_ta}</p>}
+                    {it.meaning_ta && (
+                      <div className="mt-0.5 flex items-center gap-1.5 pl-5">
+                        <p className="font-tamil text-xs font-semibold text-ink-soft">{it.meaning_ta}</p>
+                        <button
+                          type="button"
+                          onClick={() => speakText(it.meaning_ta, { lang: 'ta-IN', speed })}
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-sun-50 px-1.5 py-0.5 text-[10px] font-bold text-sun-800 ring-1 ring-sun-200 hover:bg-sun-100"
+                          aria-label={`Listen Tamil meaning for ${it.prompt}`}
+                        >
+                          <Volume2 size={10} aria-hidden="true" /> தமிழ்
+                        </button>
+                      </div>
+                    )}
                     {it.topic === 'compound' && parseCompoundParts(it.hint).length >= 2 ? (
                       <div className="mt-1 pl-5">
                         <CompoundColorSplit
@@ -1297,9 +1326,7 @@ function OneMarkQuiz({ items, allItems, topicKey, speed, voiceName, onMastered, 
               else cls = 'border-line bg-paper/50 text-ink-muted';
             }
             const optInfo =
-              picked !== null
-                ? getOptionExplanation(current.topic, opt, allItems || items, question.direction)
-                : null;
+              picked !== null ? getOptionExplanation(current.topic, opt, allItems || items, question.direction) : null;
             return (
               <div key={`${opt}-${i}`} className={cn('flex flex-col rounded-xl border transition', cls)}>
                 <div className="flex items-stretch">
@@ -1387,6 +1414,19 @@ function OneMarkQuiz({ items, allItems, topicKey, speed, voiceName, onMastered, 
               </Button>
             </div>
             {!ok && <p className="text-sm font-bold text-ink">Answer: {question.answer}</p>}
+            {current.meaning_ta && (
+              <div className="flex items-start justify-between gap-2 rounded-xl bg-sun-50/90 px-3 py-2 ring-1 ring-sun-200">
+                <p className="font-tamil text-xs font-bold text-sun-900">தமிழ் பொருள்: {current.meaning_ta}</p>
+                <button
+                  type="button"
+                  onClick={() => speakText(current.meaning_ta, { lang: 'ta-IN', speed })}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-extrabold text-sun-800 ring-1 ring-sun-200 hover:bg-sun-100"
+                  aria-label="Listen Tamil meaning"
+                >
+                  <Volume2 size={11} aria-hidden="true" /> தமிழ்
+                </button>
+              </div>
+            )}
             {current.hint && <p className="text-xs font-medium text-ink-soft">{current.hint}</p>}
             <ItemInsightBox item={current} speed={speed} voiceName={voiceName} compact />
             <RelatedWords item={current} allItems={allItems || items} speed={speed} voiceName={voiceName} compact />
@@ -1581,6 +1621,19 @@ function OneMarkTest({ items, allItems, topicKey, speed, voiceName, onMastered, 
                       <span className={isRight ? 'text-mint-700' : 'text-rose-700'}>{userPick || 'Not answered'}</span>
                     </p>
                     {!isRight && <p className="mt-0.5 text-xs font-extrabold text-mint-800">Correct: {q.answer}</p>}
+                    {item.meaning_ta && (
+                      <div className="mt-1.5 flex items-start justify-between gap-2 rounded-lg bg-sun-50/90 px-2.5 py-1.5 ring-1 ring-sun-200">
+                        <p className="font-tamil text-xs font-bold text-sun-900">தமிழ் பொருள்: {item.meaning_ta}</p>
+                        <button
+                          type="button"
+                          onClick={() => speakText(item.meaning_ta, { lang: 'ta-IN', speed })}
+                          className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-extrabold text-sun-800 ring-1 ring-sun-200 hover:bg-sun-100"
+                          aria-label={`Listen Tamil meaning for ${q.prompt}`}
+                        >
+                          <Volume2 size={10} aria-hidden="true" /> தமிழ்
+                        </button>
+                      </div>
+                    )}
                     <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
                       {q.options.map((opt, optIdx) => {
                         const info = getOptionExplanation(item.topic, opt, allItems || items, q.direction);

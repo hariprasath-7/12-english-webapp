@@ -445,7 +445,19 @@ function StoryCardsStep({ paragraph, speed, onComplete, onNext, onBack }) {
           <p className="text-lg font-bold leading-relaxed text-ink sm:text-xl">
             {highlightKeywords(current.en, current.keywords)}
           </p>
-          <p className="font-tamil mt-3 text-sm font-semibold text-brand-800 sm:text-base">{current.ta}</p>
+          <div className="mt-3 flex items-start justify-between gap-2">
+            <p className="font-tamil text-sm font-semibold text-brand-800 sm:text-base">{current.ta}</p>
+            {current.ta && (
+              <button
+                type="button"
+                onClick={() => speakText(current.ta, { lang: 'ta-IN', speed })}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white px-2 py-1 text-[11px] font-bold text-sun-800 ring-1 ring-sun-200 hover:bg-sun-50"
+                aria-label="Listen Tamil explanation"
+              >
+                <Volume2 size={12} aria-hidden="true" /> தமிழ்
+              </button>
+            )}
+          </div>
         </div>
 
         {current.keywords?.length > 0 && (
@@ -926,11 +938,55 @@ function SelfCheckStep({ paragraph, nextParagraph, speed, onComplete, onNextPara
                 >
                   ✓
                 </span>
-                <div>
-                  <p className="text-sm font-extrabold text-sun-900">Moral (+1 mark): {paragraph.moral}</p>
-                  {paragraph.moral_ta && <p className="font-tamil mt-0.5 text-xs text-sun-800">{paragraph.moral_ta}</p>}
+                <div className="flex flex-1 items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-extrabold text-sun-900">Moral (+1 mark): {paragraph.moral}</p>
+                    {paragraph.moral_ta && (
+                      <p className="font-tamil mt-0.5 text-xs text-sun-800">{paragraph.moral_ta}</p>
+                    )}
+                  </div>
+                  {paragraph.moral_ta && (
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        speakText(paragraph.moral_ta, { lang: 'ta-IN', speed });
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          speakText(paragraph.moral_ta, { lang: 'ta-IN', speed });
+                        }
+                      }}
+                      className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-bold text-sun-800 ring-1 ring-sun-200 hover:bg-sun-100"
+                      aria-label="Listen Tamil moral"
+                    >
+                      <Volume2 size={11} aria-hidden="true" /> தமிழ்
+                    </span>
+                  )}
                 </div>
               </button>
+            )}
+
+            {!paragraph.moral && paragraph.moral_ta && (
+              <div className="flex items-start justify-between gap-3 rounded-xl border border-sun-200 bg-sun-50/70 px-3.5 py-3">
+                <div>
+                  <p className="text-[11px] font-extrabold uppercase tracking-wide text-sun-900">
+                    Core Message · மையக்கருத்து
+                  </p>
+                  <p className="font-tamil mt-0.5 text-xs font-bold text-sun-900">{paragraph.moral_ta}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => speakText(paragraph.moral_ta, { lang: 'ta-IN', speed })}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white px-2 py-1 text-[10px] font-bold text-sun-800 ring-1 ring-sun-200 hover:bg-sun-100"
+                  aria-label="Listen Tamil core message"
+                >
+                  <Volume2 size={11} aria-hidden="true" /> தமிழ்
+                </button>
+              </div>
             )}
           </div>
 
