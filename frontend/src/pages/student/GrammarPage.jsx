@@ -739,6 +739,7 @@ export default function GrammarPage() {
                 <InteractiveTamilText
                   text={currentStudy.prompt}
                   enabled={readTamilAid}
+                  hoverMode={true}
                   speed={speed}
                   voiceName={voiceName}
                 />

@@ -646,6 +646,7 @@ export default function ProseQaPage() {
                 <InteractiveTamilText
                   text={currentStudy.question}
                   enabled={readTamilAid}
+                  hoverMode={true}
                   speed={speed}
                   voiceName={voiceName}
                 />

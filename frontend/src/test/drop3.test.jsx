@@ -78,7 +78,9 @@ describe('Drop 3: ProseQaPage & GrammarPage', () => {
     await waitFor(() => expect(screen.getByText('Two Gentlemen of Verona')).toBeInTheDocument());
 
     await userEvent.click(screen.getByRole('button', { name: /1\. Study/i }));
-    expect(screen.getByText('Who did the narrator meet at the outskirts of Verona?')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'Who did the narrator meet at the outskirts of Verona?',
+    );
 
     await userEvent.click(screen.getByRole('button', { name: /Tap to Show Answer/i }));
     expect(screen.getByText(/வெரோனா நகரின்/)).toBeInTheDocument();
