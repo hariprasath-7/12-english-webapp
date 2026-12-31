@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   ArrowRight,
+  BookOpen,
   BookText,
   CheckCircle2,
   FileText,
@@ -101,9 +102,11 @@ const MARK_GROUPS = [
     ta: 'எழுதுதல் & கட்டுரைகள்',
     tone: 'sun',
     links: [
-      { to: '/writing', label: 'Writing Guides', desc: 'Proverbs, Notice, Letters', icon: PenTool },
+      { to: '/writing', label: 'Writing Guides', desc: 'Process, Notice, Letters', icon: PenTool },
+      { to: '/proverbs', label: 'Proverbs Hub (PYQ)', desc: '35 proverbs · 12 Board', icon: BookOpen },
       { to: '/paragraphs', label: '5-Mark Paragraphs', desc: 'Prose, Poem, Supp.', icon: FileText },
       { to: '/pyq', label: 'PYQ Papers', desc: '2022–2026 Board (90m)', icon: GraduationCap },
+      { to: '/cheat-sheets', label: 'Visual Cheat Sheets', desc: '12 posters & formats', icon: Sparkles },
     ],
   },
 ];

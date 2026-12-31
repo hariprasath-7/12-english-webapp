@@ -85,6 +85,18 @@ const EXAM_DRAWER_ITEMS = [
     desc: 'Synonyms, Antonyms & One-Marks dictation',
     icon: Keyboard,
   },
+  {
+    to: '/proverbs',
+    label: 'Proverbs Hub (PYQ)',
+    desc: '35 proverbs · 12 Board · Un-Scramble & Match',
+    icon: BookOpen,
+  },
+  {
+    to: '/cheat-sheets',
+    label: 'Visual Cheat Sheets',
+    desc: 'Printable 12 story scenes, rules & formats',
+    icon: Sparkles,
+  },
 ];
 
 export function BrandMark({ tone = 'dark' }) {
